@@ -2,11 +2,13 @@ import '@/ui/shared/tema';
 import { crearGestorCapas, crearGestorProyecto } from '@/domain/capas';
 import { longitudM } from '@/domain/tracks/geo';
 import { leerGpx } from '@/domain/tracks/gpx';
+import { mostrarAviso } from '@/ui/shared/aviso';
 import { montarBotonUbicacion } from '@/ui/shared/botonUbicacion';
 import { montarCabecera } from '@/ui/shared/cabecera';
 import { montarDock } from '@/ui/shared/dock';
 import { crearMapa, Traza } from '@/ui/shared/mapa';
 import { montarPanelAjustes } from '@/ui/shared/panelAjustes';
+import { montarPanelHerramientas } from '@/ui/shared/panelHerramientas';
 import { montarPanelCapas } from '@/ui/shared/panelCapas';
 import { montarPanelUsuario } from '@/ui/shared/panelUsuario';
 import { montarSelectorBase } from '@/ui/shared/selectorBase';
@@ -14,6 +16,10 @@ import { montarSelectorBase } from '@/ui/shared/selectorBase';
 const { botonUsuario, botonUbicacion } = montarCabecera({ subtitulo: 'Gestor' });
 const dock = montarDock();
 montarPanelAjustes({ boton: dock.botonAjustes });
+montarPanelHerramientas({ boton: dock.botonHerramientas });
+dock.botonControl.addEventListener('click', () =>
+  mostrarAviso('La ficha de muestreo llega en el siguiente paso: formularios.'),
+);
 montarPanelUsuario({ boton: botonUsuario });
 
 const app = crearMapa(document.getElementById('mapa')!);
