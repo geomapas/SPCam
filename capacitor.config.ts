@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  // TODO: cambia el id ANTES de ejecutar `npm run android:add` (después cuesta cambiarlo).
-  appId: 'SPCam',
+  // Identificador de la app en Android. Cambiarlo después de publicar crea una app distinta (la anterior no se actualiza).
+  appId: 'es.spcam.app',
   appName: 'GeoCampo',
   webDir: 'dist/tecnico',
   android: {
