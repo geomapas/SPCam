@@ -120,8 +120,7 @@ export function abrirEditorCapa(capa: CapaProyecto, proyecto: GestorProyecto): v
       },
     ],
   });
-  nombre.focus();
-  nombre.select();
+  // Sin enfocar el nombre: abriría el teclado aunque solo se quiera cambiar el color.
 }
 
 /* ═════════ Descargar / compartir (sin modo colaborativo ni enlace; con Sync) ═════════ */

@@ -406,6 +406,7 @@ button.fila-nombre { text-align: left; min-width: 0; }
 .medir-barra { position: fixed; z-index: 20; left: var(--margen); right: var(--margen); top: calc(var(--alto-cabecera) + 8px); display: flex; justify-content: center; pointer-events: none; }
 .medir-caja { pointer-events: auto; width: 100%; max-width: var(--ancho-hud); padding: 8px; border-radius: var(--r-2xl); box-shadow: var(--sombra-2xl); display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .medir-modo { min-height: 36px; padding: 0 10px; }
+.medir-modo[aria-pressed="true"] { background: var(--acento); color: var(--acento-sobre); box-shadow: none; }
 .medir-acciones { display: flex; align-items: center; gap: 4px; }
 .medir-btn { width: var(--tap); height: var(--tap); flex-shrink: 0; border-radius: var(--r-xl); display: flex; align-items: center; justify-content: center; color: var(--texto-2); transition: transform .1s, background-color .2s, color .2s; }
 .medir-btn:active, .medir-guardar:active { transform: scale(.95); }
