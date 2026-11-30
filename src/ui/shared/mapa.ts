@@ -132,6 +132,8 @@ export interface MapaApp {
   zoomACapa(id: string): Promise<void>;
   /** Centra el mapa en la posición dada y la marca (con su círculo de precisión). */
   mostrarPosicion(p: PosicionActual): void;
+  /** Mientras está suspendida, tocar una geometría no abre su ventana de atributos (p. ej. al medir). */
+  suspenderConsulta(suspendida: boolean): void;
 }
 
 interface EntradaProyecto {
@@ -192,7 +194,9 @@ export function crearMapa(contenedor: HTMLElement): MapaApp {
   const entradas = new Map<string, EntradaProyecto>();
   let proyecto: GestorProyecto | null = null;
 
+  let consultaSuspendida = false;
   const alTocar = (nombre: string) => (ev: L.LeafletMouseEvent & { layer?: L.Layer }) => {
+    if (consultaSuspendida) return;
     const feature = (ev.layer as (L.Layer & { feature?: Feature }) | undefined)?.feature;
     if (!feature) return;
     L.popup({ maxWidth: 320 }).setLatLng(ev.latlng).setContent(contenidoPopup(nombre, feature.properties)).openOn(map);
@@ -312,6 +316,9 @@ export function crearMapa(contenedor: HTMLElement): MapaApp {
       reconciliar();
       g.suscribir(reconciliar);
       map.on('zoomend', reconciliar);
+    },
+    suspenderConsulta(suspendida) {
+      consultaSuspendida = suspendida;
     },
     mostrarPosicion(p) {
       miPosicion?.remove();

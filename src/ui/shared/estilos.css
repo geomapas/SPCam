@@ -402,6 +402,26 @@ button.fila-nombre { text-align: left; min-width: 0; }
 .herramienta-texto { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) { .herramienta:hover { background: var(--hover); } }
 
+/* ── Medir: barra superior (Área | Línea, deshacer, guardar, cerrar) y píldora de resultado ── */
+.medir-barra { position: fixed; z-index: 20; left: var(--margen); right: var(--margen); top: calc(var(--alto-cabecera) + 8px); display: flex; justify-content: center; pointer-events: none; }
+.medir-caja { pointer-events: auto; width: 100%; max-width: var(--ancho-hud); padding: 8px; border-radius: var(--r-2xl); box-shadow: var(--sombra-2xl); display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.medir-modo { min-height: 36px; padding: 0 10px; }
+.medir-acciones { display: flex; align-items: center; gap: 4px; }
+.medir-btn { width: var(--tap); height: var(--tap); flex-shrink: 0; border-radius: var(--r-xl); display: flex; align-items: center; justify-content: center; color: var(--texto-2); transition: transform .1s, background-color .2s, color .2s; }
+.medir-btn:active, .medir-guardar:active { transform: scale(.95); }
+.medir-cerrar { color: var(--suave); }
+.medir-guardar { height: var(--tap); padding: 0 12px; flex-shrink: 0; border-radius: var(--r-xl); display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--acento-tinta); background: color-mix(in srgb, var(--acento) 15%, transparent); transition: transform .1s; }
+.medir-guardar:disabled { opacity: .5; cursor: not-allowed; }
+@media (hover: hover) { .medir-btn:hover { background: var(--hover); } .medir-cerrar:hover { background: color-mix(in srgb, var(--coral) 15%, transparent); color: var(--coral); } }
+.medir-pildora { position: fixed; z-index: 20; left: var(--margen); right: var(--margen); bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); display: flex; justify-content: center; pointer-events: none; }
+.medir-pildora-caja { pointer-events: auto; padding: 8px 16px; border-radius: 999px; box-shadow: var(--sombra-lg); display: flex; align-items: center; gap: 12px; }
+.medir-etiqueta { font-size: 11px; font-weight: 500; color: var(--suave); }
+.medir-valor { font-size: 14px; font-weight: 600; }
+.medir-ayuda { font-size: 10px; color: var(--suave); padding-left: 10px; border-left: 1px solid var(--linea); }
+/* Los avisos bajan para no tapar la barra de medición; el cursor del mapa pasa a cruz */
+body.midiendo #avisos-flotantes { top: calc(var(--alto-cabecera) + 8px + 60px); }
+.leaflet-container.midiendo-mapa, .leaflet-container.midiendo-mapa.leaflet-grab, .leaflet-container.midiendo-mapa.leaflet-interactive { cursor: crosshair; }
+
 /* Ajustes */
 .aj-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .aj-titulo { font-size: 12px; font-weight: 600; color: var(--texto); }

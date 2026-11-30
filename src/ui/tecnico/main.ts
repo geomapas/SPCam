@@ -1,11 +1,12 @@
 import '@/ui/shared/tema';
-import { crearGestorCapas, crearGestorProyecto } from '@/domain/capas';
+import { crearGestorCapas, crearGestorProyecto, type GestorProyecto } from '@/domain/capas';
 import { pedirPersistencia } from '@/domain/tracks/repositorio';
 import { TrackRecorder } from '@/domain/tracks/trackRecorder';
 import { mostrarAviso } from '@/ui/shared/aviso';
 import { montarBotonUbicacion } from '@/ui/shared/botonUbicacion';
 import { montarCabecera } from '@/ui/shared/cabecera';
 import { montarDock } from '@/ui/shared/dock';
+import { montarMedicion, type HerramientaMedir } from '@/ui/shared/herramientaMedir';
 import { crearMapa, Traza } from '@/ui/shared/mapa';
 import { montarPanelAjustes } from '@/ui/shared/panelAjustes';
 import { montarPanelHerramientas } from '@/ui/shared/panelHerramientas';
@@ -17,7 +18,8 @@ import { montarPanelTrack } from './panelTrack';
 const { botonUsuario, botonUbicacion, botonTrack } = montarCabecera({ conTrack: true });
 const dock = montarDock();
 montarPanelAjustes({ boton: dock.botonAjustes });
-montarPanelHerramientas({ boton: dock.botonHerramientas });
+let medicion: HerramientaMedir | null = null; // se crea cuando existe el mapa
+montarPanelHerramientas({ boton: dock.botonHerramientas, alPulsar: { medir: () => medicion?.iniciar() } });
 dock.botonControl.addEventListener('click', () =>
   mostrarAviso('La ficha de muestreo llega en el siguiente paso: formularios.'),
 );
@@ -30,6 +32,8 @@ montarPanelUsuario({
 const app = crearMapa(document.getElementById('mapa')!);
 if (botonUbicacion) montarBotonUbicacion({ boton: botonUbicacion, app });
 const mapa = app.map;
+let proyectoActual: GestorProyecto | null = null;
+medicion = montarMedicion({ app, proyecto: () => proyectoActual });
 const trazaEnCurso = new Traza(mapa); // coral: el recorrido que se está grabando
 const trazaGuardada = new Traza(mapa, '#38bdf8'); // azul: un recorrido guardado que se consulta
 
@@ -55,6 +59,7 @@ async function arrancar(): Promise<void> {
   const [gestor, proyecto] = await Promise.all([crearGestorCapas(), crearGestorProyecto()]);
   app.conectar(gestor);
   app.conectarProyecto(proyecto);
+  proyectoActual = proyecto;
   montarSelectorBase({ gestor, boton: dock.botonBase, pintarBoton: dock.pintarBase });
   montarPanelCapas({ gestor, proyecto, boton: dock.botonCapas, alZoom: (id) => void app.zoomACapa(id) });
 

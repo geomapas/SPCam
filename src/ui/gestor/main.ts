@@ -1,11 +1,12 @@
 import '@/ui/shared/tema';
-import { crearGestorCapas, crearGestorProyecto } from '@/domain/capas';
+import { crearGestorCapas, crearGestorProyecto, type GestorProyecto } from '@/domain/capas';
 import { longitudM } from '@/domain/tracks/geo';
 import { leerGpx } from '@/domain/tracks/gpx';
 import { mostrarAviso } from '@/ui/shared/aviso';
 import { montarBotonUbicacion } from '@/ui/shared/botonUbicacion';
 import { montarCabecera } from '@/ui/shared/cabecera';
 import { montarDock } from '@/ui/shared/dock';
+import { montarMedicion, type HerramientaMedir } from '@/ui/shared/herramientaMedir';
 import { crearMapa, Traza } from '@/ui/shared/mapa';
 import { montarPanelAjustes } from '@/ui/shared/panelAjustes';
 import { montarPanelHerramientas } from '@/ui/shared/panelHerramientas';
@@ -16,13 +17,16 @@ import { montarSelectorBase } from '@/ui/shared/selectorBase';
 const { botonUsuario, botonUbicacion } = montarCabecera({ subtitulo: 'Gestor' });
 const dock = montarDock();
 montarPanelAjustes({ boton: dock.botonAjustes });
-montarPanelHerramientas({ boton: dock.botonHerramientas });
+let medicion: HerramientaMedir | null = null; // se crea cuando existe el mapa
+montarPanelHerramientas({ boton: dock.botonHerramientas, alPulsar: { medir: () => medicion?.iniciar() } });
 dock.botonControl.addEventListener('click', () =>
   mostrarAviso('La ficha de muestreo llega en el siguiente paso: formularios.'),
 );
 montarPanelUsuario({ boton: botonUsuario });
 
 const app = crearMapa(document.getElementById('mapa')!);
+let proyectoActual: GestorProyecto | null = null;
+medicion = montarMedicion({ app, proyecto: () => proyectoActual });
 if (botonUbicacion) montarBotonUbicacion({ boton: botonUbicacion, app });
 const traza = new Traza(app.map);
 
@@ -50,6 +54,7 @@ pill.querySelector('#archivo')!.addEventListener('change', async (ev) => {
 void Promise.all([crearGestorCapas(), crearGestorProyecto()]).then(([gestor, proyecto]) => {
   app.conectar(gestor);
   app.conectarProyecto(proyecto);
+  proyectoActual = proyecto;
   montarSelectorBase({ gestor, boton: dock.botonBase, pintarBoton: dock.pintarBase });
   montarPanelCapas({ gestor, proyecto, boton: dock.botonCapas, alZoom: (id) => void app.zoomACapa(id) });
 });
