@@ -1,7 +1,7 @@
 import { MAPAS_BASE, type GestorCapas } from '@/domain/capas';
 import { puede } from '@/domain/permisos';
 import { miniaturaDe } from './miniaturas';
-import { crearPopover } from './superficies';
+import { crearPopover, type Anclaje } from './superficies';
 
 /**
  * Selector de mapa base: la miniatura del dock muestra el actual y, al tocarla, un popover ofrece las opciones
@@ -11,6 +11,8 @@ export function montarSelectorBase(opts: {
   gestor: GestorCapas;
   boton: HTMLButtonElement;
   pintarBoton: (svg: string, rotulo: string) => void;
+  /** Escritorio: abrir pegado a un elemento en vez de sobre el dock */
+  anclado?: Anclaje;
 }): void {
   const { gestor, boton, pintarBoton } = opts;
   if (!puede('cambiar_mapa_base')) {
@@ -41,7 +43,7 @@ export function montarSelectorBase(opts: {
     tarjetas.set(m.id, b);
     lista.append(b);
   }
-  const pop = crearPopover({ boton, zona: 'dock', alinear: 'inicio', etiqueta: 'Mapa base', contenido: lista });
+  const pop = crearPopover({ boton, zona: opts.anclado ? 'anclado' : 'dock', anclado: opts.anclado, alinear: opts.anclado ? 'fin' : 'inicio', etiqueta: 'Mapa base', contenido: lista });
 
   const pintar = (base: string): void => {
     const def = MAPAS_BASE.find((m) => m.id === base);

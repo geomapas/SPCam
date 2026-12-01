@@ -55,6 +55,6 @@ Sombras: `--sombra-lg` (elementos flotantes) · `--sombra-2xl` (hojas, popovers,
 
 ## Escritorio (gestor)
 - Estructura en `src/ui/gestor/`: `escritorio.ts` (barra superior con pestañas **Mapa · Base de datos · Gestión**), `vistaMapa.ts` (panel de filtros a la derecha del mapa), `vistaDatos.ts`, `vistaGestion.ts` y `vacio.ts` (estado vacío). Estilos: sección 13 de `estilos.css`.
-- El mapa y su interfaz flotante (dock, capas, herramientas, medir) son los de móvil. Se centran en la zona libre gracias a `--g-der` (ancho del panel cuando se ve la pestaña Mapa). Las pestañas de datos y gestión cubren el mapa.
+- Pestaña Mapa: sin dock. Arriba a la izquierda, botones en píldora **Capas · Herramientas · Filtros** (`hudMapa.ts`, clases `.pildora-hud`); abajo a la derecha, el selector de mapa base. **Capas** se abre como `crearDesplegable()` pegado a su botón y no es modal (se sigue usando el mapa con él abierto); Herramientas, mapa base y Ajustes usan `crearPopover({ zona: 'anclado' })`. **Filtros** abre y cierra el panel de la derecha. `--g-der` es el ancho de ese panel cuando está abierto; las pestañas de datos y gestión cubren el mapa.
 - Cada pestaña y sección de gestión tiene su permiso en `permisos.ts` (`ver_pestana_*`, `gestionar_roles`, `asignar_formularios`, `editar_formularios`). Una pestaña sin permiso no se muestra.
 - Pestaña activa en grande: relleno de acento (`.g-tab`, `.g-nav-boton`), igual que el modo activo de Medir.

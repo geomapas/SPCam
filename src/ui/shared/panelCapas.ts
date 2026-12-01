@@ -10,7 +10,7 @@ import { puede } from '@/domain/permisos';
 import { mostrarAviso } from './aviso';
 import { iconoAjustes, iconoCompartir, iconoLapiz, iconoMas, iconoCerrar } from './iconos';
 import { abrirAnadirCapa, abrirCompartirCapa, abrirEditorCapa } from './modalesCapa';
-import { crearHoja } from './superficies';
+import { crearHoja, type Superficie } from './superficies';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -42,8 +42,9 @@ function botonIcono(titulo: string, svg: string, alPulsar: () => void, clase = '
 }
 
 /**
- * Hoja inferior «Capas»: capas temáticas (precargadas, con su rueda de ajustes) y capas del proyecto.
- * El mapa base se elige con la miniatura del dock (selectorBase.ts).
+ * Panel «Capas»: capas temáticas (precargadas, con su rueda de ajustes) y capas del proyecto.
+ * Por defecto es una hoja inferior (móvil); en escritorio se le pasa un desplegable (`superficie`).
+ * El mapa base se elige con su propio selector (selectorBase.ts).
  */
 export function montarPanelCapas(opts: {
   gestor: GestorCapas;
@@ -51,16 +52,23 @@ export function montarPanelCapas(opts: {
   boton: HTMLButtonElement;
   /** Encuadra el mapa en una capa del proyecto */
   alZoom: (id: string) => void;
+  /** Dónde se dibuja el panel. Si falta, una hoja inferior abierta desde `boton`. */
+  superficie?: Superficie & { cuerpo: HTMLElement };
+  /** Cerrar el panel al ir a una capa o al añadir una (hoja: sí; desplegable de escritorio: no). */
+  cerrarAlElegir?: boolean;
 }): void {
-  const { gestor, proyecto, boton, alZoom } = opts;
+  const { gestor, proyecto, boton, alZoom, cerrarAlElegir = true } = opts;
   const verCapas = puede('ver_capas_tematicas');
   const verProyecto = puede('ver_capas_proyecto');
   if (!verCapas && !verProyecto) {
     boton.hidden = true;
     return;
   }
-  const hoja = crearHoja({ boton, titulo: 'Capas' });
+  const hoja = opts.superficie ?? crearHoja({ boton, titulo: 'Capas' });
   const { cuerpo } = hoja;
+  const cerrarSiProcede = (): void => {
+    if (cerrarAlElegir) hoja.cerrar();
+  };
 
   // ── Capas temáticas (precargadas) ──
   const filasTematicas = new Map<string, { fila: HTMLElement; input: HTMLInputElement }>();
@@ -135,7 +143,7 @@ export function montarPanelCapas(opts: {
               ? `Capa «${ultima.nombre}» añadida (${ultima.nElementos} elementos)`
               : `${anadidas.length} capas añadidas`,
           );
-          hoja.cerrar();
+          cerrarSiProcede();
           alZoom(ultima.id);
         }
       } catch (e) {
@@ -150,7 +158,7 @@ export function montarPanelCapas(opts: {
     anadir.addEventListener('click', () =>
       abrirAnadirCapa(proyecto, {
         alElegir: (id) => {
-          hoja.cerrar();
+          cerrarSiProcede();
           alZoom(id);
         },
         alCargarArchivos: cargarArchivos,
@@ -167,7 +175,7 @@ export function montarPanelCapas(opts: {
       nombre.type = 'button';
       nombre.title = 'Ir a la capa';
       nombre.addEventListener('click', () => {
-        hoja.cerrar();
+        cerrarSiProcede();
         alZoom(c.id);
       });
       izq.append(punto, nombre);

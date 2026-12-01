@@ -1,5 +1,5 @@
 import { puede, type Permiso } from '@/domain/permisos';
-import { iconoBaseDatos, iconoGestion, iconoLogo, iconoMapaPlegado, iconoUsuario } from '@/ui/shared/iconos';
+import { iconoAjustes, iconoBaseDatos, iconoGestion, iconoLogo, iconoMapaPlegado, iconoUsuario } from '@/ui/shared/iconos';
 import { montarVistaDatos } from './vistaDatos';
 import { montarVistaGestion } from './vistaGestion';
 import { montarVistaMapa } from './vistaMapa';
@@ -22,6 +22,16 @@ const PESTANAS: DefPestana[] = [
 export interface Escritorio {
   /** Icono del usuario en la barra superior (abre su menú). */
   botonUsuario: HTMLButtonElement;
+  /** Rueda de ajustes de la barra superior y el elemento al que se ancla su menú. */
+  botonAjustes: HTMLButtonElement;
+  anclajeAjustes: HTMLElement;
+  /** Panel de filtros de la derecha del mapa. */
+  filtros: {
+    readonly abierto: boolean;
+    alternar(): void;
+    /** Para pintar el estado del botón «Filtros» cuando se abre o se cierra el panel. */
+    alCambiar(fn: (abierto: boolean) => void): void;
+  };
   /** Se llama al salir de la pestaña del mapa (p. ej. para cerrar una medición en curso). */
   alSalirDelMapa(fn: () => void): void;
   mostrar(id: Pestana): void;
@@ -44,7 +54,12 @@ export function montarEscritorio(): Escritorio {
       <span class="logo-sub">Gestor</span>
     </div>
     <nav class="segmentado g-tabs" aria-label="Secciones"></nav>
-    <button class="btn-usuario g-usuario" id="btn-usuario" type="button">${iconoUsuario(16)}</button>`;
+    <div class="g-barra-der">
+      <div class="g-anclaje" id="g-anclaje-ajustes">
+        <button class="btn-icono" id="btn-ajustes" type="button" aria-label="Ajustes" title="Ajustes">${iconoAjustes(18)}</button>
+      </div>
+      <button class="btn-usuario g-usuario" id="btn-usuario" type="button">${iconoUsuario(16)}</button>
+    </div>`;
   document.body.prepend(barra);
 
   // El icono de usuario indica la conexión: verde = en línea, coral = sin conexión
@@ -61,7 +76,22 @@ export function montarEscritorio(): Escritorio {
   window.addEventListener('online', pintarRed);
   window.addEventListener('offline', pintarRed);
 
-  const vistaMapa = montarVistaMapa();
+  // Panel de filtros: abierto por defecto; el botón «Filtros» del mapa lo abre y lo cierra
+  const observadores: Array<(abierto: boolean) => void> = [];
+  const filtros = {
+    get abierto() {
+      return !document.body.classList.contains('sin-filtros');
+    },
+    alternar() {
+      const abierto = document.body.classList.toggle('sin-filtros') === false;
+      observadores.forEach((fn) => fn(abierto));
+    },
+    alCambiar(fn: (abierto: boolean) => void) {
+      observadores.push(fn);
+      fn(filtros.abierto);
+    },
+  };
+  const vistaMapa = montarVistaMapa({ alCerrar: () => filtros.alternar() });
   const vistaDatos = montarVistaDatos();
   const vistaGestion = montarVistaGestion();
   const vistas: Record<Pestana, HTMLElement[]> = {
@@ -109,6 +139,9 @@ export function montarEscritorio(): Escritorio {
 
   return {
     botonUsuario,
+    botonAjustes: barra.querySelector<HTMLButtonElement>('#btn-ajustes')!,
+    anclajeAjustes: barra.querySelector<HTMLElement>('#g-anclaje-ajustes')!,
+    filtros,
     alSalirDelMapa: (fn) => salidasDelMapa.push(fn),
     mostrar,
   };

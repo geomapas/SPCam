@@ -21,23 +21,34 @@ function registrarEscape(): void {
   });
 }
 
+/** Dónde se dibuja un popover: pegado a un elemento concreto (escritorio) en vez de a la cabecera o al dock. */
+export interface Anclaje {
+  /** Elemento con position: relative que contiene el botón; el popover se abre pegado a él. */
+  anclaje: HTMLElement;
+  /** Abre hacia arriba en vez de hacia abajo (botones situados abajo). */
+  arriba?: boolean;
+}
+
 /**
- * Popover: menú flotante anclado a la cabecera (zona «cabecera») o al dock inferior (zona «dock»).
+ * Popover: menú flotante anclado a la cabecera (zona «cabecera»), al dock inferior (zona «dock»)
+ * o a un elemento concreto (zona «anclado», para el escritorio).
  * Solo hay una superficie abierta a la vez. Se cierra al tocar fuera, con Escape o al pulsar de nuevo el botón.
  */
 export function crearPopover(opts: {
   boton: HTMLElement;
-  zona: 'cabecera' | 'dock';
+  zona: 'cabecera' | 'dock' | 'anclado';
   alinear?: 'inicio' | 'fin' | 'centro';
   etiqueta: string;
   contenido: HTMLElement;
   /** Clase extra para fijar el ancho de la tarjeta */
   ancho?: string;
+  /** Obligatorio con zona «anclado» */
+  anclado?: Anclaje;
   alAbrir?: () => void;
 }): Superficie & { tarjeta: HTMLElement } {
-  const { boton, zona, alinear = 'fin', etiqueta, contenido, ancho, alAbrir } = opts;
+  const { boton, zona, alinear = 'fin', etiqueta, contenido, ancho, anclado, alAbrir } = opts;
   const raiz = document.createElement('div');
-  raiz.className = `popover popover-${zona}`;
+  raiz.className = `popover popover-${zona}${zona === 'anclado' && anclado?.arriba ? ' popover-arriba' : ''}`;
   raiz.dataset.alinear = alinear;
   raiz.hidden = true;
   const fila = document.createElement('div');
@@ -49,7 +60,7 @@ export function crearPopover(opts: {
   tarjeta.append(contenido);
   fila.append(tarjeta);
   raiz.append(fila);
-  document.body.append(raiz);
+  (zona === 'anclado' && anclado ? anclado.anclaje : document.body).append(raiz);
   boton.setAttribute('aria-haspopup', 'dialog');
   boton.setAttribute('aria-expanded', 'false');
 
@@ -83,6 +94,64 @@ export function crearPopover(opts: {
   });
   todas.add(api);
   registrarEscape();
+  return api;
+}
+
+/**
+ * Desplegable fijo: panel que se abre justo debajo de su botón y NO es modal. Se puede seguir usando el resto de la
+ * interfaz con él abierto; solo se cierra con su botón, con su X o desde el código. No cierra ni lo cierra otra superficie.
+ */
+export function crearDesplegable(opts: {
+  boton: HTMLElement;
+  /** Elemento con position: relative que contiene el botón; el panel cuelga de él. */
+  anclaje: HTMLElement;
+  titulo: string;
+  alAbrir?: () => void;
+}): Superficie & { cuerpo: HTMLElement } {
+  const { boton, anclaje, titulo, alAbrir } = opts;
+  const raiz = document.createElement('section');
+  raiz.className = 'desplegable';
+  raiz.hidden = true;
+  raiz.setAttribute('role', 'region');
+  raiz.setAttribute('aria-label', titulo);
+  const cab = document.createElement('div');
+  cab.className = 'desplegable-cab';
+  const h = document.createElement('h2');
+  h.className = 'etiqueta-sec';
+  h.textContent = titulo;
+  const cerrarBtn = document.createElement('button');
+  cerrarBtn.type = 'button';
+  cerrarBtn.className = 'btn-cerrar';
+  cerrarBtn.setAttribute('aria-label', 'Cerrar');
+  cerrarBtn.innerHTML = iconoCerrar(14);
+  cab.append(h, cerrarBtn);
+  const cuerpo = document.createElement('div');
+  cuerpo.className = 'desplegable-cuerpo';
+  raiz.append(cab, cuerpo);
+  anclaje.append(raiz);
+  boton.setAttribute('aria-expanded', 'false');
+
+  const api: Superficie & { cuerpo: HTMLElement } = {
+    cuerpo,
+    get abierta() {
+      return !raiz.hidden;
+    },
+    abrir() {
+      raiz.hidden = false;
+      boton.setAttribute('aria-expanded', 'true');
+      alAbrir?.();
+    },
+    cerrar() {
+      raiz.hidden = true;
+      boton.setAttribute('aria-expanded', 'false');
+    },
+    alternar() {
+      if (raiz.hidden) api.abrir();
+      else api.cerrar();
+    },
+  };
+  boton.addEventListener('click', () => api.alternar());
+  cerrarBtn.addEventListener('click', () => api.cerrar());
   return api;
 }
 

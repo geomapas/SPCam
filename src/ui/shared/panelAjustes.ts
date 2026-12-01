@@ -1,9 +1,9 @@
 import { fijarTema, temaActual, type Tema } from './tema';
 import { iconoLuna, iconoSol } from './iconos';
-import { crearPopover } from './superficies';
+import { crearPopover, type Anclaje } from './superficies';
 
 /** Ajustes: por ahora, la apariencia (claro u oscuro). */
-export function montarPanelAjustes(opts: { boton: HTMLButtonElement }): void {
+export function montarPanelAjustes(opts: { boton: HTMLButtonElement; /** Escritorio: abrir pegado a un elemento en vez de sobre el dock */ anclado?: Anclaje }): void {
   const cont = document.createElement('div');
   const fila = document.createElement('div');
   fila.className = 'aj-fila';
@@ -32,5 +32,5 @@ export function montarPanelAjustes(opts: { boton: HTMLButtonElement }): void {
 
   const pintar = () => botones.forEach((b, t) => b.setAttribute('aria-pressed', String(t === temaActual())));
   pintar();
-  crearPopover({ boton: opts.boton, zona: 'dock', alinear: 'fin', etiqueta: 'Ajustes', contenido: cont, ancho: 'ancho-64', alAbrir: pintar });
+  crearPopover({ boton: opts.boton, zona: opts.anclado ? 'anclado' : 'dock', anclado: opts.anclado, alinear: 'fin', etiqueta: 'Ajustes', contenido: cont, ancho: 'ancho-64', alAbrir: pintar });
 }

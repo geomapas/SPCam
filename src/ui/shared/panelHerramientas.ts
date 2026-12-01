@@ -1,6 +1,6 @@
 import { mostrarAviso } from './aviso';
 import { iconoInfo, iconoMira, iconoRegla } from './iconos';
-import { crearPopover } from './superficies';
+import { crearPopover, type Anclaje } from './superficies';
 
 export interface Herramienta {
   id: 'medir' | 'consulta' | 'xyz';
@@ -14,6 +14,8 @@ export interface Herramienta {
 export function montarPanelHerramientas(opts: {
   boton: HTMLButtonElement;
   alPulsar?: Partial<Record<Herramienta['id'], () => void>>;
+  /** Escritorio: abrir pegado a un elemento en vez de sobre el dock */
+  anclado?: Anclaje;
 }): void {
   const rejilla = document.createElement('div');
   rejilla.className = 'herramientas-grid';
@@ -22,7 +24,7 @@ export function montarPanelHerramientas(opts: {
     { id: 'consulta', texto: 'Consulta', icono: iconoInfo(16), color: 'var(--cielo)' },
     { id: 'xyz', texto: 'Ir a XYZ', icono: iconoMira(16), color: 'var(--ambar-vivo)' },
   ];
-  const pop = crearPopover({ boton: opts.boton, zona: 'dock', alinear: 'centro', etiqueta: 'Herramientas', contenido: rejilla, ancho: 'ancho-herramientas' });
+  const pop = crearPopover({ boton: opts.boton, zona: opts.anclado ? 'anclado' : 'dock', anclado: opts.anclado, alinear: opts.anclado ? 'inicio' : 'centro', etiqueta: 'Herramientas', contenido: rejilla, ancho: 'ancho-herramientas' });
   for (const h of def) {
     const b = document.createElement('button');
     b.type = 'button';

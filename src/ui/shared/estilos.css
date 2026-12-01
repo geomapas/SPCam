@@ -434,11 +434,15 @@ body.midiendo #avisos-flotantes { top: calc(var(--alto-cabecera) + 8px + 60px); 
 body.escritorio { --alto-cabecera: var(--g-barra); --g-der: 0px; }
 body.escritorio.vista-mapa { --g-der: var(--g-panel); }
 body.escritorio #mapa { top: var(--g-barra); right: var(--g-der); }
-body.escritorio .dock, body.escritorio .hoja, body.escritorio .popover-dock { right: var(--g-der); }
-body.escritorio .medir-barra, body.escritorio .medir-pildora, body.escritorio #avisos-flotantes { right: calc(var(--g-der) + var(--margen)); }
+body.escritorio.sin-filtros { --g-der: 0px; }
+body.escritorio.sin-filtros .g-panel { display: none; }
+body.escritorio .hoja { right: var(--g-der); }
 body.escritorio .popover-cabecera .popover-fila { max-width: none; }
-/* Sin «+ Control» en el gestor: las fichas se rellenan en el móvil */
-body.escritorio .dock-control { display: none; }
+/* La barra de medir va en la fila de los botones del mapa pero a la derecha, y los avisos bajan debajo de esa fila */
+body.escritorio .medir-barra { top: calc(var(--g-barra) + 14px); right: calc(var(--g-der) + var(--margen)); justify-content: flex-end; }
+body.escritorio .medir-caja { max-width: 400px; }
+body.escritorio .medir-pildora { right: calc(var(--g-der) + var(--margen)); bottom: 24px; }
+body.escritorio #avisos-flotantes { right: calc(var(--g-der) + var(--margen)); top: calc(var(--g-barra) + 64px); }
 
 .g-barra {
   position: fixed; top: 0; left: 0; right: 0; height: var(--g-barra); z-index: 26; padding: 0 var(--margen) 0 20px;
@@ -447,7 +451,9 @@ body.escritorio .dock-control { display: none; }
 .g-tab { min-height: 36px; padding: 0 14px; font-size: 12px; }
 .g-tab[aria-pressed="true"] { background: var(--acento); color: var(--acento-sobre); box-shadow: none; }
 @media (hover: hover) { .g-tab[aria-pressed="false"]:hover { background: var(--hover); color: var(--texto); } }
-.g-usuario { margin-left: auto; width: 36px; height: 36px; }
+.g-barra-der { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.g-anclaje { position: relative; }
+.g-usuario { width: 36px; height: 36px; }
 
 .g-panel {
   position: fixed; top: var(--g-barra); right: 0; bottom: 0; width: var(--g-panel); z-index: 22; display: flex; flex-direction: column;
@@ -482,6 +488,45 @@ body.escritorio .dock-control { display: none; }
 .g-vacio-icono { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--tarjeta); color: var(--suave); margin-bottom: 6px; }
 .g-vacio-titulo { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--texto); }
 .g-vacio .nota { max-width: 320px; }
+
+/* Botones flotantes del mapa (escritorio) y paneles pegados a su botón */
+.g-hud { position: fixed; z-index: 21; top: calc(var(--g-barra) + 14px); left: var(--margen); display: flex; align-items: flex-start; gap: 8px; pointer-events: none; }
+.g-hud-item { position: relative; pointer-events: auto; }
+.pildora-hud {
+  position: relative; height: 40px; padding: 0 14px; border-radius: var(--r-xl); display: inline-flex; align-items: center; gap: 8px;
+  font-size: 12px; font-weight: 600; color: var(--texto); background: var(--vidrio); border: 1px solid var(--vidrio-borde);
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: var(--sombra-lg); transition: transform .1s, border-color .2s;
+}
+.pildora-hud::after { content: ''; position: absolute; inset: -2px; } /* zona pulsable de 44 px */
+.pildora-hud:active { transform: scale(.97); }
+.pildora-hud[aria-expanded="true"], .pildora-hud[aria-pressed="true"] { border-color: color-mix(in srgb, var(--acento) 55%, transparent); }
+.pildora-icono { display: inline-flex; }
+.hud-chip { font-family: var(--mono); font-size: 10px; line-height: 14px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--tarjeta); color: var(--suave); }
+.hud-chip-ambar { background: color-mix(in srgb, var(--ambar-vivo) 22%, transparent); color: var(--ambar); }
+@media (hover: hover) { .pildora-hud:hover { background: var(--hoja); } }
+
+.g-base { position: fixed; z-index: 21; bottom: 20px; right: calc(var(--g-der) + var(--margen)); }
+.g-base .dock-base { box-shadow: var(--sombra-lg); border: 1px solid var(--vidrio-borde); }
+
+.desplegable {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 25; width: 320px; max-height: calc(100vh - var(--g-barra) - 100px);
+  display: flex; flex-direction: column; background: var(--hoja); border: 1px solid var(--linea); border-radius: var(--r-2xl); box-shadow: var(--sombra-2xl); overflow: hidden;
+}
+.desplegable-cab { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--linea); }
+.desplegable-cuerpo { padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; scrollbar-width: thin; }
+/* Filas minimalistas: cada capa en su propia tarjeta */
+.desplegable .lista-div { display: flex; flex-direction: column; gap: 6px; }
+.desplegable .lista-div > * + * { border-top: none; }
+.desplegable .fila { padding: 8px 10px; border-radius: var(--r-xl); background: var(--tarjeta); border: 1px solid var(--linea); }
+.desplegable .seccion + .seccion { padding-top: 0; border-top: none; }
+
+/* Popovers pegados a su botón (ajustes, herramientas, mapa base) */
+.popover-anclado { position: absolute; top: calc(100% + 8px); left: auto; right: auto; z-index: 30; padding: 0; display: block; }
+.popover-anclado[data-alinear="inicio"] { left: 0; }
+.popover-anclado[data-alinear="fin"] { right: 0; }
+.popover-anclado.popover-arriba { top: auto; bottom: calc(100% + 8px); }
+.popover-anclado .popover-fila { width: auto; max-width: none; }
+.popover-anclado .ancho-herramientas { width: 300px; }
 
 /* Ajustes */
 .aj-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
