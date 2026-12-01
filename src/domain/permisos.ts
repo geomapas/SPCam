@@ -23,6 +23,13 @@ export const PERMISOS = [
   'descargar_capas_proyecto',
   'sincronizar_capas_proyecto',
   'compartir_capas_proyecto',
+  // Web del gestor: pestañas y secciones de gestión
+  'ver_pestana_mapa',
+  'ver_pestana_datos',
+  'ver_pestana_gestion',
+  'gestionar_roles',
+  'asignar_formularios',
+  'editar_formularios',
 ] as const;
 export type Permiso = (typeof PERMISOS)[number];
 
@@ -44,6 +51,12 @@ const TABLA: Record<Permiso, Record<Perfil, boolean>> = {
   descargar_capas_proyecto: { ...TODOS },
   sincronizar_capas_proyecto: { ...TODOS },
   compartir_capas_proyecto: { ...TODOS },
+  ver_pestana_mapa: { ...TODOS },
+  ver_pestana_datos: { ...TODOS },
+  ver_pestana_gestion: { ...TODOS },
+  gestionar_roles: { ...TODOS },
+  asignar_formularios: { ...TODOS },
+  editar_formularios: { ...TODOS },
 };
 
 // Hasta que exista el login, el perfil depende del destino de build.

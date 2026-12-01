@@ -84,6 +84,11 @@
   /* Posiciones del HUD */
   --alto-cabecera: calc(env(safe-area-inset-top, 0px) + 16px + 48px);
   --alto-dock: calc(env(safe-area-inset-bottom, 0px) + 24px + 56px + 12px);
+
+  /* Escritorio (gestor) */
+  --g-barra: 56px;             /* alto de la barra superior */
+  --g-panel: 360px;            /* ancho del panel de filtros */
+  --g-pagina: 1120px;          /* ancho máximo del contenido de las pestañas de datos y gestión */
 }
 html.dark {
   --fondo: #090a0c;
@@ -423,15 +428,67 @@ button.fila-nombre { text-align: left; min-width: 0; }
 body.midiendo #avisos-flotantes { top: calc(var(--alto-cabecera) + 8px + 60px); }
 .leaflet-container.midiendo-mapa, .leaflet-container.midiendo-mapa.leaflet-grab, .leaflet-container.midiendo-mapa.leaflet-interactive { cursor: crosshair; }
 
+/* ── 13. ESCRITORIO (gestor) ──────────────────────────────────────────────────
+   Barra superior con pestañas + panel de filtros a la derecha del mapa. El dock, las hojas, los popovers y los avisos
+   siguen siendo los de móvil, pero se centran en la zona libre del mapa (--g-der = ancho del panel cuando se ve). */
+body.escritorio { --alto-cabecera: var(--g-barra); --g-der: 0px; }
+body.escritorio.vista-mapa { --g-der: var(--g-panel); }
+body.escritorio #mapa { top: var(--g-barra); right: var(--g-der); }
+body.escritorio .dock, body.escritorio .hoja, body.escritorio .popover-dock { right: var(--g-der); }
+body.escritorio .medir-barra, body.escritorio .medir-pildora, body.escritorio #avisos-flotantes { right: calc(var(--g-der) + var(--margen)); }
+body.escritorio .popover-cabecera .popover-fila { max-width: none; }
+/* Sin «+ Control» en el gestor: las fichas se rellenan en el móvil */
+body.escritorio .dock-control { display: none; }
+
+.g-barra {
+  position: fixed; top: 0; left: 0; right: 0; height: var(--g-barra); z-index: 26; padding: 0 var(--margen) 0 20px;
+  display: flex; align-items: center; gap: 24px; background: var(--hoja); border-bottom: 1px solid var(--linea);
+}
+.g-tab { min-height: 36px; padding: 0 14px; font-size: 12px; }
+.g-tab[aria-pressed="true"] { background: var(--acento); color: var(--acento-sobre); box-shadow: none; }
+@media (hover: hover) { .g-tab[aria-pressed="false"]:hover { background: var(--hover); color: var(--texto); } }
+.g-usuario { margin-left: auto; width: 36px; height: 36px; }
+
+.g-panel {
+  position: fixed; top: var(--g-barra); right: 0; bottom: 0; width: var(--g-panel); z-index: 22; display: flex; flex-direction: column;
+  background: var(--hoja); border-left: 1px solid var(--linea);
+}
+.g-panel-cab { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 16px; border-bottom: 1px solid var(--linea); }
+.g-panel-titulo { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--texto); }
+.g-panel-titulo svg { color: var(--acento-tinta); }
+.g-panel-cuerpo { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; }
+.g-panel-pie { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-top: 1px solid var(--linea); }
+
+/* Pestañas de datos y gestión: cubren el mapa */
+.g-vista { position: fixed; top: var(--g-barra); left: 0; right: 0; bottom: 0; z-index: 25; overflow-y: auto; background: var(--fondo); }
+.g-pagina { width: 100%; max-width: var(--g-pagina); margin: 0 auto; padding: 24px 20px 40px; display: flex; flex-direction: column; gap: 16px; }
+.g-pagina-cab { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.g-titulo { font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em; color: var(--texto); }
+.g-tarjeta { background: var(--hoja); border: 1px solid var(--linea); border-radius: var(--r-2xl); box-shadow: var(--sombra-lg); padding: 20px; }
+.g-tarjeta-vacia { min-height: 320px; display: flex; align-items: center; justify-content: center; }
+
+.g-gestion { flex-direction: row; align-items: flex-start; gap: 20px; }
+.g-nav { width: 240px; flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; }
+.g-nav-boton {
+  min-height: var(--tap); padding: 0 12px; border-radius: var(--r-xl); display: flex; align-items: center; gap: 10px;
+  font-size: 12px; font-weight: 500; color: var(--texto-2); text-align: left; transition: background-color .2s, color .2s;
+}
+.g-nav-boton[aria-pressed="true"] { background: var(--acento); color: var(--acento-sobre); font-weight: 600; }
+@media (hover: hover) { .g-nav-boton[aria-pressed="false"]:hover { background: var(--hover); } }
+.g-gestion-contenido { flex: 1; min-width: 0; min-height: 320px; display: flex; flex-direction: column; gap: 16px; }
+.g-gestion-contenido .g-vacio { flex: 1; }
+
+.g-vacio { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 24px; }
+.g-vacio-icono { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--tarjeta); color: var(--suave); margin-bottom: 6px; }
+.g-vacio-titulo { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--texto); }
+.g-vacio .nota { max-width: 320px; }
+
 /* Ajustes */
 .aj-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .aj-titulo { font-size: 12px; font-weight: 600; color: var(--texto); }
 .ancho-64 { width: 256px; }
 
 /* Web del gestor: cargar un GPX para comprobar la capa compartida */
-.gpx-pill { position: fixed; z-index: 15; left: var(--margen); right: var(--margen); top: calc(var(--alto-cabecera) + 8px); display: flex; justify-content: center; pointer-events: none; }
-.gpx-pill > div { pointer-events: auto; width: 100%; max-width: var(--ancho-hud); padding: 10px 14px; border-radius: var(--r-2xl); box-shadow: var(--sombra-lg); font-size: 12px; color: var(--texto-2); }
-.gpx-pill input { max-width: 100%; font-size: 11px; }
 
 /* ── 14. LEAFLET: ventana de atributos y filtros de capa ──────────────────── */
 .capa-recintos { filter: sepia(100%) hue-rotate(260deg) saturate(500%) brightness(100%); }

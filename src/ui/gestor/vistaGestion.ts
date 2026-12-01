@@ -1,0 +1,78 @@
+import { puede, type Permiso } from '@/domain/permisos';
+import { iconoEditorFichas, iconoFicha, iconoUsuarios } from '@/ui/shared/iconos';
+import { estadoVacio } from './vacio';
+
+interface Seccion {
+  id: string;
+  rotulo: string;
+  icono: string;
+  permiso: Permiso;
+  titulo: string;
+  texto: string;
+}
+
+const SECCIONES: Seccion[] = [
+  {
+    id: 'roles',
+    rotulo: 'Usuarios y roles',
+    icono: iconoUsuarios(16),
+    permiso: 'gestionar_roles',
+    titulo: 'Usuarios y roles',
+    texto: 'Aquí podrás dar de alta usuarios y cambiar su rol (técnico, colaborador, gestor).',
+  },
+  {
+    id: 'asignacion',
+    rotulo: 'Formularios asignados',
+    icono: iconoFicha(16),
+    permiso: 'asignar_formularios',
+    titulo: 'Formularios asignados',
+    texto: 'Aquí podrás elegir qué formularios tiene disponibles cada técnico.',
+  },
+  {
+    id: 'editor',
+    rotulo: 'Editor de formularios',
+    icono: iconoEditorFichas(16),
+    permiso: 'editar_formularios',
+    titulo: 'Editor de formularios',
+    texto: 'Aquí podrás crear y modificar formularios (cada cambio genera una versión nueva).',
+  },
+];
+
+/** Pestaña «Gestión»: usuarios y roles, asignación de formularios y editor de formularios (por ahora vacíos). */
+export function montarVistaGestion(): HTMLElement {
+  const vista = document.createElement('main');
+  vista.className = 'g-vista';
+  vista.innerHTML = `
+    <div class="g-pagina g-gestion">
+      <nav class="g-nav" aria-label="Gestión"></nav>
+      <section class="g-tarjeta g-gestion-contenido"></section>
+    </div>`;
+  const nav = vista.querySelector<HTMLElement>('.g-nav')!;
+  const contenido = vista.querySelector<HTMLElement>('.g-gestion-contenido')!;
+
+  const disponibles = SECCIONES.filter((s) => puede(s.permiso));
+  const botones = new Map<string, HTMLButtonElement>();
+
+  const mostrar = (s: Seccion): void => {
+    for (const [id, b] of botones) b.setAttribute('aria-pressed', String(id === s.id));
+    contenido.replaceChildren();
+    const cab = document.createElement('h1');
+    cab.className = 'g-titulo';
+    cab.textContent = s.titulo;
+    contenido.append(cab, estadoVacio({ icono: s.icono.replace(/width="\d+"/, 'width="28"').replace(/height="\d+"/, 'height="28"'), titulo: 'Sin configurar todavía', texto: s.texto }));
+  };
+
+  for (const s of disponibles) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'g-nav-boton';
+    b.innerHTML = `${s.icono}<span>${s.rotulo}</span>`;
+    b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', () => mostrar(s));
+    nav.append(b);
+    botones.set(s.id, b);
+  }
+  if (disponibles[0]) mostrar(disponibles[0]);
+  document.body.append(vista);
+  return vista;
+}

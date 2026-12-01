@@ -52,3 +52,9 @@ Sombras: `--sombra-lg` (elementos flotantes) · `--sombra-2xl` (hojas, popovers,
    Si un panel se repinta al pulsar uno de sus botones, el cierre «al tocar fuera» ya lo tiene en cuenta (`superficies.ts`); no lo reimplementes.
 4. Añadir su permiso a `src/domain/permisos.ts` (todos «sí» hasta el final).
 5. Pasar `npm run typecheck` y `npm run build`.
+
+## Escritorio (gestor)
+- Estructura en `src/ui/gestor/`: `escritorio.ts` (barra superior con pestañas **Mapa · Base de datos · Gestión**), `vistaMapa.ts` (panel de filtros a la derecha del mapa), `vistaDatos.ts`, `vistaGestion.ts` y `vacio.ts` (estado vacío). Estilos: sección 13 de `estilos.css`.
+- El mapa y su interfaz flotante (dock, capas, herramientas, medir) son los de móvil. Se centran en la zona libre gracias a `--g-der` (ancho del panel cuando se ve la pestaña Mapa). Las pestañas de datos y gestión cubren el mapa.
+- Cada pestaña y sección de gestión tiene su permiso en `permisos.ts` (`ver_pestana_*`, `gestionar_roles`, `asignar_formularios`, `editar_formularios`). Una pestaña sin permiso no se muestra.
+- Pestaña activa en grande: relleno de acento (`.g-tab`, `.g-nav-boton`), igual que el modo activo de Medir.
