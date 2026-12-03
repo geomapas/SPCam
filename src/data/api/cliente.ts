@@ -15,10 +15,10 @@ export class ErrorApi extends Error {
   }
 }
 
-/** GET a la API con el token de Entra. Lanza SinSesion, SinAcceso, ErrorRed o ErrorApi. */
-export async function apiGet<T>(ruta: string): Promise<T> {
+/** Llamada a la API con el token de Entra. Lanza SinSesion, SinAcceso, ErrorRed o ErrorApi. */
+export async function apiLlamar<T>(metodo: 'GET' | 'POST' | 'PUT', ruta: string, json?: unknown): Promise<T> {
   const token = await tokenAcceso();
-  const r = await http('GET', `${URL_API}${ruta}`, { cabeceras: { Authorization: `Bearer ${token}` } });
+  const r = await http(metodo, `${URL_API}${ruta}`, { cabeceras: { Authorization: `Bearer ${token}` }, json });
   if (r.status === 401) {
     await borrarTokens();
     throw new SinSesion();
@@ -27,5 +27,7 @@ export async function apiGet<T>(ruta: string): Promise<T> {
   if (r.status < 200 || r.status >= 300) throw new ErrorApi(r.status);
   return r.datos as T;
 }
+
+export const apiGet = <T>(ruta: string): Promise<T> => apiLlamar<T>('GET', ruta);
 
 export { ErrorRed, SinSesion };

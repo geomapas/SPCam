@@ -229,6 +229,7 @@ export class GestorProyecto {
     if (!this.nube.disponible) throw new NubeNoDisponible();
     const capa = this._capas.find((c) => c.id === id);
     if (!capa) throw new Error('La capa ya no existe');
+    if (!capa.sincronizadaEn) await this.sincronizar(id); // para compartirla tiene que estar antes en la nube
     await this.nube.compartirCon(correos, capa);
   }
 

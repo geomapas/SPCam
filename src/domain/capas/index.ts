@@ -1,3 +1,4 @@
+import { nubeApi } from '@/data/api/nubeApi';
 import { almacenProyecto } from '@/data/local/capasProyecto';
 import { almacenPreferencias } from '@/data/local/preferencias';
 import { GestorCapas } from './gestorCapas';
@@ -12,7 +13,7 @@ export async function crearGestorCapas(): Promise<GestorCapas> {
 
 /** Capas del proyecto (archivos cargados por el usuario), guardadas en el dispositivo. */
 export async function crearGestorProyecto(): Promise<GestorProyecto> {
-  const g = new GestorProyecto(almacenProyecto);
+  const g = new GestorProyecto(almacenProyecto, nubeApi);
   await g.cargar();
   return g;
 }

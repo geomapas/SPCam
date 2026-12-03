@@ -26,3 +26,8 @@ export function config(): Configuracion {
 
 /** Permiso (scope) delegado que expone la API en Entra y que deben llevar los tokens. */
 export const SCOPE_API = 'acceso';
+
+/** Cuenta de Storage (contenedor «capas», «fotos», «tracks»; tabla «posiciones»). Se lee al usarla. */
+export function cuentaStorage(): string {
+  return variable('STORAGE_ACCOUNT_NAME');
+}

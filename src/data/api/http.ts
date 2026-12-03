@@ -19,18 +19,23 @@ export interface RespuestaHttp {
  * `formulario` se envía como application/x-www-form-urlencoded.
  */
 export async function http(
-  metodo: 'GET' | 'POST',
+  metodo: 'GET' | 'POST' | 'PUT',
   url: string,
-  opciones: { cabeceras?: Record<string, string>; formulario?: Record<string, string> } = {},
+  opciones: { cabeceras?: Record<string, string>; formulario?: Record<string, string>; json?: unknown } = {},
 ): Promise<RespuestaHttp> {
-  const { cabeceras = {}, formulario } = opciones;
+  const { cabeceras = {}, formulario, json } = opciones;
+  const conTipo = formulario
+    ? { ...cabeceras, 'Content-Type': 'application/x-www-form-urlencoded' }
+    : json !== undefined
+      ? { ...cabeceras, 'Content-Type': 'application/json' }
+      : cabeceras;
   try {
     if (Capacitor.isNativePlatform()) {
       const r = await CapacitorHttp.request({
         url,
         method: metodo,
-        headers: formulario ? { ...cabeceras, 'Content-Type': 'application/x-www-form-urlencoded' } : cabeceras,
-        data: formulario,
+        headers: conTipo,
+        data: formulario ?? json,
         responseType: 'json',
         connectTimeout: 15000,
         readTimeout: 20000,
@@ -39,8 +44,8 @@ export async function http(
     }
     const r = await fetch(url, {
       method: metodo,
-      headers: formulario ? { ...cabeceras, 'Content-Type': 'application/x-www-form-urlencoded' } : cabeceras,
-      body: formulario ? new URLSearchParams(formulario).toString() : undefined,
+      headers: conTipo,
+      body: formulario ? new URLSearchParams(formulario).toString() : json !== undefined ? JSON.stringify(json) : undefined,
       cache: 'no-store',
     });
     let datos: unknown = null;

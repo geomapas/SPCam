@@ -160,7 +160,7 @@ export function abrirCompartirCapa(capa: CapaProyecto, proyecto: GestorProyecto)
   const filaCorreo = el('div', 'fila-campo');
   filaCorreo.append(correos, enviar);
   const bCompartir = bloque('Compartir con usuario', filaCorreo);
-  if (!proyecto.nubeDisponible) bCompartir.append(el('p', 'nota', 'Disponible al conectar con Firebase.'));
+  if (!proyecto.nubeDisponible) bCompartir.append(el('p', 'nota', 'Requiere conexión y que el destinatario esté dado de alta.'));
 
   // Descargar archivo
   const rejilla = el('div', 'rejilla-3');
