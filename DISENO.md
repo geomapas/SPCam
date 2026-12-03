@@ -36,6 +36,7 @@ Sombras: `--sombra-lg` (elementos flotantes) · `--sombra-2xl` (hojas, popovers,
 | Botones | `.btn` + `.btn-acento .btn-suave .btn-coral .btn-ambar` · `.btn-mini` · `.btn-icono` | Acción principal = acento; destructiva = coral; pausa = ámbar |
 | Interruptor | `.interruptor` | Mostrar/ocultar |
 | Campos | `.campo-texto .campo-etiqueta .rango .muestras` | Formularios |
+| Pantalla de acceso | `pantallaLogin.ts` · `.login .login-caja .login-error` | Antes de montar la app si no hay sesión guardada; con sesión guardada no aparece (entra sin conexión) |
 | Listas | `.lista-div .fila .fila-izq .fila-der .punto` | Capas, recorridos… una línea por elemento |
 
 ## Estados con significado de color

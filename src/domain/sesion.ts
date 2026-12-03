@@ -1,19 +1,88 @@
+import { apiGet, ErrorRed, SinAcceso, SinSesion } from '@/data/api/cliente';
+import { borrarTokens, hayTokens, loginConfigurado } from '@/data/auth/entra';
+export { escucharRetornoNativo, iniciarLogin, loginConfigurado, procesarRetorno, procesarRetornoWeb } from '@/data/auth/entra';
+export { borrarTokens };
+import { db } from '@/data/local/db';
+import { fijarPerfil, fijarPermisosServidor, type Perfil } from './permisos';
+
 /**
- * Sesión del usuario.
- *
- * PROVISIONAL: el inicio de sesión (Firebase Auth) aún no existe, así que no hay un usuario real.
- * Cuando exista, `usuarioActual()` devolverá el de la sesión y `cerrarSesion()` cerrará la de Firebase.
- * La interfaz no cambia: solo cambia lo que hay dentro de estas dos funciones.
+ * Sesión del usuario. La identidad la da Entra y la valida el servidor; aquí solo se guarda una copia
+ * (nombre, rol, permisos) para poder trabajar SIN conexión. Se vuelve a pedir al servidor cada vez que hay cobertura.
+ * Sin login configurado (config.nube.json con clientId vacío) la app arranca en modo desarrollo.
  */
 export interface Usuario {
+  email: string;
   nombre: string;
+  rol: Perfil;
+  esSuperusuario: boolean;
+  permisos: string[];
 }
+
+const CLAVE = 'sesion.usuario';
+const PROVISIONAL: Usuario = { email: '', nombre: 'Usuario de prueba', rol: 'tecnico', esSuperusuario: false, permisos: [] };
+let actual: Usuario | null = null;
 
 export function usuarioActual(): Usuario {
-  return { nombre: 'Usuario de prueba' };
+  return actual ?? PROVISIONAL;
 }
 
-/** Cierra la sesión. Hoy no hay nada que cerrar; la pantalla vuelve al inicio al terminar. */
+function aplicar(u: Usuario): void {
+  actual = u;
+  fijarPerfil(u.rol);
+  fijarPermisosServidor(u.permisos);
+}
+
+/** Respuesta de GET /api/yo (nombres del servidor). */
+interface RespuestaYo {
+  email: string;
+  nombre: string | null;
+  rol: Perfil;
+  es_superusuario: boolean;
+  permisos: string[];
+}
+
+/** Con login configurado, mientras no haya sesión no se permite nada. */
+export function bloquearHastaEntrar(): void {
+  if (loginConfigurado) fijarPermisosServidor([]);
+}
+
+/** Recupera la copia guardada de la sesión (funciona sin conexión). false = hay que entrar. */
+export async function recuperarSesion(): Promise<boolean> {
+  if (!(await hayTokens())) return false;
+  const guardado = (await db.preferencias.get(CLAVE))?.valor as Usuario | undefined;
+  if (!guardado) return false;
+  aplicar(guardado);
+  return true;
+}
+
+export type ResultadoPerfil = 'ok' | 'sin_acceso' | 'sin_sesion' | 'sin_conexion' | 'error';
+
+/** Pide al servidor quién soy y qué permisos tengo, y guarda la copia local. */
+export async function refrescarUsuario(): Promise<ResultadoPerfil> {
+  try {
+    const yo = await apiGet<RespuestaYo>('/yo');
+    const u: Usuario = {
+      email: yo.email,
+      nombre: yo.nombre || yo.email,
+      rol: yo.rol,
+      esSuperusuario: yo.es_superusuario,
+      permisos: yo.permisos,
+    };
+    await db.preferencias.put({ clave: CLAVE, valor: u });
+    aplicar(u);
+    return 'ok';
+  } catch (e) {
+    if (e instanceof SinAcceso) return 'sin_acceso';
+    if (e instanceof SinSesion) return 'sin_sesion';
+    if (e instanceof ErrorRed) return 'sin_conexion';
+    return 'error';
+  }
+}
+
+/** Cierra la sesión: borra los tokens y la copia del usuario. Los datos de trabajo (recorridos, capas) se conservan. */
 export async function cerrarSesion(): Promise<void> {
-  /* pendiente: cerrar sesión en Firebase y vaciar los datos de la sesión */
+  await borrarTokens();
+  await db.preferencias.delete(CLAVE);
+  actual = null;
+  bloquearHastaEntrar();
 }

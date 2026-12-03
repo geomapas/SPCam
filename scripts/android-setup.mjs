@@ -28,6 +28,22 @@ for (const p of permisos) {
     anadidos.push(p);
   }
 }
+
+// 1b) Enlace spcam://auth: así vuelve el control a la app al terminar el login con Microsoft (Entra).
+//     Va en una actividad propia dentro de <application> solo si no existe ya.
+if (!manifest.includes('android:scheme="spcam"')) {
+  const filtro = `
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="spcam" android:host="auth" />
+        </intent-filter>`;
+  // dentro de la actividad principal (MainActivity)
+  manifest = manifest.replace(/(<activity[^>]*MainActivity[^>]*>)/, `$1${filtro}`);
+  if (manifest.includes('android:scheme="spcam"')) anadidos.push('intent-filter spcam://auth');
+  else console.warn('No se encontró MainActivity en el manifiesto: añade el intent-filter de spcam://auth a mano.');
+}
 writeFileSync(manifestPath, manifest);
 
 // 2) Notificación del servicio en primer plano: icono vectorial (un PNG sin fondo

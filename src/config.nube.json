@@ -1,0 +1,7 @@
+{
+  "_nota": "Identificadores de la nube (NO son secretos). Al migrar a la cuenta institucional solo se cambia este archivo. Con clientId vacío la app arranca sin login (solo desarrollo).",
+  "tenantId": "1ec464fd-b456-4137-9f14-4738412e3b27",
+  "clientId": "d483b825-476b-430f-84ad-db79fc29561a",
+  "apiUrl": "https://func-spcam-dev-a2bzdrc9a2dsa9gn.spaincentral-01.azurewebsites.net/api",
+  "redirectNativo": "spcam://auth"
+}

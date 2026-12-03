@@ -5,7 +5,7 @@ import { crearPopover } from './superficies';
 
 /**
  * Menú del usuario: su nombre y «Cerrar sesión».
- * Cerrar sesión vuelve al inicio de la app (cuando exista el login, será la pantalla de usuario y contraseña).
+ * Cerrar sesión borra la sesión de este dispositivo y vuelve a la pantalla de acceso (los datos de trabajo se conservan).
  */
 export function montarPanelUsuario(opts: {
   boton: HTMLButtonElement;
@@ -16,8 +16,10 @@ export function montarPanelUsuario(opts: {
   const cont = document.createElement('div');
   const nombre = document.createElement('div');
   nombre.className = 'usr-nombre';
+  const detalle = document.createElement('div');
+  detalle.className = 'usr-aviso';
   const zona = document.createElement('div');
-  cont.append(nombre, zona);
+  cont.append(nombre, detalle, zona);
 
   let confirmando = false;
   const pop = crearPopover({
@@ -44,7 +46,10 @@ export function montarPanelUsuario(opts: {
   }
 
   function pintar(): void {
-    nombre.textContent = usuarioActual().nombre;
+    const u = usuarioActual();
+    nombre.textContent = u.nombre;
+    detalle.textContent = u.email ? `${u.email} · ${u.rol}` : '';
+    detalle.hidden = !u.email;
     zona.replaceChildren();
     if (confirmando) {
       // Sin conexión no se puede volver a entrar: se avisa antes de cerrar.
@@ -86,8 +91,8 @@ export function montarPanelUsuario(opts: {
     try {
       await cerrarSesion();
       location.reload(); // vuelta al inicio
-    } catch (e) {
-      mostrarAviso(`No se pudo cerrar la sesión: ${e instanceof Error ? e.message : String(e)}`, 'error');
+    } catch {
+      mostrarAviso('No se pudo cerrar la sesión. Inténtalo de nuevo.', 'error');
     }
   }
 

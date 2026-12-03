@@ -2,7 +2,8 @@
  * Puertas de permisos. Cada función de la app pregunta `puede('...')` antes de mostrarse o actuar.
  *
  * HOY todo está abierto ("sí" para todos los perfiles): así la app se comporta como la app completa
- * mientras se construye. Esta tabla pasará a leerse de Firebase (paso 3) y se cerrará al final.
+ * mientras se construye. Con el login, los permisos concedidos los da el servidor (tabla rol_permisos de SQL,
+ * vía GET /api/yo) y esta tabla solo se usa en modo desarrollo (sin login). Se cerrará al final.
  * Regla: lo que no esté en la tabla, o no se pueda determinar, queda DENEGADO.
  */
 export type Perfil = 'tecnico' | 'colaborador' | 'gestor';
@@ -67,7 +68,15 @@ export function fijarPerfil(perfil: Perfil | null): void {
   perfilActual = perfil;
 }
 
+// Permisos concedidos por el servidor (null = modo desarrollo, sin login: vale la tabla de arriba).
+let concedidos: ReadonlySet<string> | null = null;
+
+export function fijarPermisosServidor(permisos: readonly string[] | null): void {
+  concedidos = permisos === null ? null : new Set(permisos);
+}
+
 export function puede(permiso: Permiso): boolean {
+  if (concedidos) return concedidos.has(permiso);
   if (!perfilActual) return false;
   return TABLA[permiso]?.[perfilActual] === true;
 }

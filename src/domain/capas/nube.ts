@@ -11,8 +11,8 @@ export interface FichaNube {
 }
 
 /**
- * Copia de las capas en la nube (Firebase: ficha en Firestore, geometrías en Cloud Storage).
- * La interfaz ya está lista; la implementación real llega con el inicio de sesión (pasos 3 y 5 del plan).
+ * Copia de las capas en la nube (Azure: ficha en SQL, geometrías en Blob Storage, a través de la API).
+ * La interfaz ya está lista; la implementación real llega con los endpoints de capas (paso 5 del plan).
  */
 export interface Nube {
   readonly disponible: boolean;
@@ -24,12 +24,12 @@ export interface Nube {
 
 export class NubeNoDisponible extends Error {
   constructor() {
-    super('La nube todavía no está conectada: se activará con el inicio de sesión de Firebase.');
+    super('La nube todavía no está conectada: se activará cuando la API de capas esté lista.');
     this.name = 'NubeNoDisponible';
   }
 }
 
-/** Mientras no exista la conexión con Firebase. */
+/** Mientras no exista la conexión con la API de capas. */
 export const nubeNoConectada: Nube = {
   disponible: false,
   subir: () => Promise.reject(new NubeNoDisponible()),
