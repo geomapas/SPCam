@@ -7,7 +7,7 @@ import { crearDesplegable } from '@/ui/shared/superficies';
  * Para añadir una herramienta, se añade un botón más a `lista` con la clase `herramienta`.
  */
 export function montarHerramientasMapa(opts: { boton: HTMLButtonElement; anclaje: HTMLElement; alMedir: () => void }): void {
-  const panel = crearDesplegable({ boton: opts.boton, anclaje: opts.anclaje, titulo: 'Herramientas' });
+  const panel = crearDesplegable({ boton: opts.boton, anclaje: opts.anclaje, titulo: 'Herramientas', cabecera: false });
 
   const lista = document.createElement('div');
   lista.className = 'herramientas-lista';

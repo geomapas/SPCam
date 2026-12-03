@@ -51,7 +51,7 @@ void Promise.all([crearGestorCapas(), crearGestorProyecto()]).then(([gestor, pro
     gestor,
     proyecto,
     boton: hud.botonCapas,
-    superficie: crearDesplegable({ boton: hud.botonCapas, anclaje: hud.anclajeCapas, titulo: 'Capas' }),
+    superficie: crearDesplegable({ boton: hud.botonCapas, anclaje: hud.anclajeCapas, titulo: 'Capas', cabecera: false }),
     cerrarAlElegir: false,
     alZoom: (id) => void app.zoomACapa(id),
   });

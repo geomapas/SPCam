@@ -99,35 +99,41 @@ export function crearPopover(opts: {
 
 /**
  * Desplegable fijo: panel que se abre justo debajo de su botón y NO es modal. Se puede seguir usando el resto de la
- * interfaz con él abierto; solo se cierra con su botón, con su X o desde el código. No cierra ni lo cierra otra superficie.
+ * interfaz con él abierto; solo se cierra con su botón, con su X (si lleva cabecera) o desde el código. No cierra ni lo cierra otra superficie.
  */
 export function crearDesplegable(opts: {
   boton: HTMLElement;
   /** Elemento con position: relative que contiene el botón; el panel cuelga de él. */
   anclaje: HTMLElement;
   titulo: string;
+  /** Cabecera con el título y la X. Por defecto sí; sin ella el panel se cierra solo con su botón (el título queda como etiqueta de accesibilidad). */
+  cabecera?: boolean;
   alAbrir?: () => void;
 }): Superficie & { cuerpo: HTMLElement } {
-  const { boton, anclaje, titulo, alAbrir } = opts;
+  const { boton, anclaje, titulo, cabecera = true, alAbrir } = opts;
   const raiz = document.createElement('section');
   raiz.className = 'desplegable';
   raiz.hidden = true;
   raiz.setAttribute('role', 'region');
   raiz.setAttribute('aria-label', titulo);
-  const cab = document.createElement('div');
-  cab.className = 'desplegable-cab';
-  const h = document.createElement('h2');
-  h.className = 'etiqueta-sec';
-  h.textContent = titulo;
-  const cerrarBtn = document.createElement('button');
-  cerrarBtn.type = 'button';
-  cerrarBtn.className = 'btn-cerrar';
-  cerrarBtn.setAttribute('aria-label', 'Cerrar');
-  cerrarBtn.innerHTML = iconoCerrar(14);
-  cab.append(h, cerrarBtn);
   const cuerpo = document.createElement('div');
   cuerpo.className = 'desplegable-cuerpo';
-  raiz.append(cab, cuerpo);
+  let cerrarBtn: HTMLButtonElement | null = null;
+  if (cabecera) {
+    const cab = document.createElement('div');
+    cab.className = 'desplegable-cab';
+    const h = document.createElement('h2');
+    h.className = 'etiqueta-sec';
+    h.textContent = titulo;
+    cerrarBtn = document.createElement('button');
+    cerrarBtn.type = 'button';
+    cerrarBtn.className = 'btn-cerrar';
+    cerrarBtn.setAttribute('aria-label', 'Cerrar');
+    cerrarBtn.innerHTML = iconoCerrar(14);
+    cab.append(h, cerrarBtn);
+    raiz.append(cab);
+  }
+  raiz.append(cuerpo);
   anclaje.append(raiz);
   boton.setAttribute('aria-expanded', 'false');
 
@@ -151,7 +157,7 @@ export function crearDesplegable(opts: {
     },
   };
   boton.addEventListener('click', () => api.alternar());
-  cerrarBtn.addEventListener('click', () => api.cerrar());
+  cerrarBtn?.addEventListener('click', () => api.cerrar());
   return api;
 }
 
