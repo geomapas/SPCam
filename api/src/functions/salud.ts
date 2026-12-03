@@ -1,6 +1,6 @@
 import { app, type HttpRequest, type HttpResponseInit, type InvocationContext } from '@azure/functions';
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 
 /**
  * GET /api/salud — comprobación de que la API está viva.
