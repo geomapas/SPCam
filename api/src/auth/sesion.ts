@@ -21,7 +21,7 @@ export function protegida(permiso: string | null, manejador: Manejador) {
       const candidatos = await validarCabecera(peticion.headers.get('authorization'));
       const usuario = await buscarUsuario(candidatos);
       if (!usuario) {
-        contexto.warn('Acceso denegado: usuario no dado de alta o inactivo');
+        contexto.warn(`Acceso denegado: usuario no dado de alta o inactivo (correos del token: ${candidatos.join(', ')})`);
         return error(403, 'prohibido');
       }
       if (permiso && !usuario.permisos.includes(permiso)) {

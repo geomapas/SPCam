@@ -9,7 +9,11 @@ export interface OpcionesToken {
   claves: JWTVerifyGetKey;
 }
 
-/** Correo en minúsculas; convierte el formato de invitado de Entra (nombre_dominio.com#EXT#@inquilino…) al correo real. */
+/**
+ * Correo en minúsculas. Convierte al correo real:
+ *  - invitado de Entra: nombre_dominio.com#EXT#@inquilino…
+ *  - cuenta personal de Microsoft: live.com#nombre@dominio.com
+ */
 export function normalizarCorreo(valor: string): string {
   let v = valor.trim().toLowerCase();
   const i = v.indexOf('#ext#');
@@ -17,6 +21,8 @@ export function normalizarCorreo(valor: string): string {
     v = v.slice(0, i);
     const k = v.lastIndexOf('_');
     if (k > 0) v = `${v.slice(0, k)}@${v.slice(k + 1)}`;
+  } else if (v.includes('#') && v.includes('@')) {
+    v = v.slice(v.lastIndexOf('#') + 1);
   }
   return v;
 }
