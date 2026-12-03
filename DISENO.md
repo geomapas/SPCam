@@ -8,7 +8,7 @@ Referencia visual: `spcam_cartograf_a_y_control_de_campo.html`. Las reglas viven
 2. **Móvil primero, con una mano:** todo lo pulsable mide al menos 44 px (`--tap`) o está dentro de una zona de ese tamaño.
 3. **Sin conexión por defecto:** nada se carga de internet (ni fuentes, ni iconos, ni librerías por CDN). Todo va empaquetado.
 4. **Nada suelto:** ningún color, medida o sombra se escribe a mano en el código; se usan los tokens (`var(--…)`) y las clases de `estilos.css`.
-5. **Una sola superficie abierta a la vez** (popover u hoja). Se cierran tocando fuera, con Escape o con su X.
+5. **Una sola superficie abierta a la vez** (popover u hoja). Se cierran tocando fuera, con Escape o con su X. Excepción: en el escritorio, los desplegables del HUD del mapa (Capas y Herramientas) no son modales y pueden estar abiertos a la vez.
 6. **Sin parpadeos ni animaciones llamativas.** El estado se comunica con color, no con puntos que laten.
 
 ## Tema
@@ -56,6 +56,6 @@ Sombras: `--sombra-lg` (elementos flotantes) · `--sombra-2xl` (hojas, popovers,
 
 ## Escritorio (gestor)
 - Estructura en `src/ui/gestor/`: `escritorio.ts` (barra superior con pestañas **Mapa · Base de datos · Gestión**), `vistaMapa.ts` (panel de filtros a la derecha del mapa), `vistaDatos.ts`, `vistaGestion.ts` y `vacio.ts` (estado vacío). Estilos: sección 13 de `estilos.css`.
-- Pestaña Mapa: sin dock. Arriba a la izquierda, botones en píldora **Capas · Herramientas · Filtros** (`hudMapa.ts`, clases `.pildora-hud`); abajo a la derecha, el selector de mapa base. **Capas** se abre como `crearDesplegable()` pegado a su botón y no es modal (se sigue usando el mapa con él abierto); Herramientas, mapa base y Ajustes usan `crearPopover({ zona: 'anclado' })`. **Filtros** abre y cierra el panel de la derecha. `--g-der` es el ancho de ese panel cuando está abierto; las pestañas de datos y gestión cubren el mapa.
+- Pestaña Mapa: sin dock. Arriba a la izquierda, botones en píldora **Capas · Herramientas · Filtros** (`hudMapa.ts`, clases `.pildora-hud`); abajo a la derecha, el selector de mapa base. **Capas** y **Herramientas** se abren como `crearDesplegable()` apilados bajo la fila de botones (`.g-hud-paneles`), con la misma anchura que la fila (no hay ancho fijo), no modales (se sigue usando el mapa con ellos abiertos) y pueden estar abiertos a la vez: Herramientas siempre encima y Capas baja para dejarle sitio. El panel de Herramientas (`herramientasMapa.ts`) solo ofrece **Medir**, que lo cierra al elegirla. Mapa base y Ajustes usan `crearPopover({ zona: 'anclado' })`. **Filtros** abre y cierra el panel de la derecha. `--g-der` es el ancho de ese panel cuando está abierto; las pestañas de datos y gestión cubren el mapa.
 - Cada pestaña y sección de gestión tiene su permiso en `permisos.ts` (`ver_pestana_*`, `gestionar_roles`, `asignar_formularios`, `editar_formularios`). Una pestaña sin permiso no se muestra.
-- Pestaña activa en grande: relleno de acento (`.g-tab`, `.g-nav-boton`), igual que el modo activo de Medir.
+- Pestaña activa en grande: relleno de acento (`.g-tab`, `.g-nav-boton`), igual que el modo activo de Medir. Las píldoras del HUD (`.pildora-hud`) usan el mismo criterio: abiertas o activas (`aria-expanded` / `aria-pressed`) se rellenan de acento con texto `--acento-sobre`; el color propio de cada icono va en `--pildora-icono`.

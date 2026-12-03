@@ -3,12 +3,12 @@ import { montarMedicion, type HerramientaMedir } from '@/ui/shared/herramientaMe
 import { crearMapa } from '@/ui/shared/mapa';
 import { montarPanelAjustes } from '@/ui/shared/panelAjustes';
 import { montarPanelCapas } from '@/ui/shared/panelCapas';
-import { montarPanelHerramientas } from '@/ui/shared/panelHerramientas';
 import { montarPanelUsuario } from '@/ui/shared/panelUsuario';
 import { montarSelectorBase } from '@/ui/shared/selectorBase';
 import { montarSincronizacionAuto } from '@/ui/shared/sincronizacion';
 import { crearDesplegable } from '@/ui/shared/superficies';
 import { montarEscritorio } from './escritorio';
+import { montarHerramientasMapa } from './herramientasMapa';
 import { montarHudMapa } from './hudMapa';
 
 // Estructura de escritorio: barra con pestañas (Mapa · Base de datos · Gestión), ajustes, usuario y panel de filtros
@@ -21,10 +21,11 @@ const hud = montarHudMapa({ alFiltros: () => escritorio.filtros.alternar() });
 escritorio.filtros.alCambiar((abierto) => hud.marcarFiltros(abierto));
 
 let medicion: HerramientaMedir | null = null; // se crea cuando existe el mapa
-montarPanelHerramientas({
+// Panel de herramientas: se despliega bajo los botones (no modal) y, de momento, solo ofrece «Medir»
+montarHerramientasMapa({
   boton: hud.botonHerramientas,
-  anclado: { anclaje: hud.anclajeHerramientas },
-  alPulsar: { medir: () => medicion?.iniciar() },
+  anclaje: hud.anclajeHerramientas,
+  alMedir: () => medicion?.iniciar(),
 });
 
 const app = crearMapa(document.getElementById('mapa')!);

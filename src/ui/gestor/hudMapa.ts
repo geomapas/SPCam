@@ -1,10 +1,10 @@
 import { iconoCapas, iconoFiltros, iconoLlave } from '@/ui/shared/iconos';
 
 export interface HudMapa {
-  /** Botón «Capas» y el elemento al que se ancla su panel desplegable. */
+  /** Botón «Capas» y el hueco donde se apila su panel desplegable (debajo de Herramientas si ambos están abiertos). */
   botonCapas: HTMLButtonElement;
   anclajeCapas: HTMLElement;
-  /** Botón «Herramientas» y su ancla. */
+  /** Botón «Herramientas» y el hueco de su panel (siempre encima del de Capas). */
   botonHerramientas: HTMLButtonElement;
   anclajeHerramientas: HTMLElement;
   /** Botón «Filtros»: abre y cierra el panel de la derecha. */
@@ -24,26 +24,33 @@ export interface HudMapa {
 
 /**
  * Interfaz flotante de la pestaña «Mapa»: arriba a la izquierda los botones Capas · Herramientas · Filtros,
- * y abajo a la derecha el selector de mapa base. Los paneles de Capas y Herramientas se abren pegados a su botón.
+ * y abajo a la derecha el selector de mapa base. Los paneles de Herramientas y Capas se apilan justo debajo de la fila
+ * de botones con su misma anchura: Herramientas siempre arriba y Capas debajo (si los dos están abiertos, Capas baja).
  */
 export function montarHudMapa(opts: { alFiltros: () => void }): HudMapa {
   const hud = document.createElement('div');
   hud.className = 'g-hud';
   hud.innerHTML = `
-    <div class="g-hud-item" id="g-ancla-capas">
-      <button type="button" class="pildora-hud" id="g-btn-capas" aria-label="Capas">
-        <span class="pildora-icono" style="color:var(--acento-tinta)">${iconoCapas(16)}</span>Capas<span class="hud-chip" id="g-n-capas">0</span>
-      </button>
+    <div class="g-hud-fila">
+      <div class="g-hud-item">
+        <button type="button" class="pildora-hud" id="g-btn-capas" aria-label="Capas">
+          <span class="pildora-icono" style="--pildora-icono:var(--acento-tinta)">${iconoCapas(16)}</span>Capas<span class="hud-chip" id="g-n-capas">0</span>
+        </button>
+      </div>
+      <div class="g-hud-item">
+        <button type="button" class="pildora-hud" id="g-btn-herramientas" aria-label="Herramientas">
+          <span class="pildora-icono" style="--pildora-icono:var(--cielo)">${iconoLlave(16)}</span>Herramientas
+        </button>
+      </div>
+      <div class="g-hud-item">
+        <button type="button" class="pildora-hud" id="g-btn-filtros" aria-label="Filtros" aria-pressed="true">
+          <span class="pildora-icono" style="--pildora-icono:var(--ambar-vivo)">${iconoFiltros(16)}</span>Filtros<span class="hud-chip hud-chip-ambar" id="g-n-filtros" hidden>0</span>
+        </button>
+      </div>
     </div>
-    <div class="g-hud-item" id="g-ancla-herramientas">
-      <button type="button" class="pildora-hud" id="g-btn-herramientas" aria-label="Herramientas">
-        <span class="pildora-icono" style="color:var(--cielo)">${iconoLlave(16)}</span>Herramientas
-      </button>
-    </div>
-    <div class="g-hud-item">
-      <button type="button" class="pildora-hud" id="g-btn-filtros" aria-label="Filtros" aria-pressed="true">
-        <span class="pildora-icono" style="color:var(--ambar-vivo)">${iconoFiltros(16)}</span>Filtros<span class="hud-chip hud-chip-ambar" id="g-n-filtros" hidden>0</span>
-      </button>
+    <div class="g-hud-paneles">
+      <div class="g-hud-slot" id="g-slot-herramientas"></div>
+      <div class="g-hud-slot" id="g-slot-capas"></div>
     </div>`;
   const base = document.createElement('div');
   base.className = 'g-base';
@@ -61,9 +68,9 @@ export function montarHudMapa(opts: { alFiltros: () => void }): HudMapa {
 
   return {
     botonCapas: q<HTMLButtonElement>('#g-btn-capas', hud),
-    anclajeCapas: q('#g-ancla-capas', hud),
+    anclajeCapas: q('#g-slot-capas', hud),
     botonHerramientas: q<HTMLButtonElement>('#g-btn-herramientas', hud),
-    anclajeHerramientas: q('#g-ancla-herramientas', hud),
+    anclajeHerramientas: q('#g-slot-herramientas', hud),
     botonFiltros,
     botonBase: q<HTMLButtonElement>('#g-btn-base', base),
     anclajeBase: base,

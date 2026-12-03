@@ -88,7 +88,7 @@
   /* Escritorio (gestor) */
   --g-barra: 56px;             /* alto de la barra superior */
   --g-panel: 360px;            /* ancho del panel de filtros */
-  --g-ancho-desplegable: 360px; /* ancho del panel de capas: lo que miden juntos Capas + Herramientas + Filtros */
+  --g-ancho-desplegable: 360px; /* ancho por defecto de un desplegable suelto; los del HUD miden lo que la fila Capas + Herramientas + Filtros */
   --g-pagina: 1120px;          /* ancho máximo del contenido de las pestañas de datos y gestión */
 }
 html.dark {
@@ -491,8 +491,16 @@ body.escritorio #avisos-flotantes { right: calc(var(--g-der) + var(--margen)); t
 .g-vacio .nota { max-width: 320px; }
 
 /* Botones flotantes del mapa (escritorio) y paneles pegados a su botón */
-.g-hud { position: fixed; z-index: 21; top: calc(var(--g-barra) + 14px); left: var(--margen); display: flex; align-items: flex-start; gap: 8px; pointer-events: none; }
+.g-hud {
+  position: fixed; z-index: 21; top: calc(var(--g-barra) + 14px); left: var(--margen); max-height: calc(100vh - var(--g-barra) - 28px);
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none;
+}
+.g-hud-fila { display: flex; align-items: flex-start; gap: 8px; }
 .g-hud-item { position: relative; pointer-events: auto; }
+/* Paneles apilados bajo la fila de botones. width:0 + min-width:100% = miden lo mismo que la fila sin ensancharla.
+   El hueco de Herramientas va antes que el de Capas: Herramientas siempre arriba y Capas baja si ambos están abiertos. */
+.g-hud-paneles { width: 0; min-width: 100%; flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.g-hud-slot { display: contents; }
 .pildora-hud {
   position: relative; height: 40px; padding: 0 14px; border-radius: var(--r-xl); display: inline-flex; align-items: center; gap: 8px;
   font-size: 12px; font-weight: 600; color: var(--texto); background: var(--vidrio); border: 1px solid var(--vidrio-borde);
@@ -500,11 +508,14 @@ body.escritorio #avisos-flotantes { right: calc(var(--g-der) + var(--margen)); t
 }
 .pildora-hud::after { content: ''; position: absolute; inset: -2px; } /* zona pulsable de 44 px */
 .pildora-hud:active { transform: scale(.97); }
-.pildora-hud[aria-expanded="true"], .pildora-hud[aria-pressed="true"] { border-color: color-mix(in srgb, var(--acento) 55%, transparent); }
-.pildora-icono { display: inline-flex; }
+/* Abierto / activo: relleno de acento y texto «sobre acento», igual que la pestaña activa de la barra (.g-tab) */
+.pildora-hud[aria-expanded="true"], .pildora-hud[aria-pressed="true"] { background: var(--acento); color: var(--acento-sobre); border-color: var(--acento); }
+.pildora-icono { display: inline-flex; color: var(--pildora-icono, currentColor); }
+.pildora-hud[aria-expanded="true"] .pildora-icono, .pildora-hud[aria-pressed="true"] .pildora-icono { color: inherit; }
+.pildora-hud[aria-expanded="true"] .hud-chip, .pildora-hud[aria-pressed="true"] .hud-chip { background: color-mix(in srgb, var(--acento-sobre) 22%, transparent); color: var(--acento-sobre); }
 .hud-chip { font-family: var(--mono); font-size: 10px; line-height: 14px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--tarjeta); color: var(--suave); }
 .hud-chip-ambar { background: color-mix(in srgb, var(--ambar-vivo) 22%, transparent); color: var(--ambar); }
-@media (hover: hover) { .pildora-hud:hover { background: var(--hoja); } }
+@media (hover: hover) { .pildora-hud:not([aria-expanded="true"]):not([aria-pressed="true"]):hover { background: var(--hoja); } }
 
 .g-base { position: fixed; z-index: 21; bottom: 20px; right: calc(var(--g-der) + var(--margen)); }
 .g-base .dock-base { box-shadow: var(--sombra-lg); border: 1px solid var(--vidrio-borde); }
@@ -522,6 +533,13 @@ body.escritorio #avisos-flotantes { right: calc(var(--g-der) + var(--margen)); t
 .desplegable .fila-der { gap: 0; }
 .desplegable .fila-nombre { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 16px; }
 .desplegable .seccion + .seccion { padding-top: 0; border-top: none; }
+/* Dentro del HUD el desplegable no flota: se apila en el flujo, ocupa el ancho de la fila de botones y encoge (con scroll interno) si falta alto */
+.g-hud-paneles .desplegable { position: static; width: 100%; max-height: none; flex: 0 1 auto; min-height: 0; pointer-events: auto; }
+
+/* Lista de herramientas del panel «Herramientas» */
+.herramientas-lista { display: flex; flex-direction: column; gap: 6px; }
+.desplegable .herramienta { justify-content: flex-start; min-height: var(--tap); padding: 8px 12px; background: var(--tarjeta); border: 1px solid var(--linea); font-weight: 600; color: var(--texto); }
+@media (hover: hover) { .desplegable .herramienta:hover { background: var(--tarjeta); border-color: color-mix(in srgb, var(--acento) 50%, transparent); } }
 
 /* Popovers pegados a su botón (ajustes, herramientas, mapa base) */
 .popover-anclado { position: absolute; top: calc(100% + 8px); left: auto; right: auto; z-index: 30; padding: 0; display: block; }
