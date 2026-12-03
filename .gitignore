@@ -1,0 +1,9 @@
+node_modules/
+dist/
+api/node_modules/
+api/dist/
+android/
+.env
+.env.*
+*.zip
+.DS_Store
