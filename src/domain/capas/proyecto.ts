@@ -21,8 +21,22 @@ export interface CapaProyecto {
   nElementos: number;
   /** false = quitada del panel pero guardada en el dispositivo (recuperable con «Añadir capa»). Sin dato = en el panel. */
   enPanel?: boolean;
-  /** Cuándo se subió a la nube por última vez. Sin dato = solo local. */
+  /** Hora del SERVIDOR (ms) de la versión de la nube que tiene este dispositivo. Sin dato = aún no está en la nube. */
   sincronizadaEn?: number;
+  /** false = me la han compartido: solo lectura, no se sube. Sin dato = propia. */
+  propia?: boolean;
+  /** true = tiene cambios (capa nueva o ficha editada) que aún no están en la nube. */
+  pendienteNube?: boolean;
+  /** Última edición local de la ficha (ms); sirve para no marcar como sincronizada una edición hecha durante la subida. */
+  modificadaEn?: number;
+}
+
+/** Resultado de una vuelta de sincronización con la nube. */
+export interface ResumenSync {
+  subidas: number;
+  descargadas: number;
+  actualizadas: number;
+  errores: number;
 }
 
 export type CambiosCapa = Partial<Omit<CapaProyecto, 'id' | 'creada' | 'nElementos'>>;
@@ -34,6 +48,9 @@ export interface AlmacenProyecto {
   guardarNueva(capa: CapaProyecto, datos: FeatureCollection): Promise<void>;
   actualizar(id: string, cambios: CambiosCapa): Promise<void>;
   borrar(id: string): Promise<void>;
+  /** Capas que el usuario eliminó de este dispositivo: la sincronización automática no las vuelve a bajar. */
+  leerDescartadas(): Promise<string[]>;
+  guardarDescartadas(ids: string[]): Promise<void>;
 }
 
 /** La misma paleta que GEOmapas. */
@@ -109,10 +126,13 @@ export class GestorProyecto {
       creada: Date.now(),
       nElementos: datos.features.length,
       enPanel: true,
+      pendienteNube: true,
+      modificadaEn: Date.now(),
     };
     await this.almacen.guardarNueva(capa, datos); // si falla (p. ej. sin espacio), no se añade nada
     this._capas = [...this._capas, capa];
     this.avisar();
+    this.programarSync(); // se sube sola en cuanto hay conexión
     return capa;
   }
 
@@ -184,7 +204,18 @@ export class GestorProyecto {
     this.cambiar(id, { enPanel: true, visible: true });
   }
 
+  /** Cambio hecho por el usuario: si toca la ficha (nombre, color, opacidad) de una capa propia, queda pendiente de subir. */
   private cambiar(id: string, cambios: CambiosCapa): void {
+    const capa = this._capas.find((c) => c.id === id);
+    const tocaFicha = ['nombre', 'color', 'relleno', 'opacidad'].some((k) => k in cambios);
+    const todo: CambiosCapa =
+      tocaFicha && capa?.propia !== false ? { ...cambios, pendienteNube: true, modificadaEn: Math.max(Date.now(), (capa?.modificadaEn ?? 0) + 1) } : cambios;
+    this.guardarCambios(id, todo);
+    if (todo.pendienteNube) this.programarSync();
+  }
+
+  /** Guarda un cambio en memoria y en el dispositivo, sin marcarlo como pendiente (lo usa también la sincronización). */
+  private guardarCambios(id: string, cambios: CambiosCapa): void {
     this._capas = this._capas.map((c) => (c.id === id ? { ...c, ...cambios } : c));
     this.avisar();
     void this.almacen.actualizar(id, cambios).catch((e) => console.warn('No se pudo guardar el cambio de la capa', e));
@@ -193,6 +224,11 @@ export class GestorProyecto {
   /** Borra la capa del dispositivo para siempre. La interfaz pide confirmación antes. */
   async eliminar(id: string): Promise<void> {
     if (!puede('eliminar_capas_proyecto')) throw new Error('No tienes permiso para eliminar capas');
+    const capa = this._capas.find((c) => c.id === id);
+    if (capa?.sincronizadaEn) {
+      // Sigue en la nube: se anota para que la sincronización automática no la vuelva a bajar a este dispositivo.
+      await this.almacen.guardarDescartadas([...new Set([...(await this.almacen.leerDescartadas()), id])]);
+    }
     await this.almacen.borrar(id);
     this._capas = this._capas.filter((c) => c.id !== id);
     this.avisar();
@@ -220,8 +256,15 @@ export class GestorProyecto {
     const capa = this._capas.find((c) => c.id === id);
     const datos = capa ? await this.almacen.leerDatos(id) : undefined;
     if (!capa || !datos) throw new Error('No se encontraron los datos de la capa');
-    await this.nube.subir(capa, datos);
-    this.cambiar(id, { sincronizadaEn: Date.now() });
+    const antes = capa.modificadaEn;
+    const hora = await this.nube.subir(capa, datos);
+    this.guardarCambios(id, this.cambiosTrasSubir(id, antes, hora));
+  }
+
+  /** Marca como sincronizada la versión subida, salvo que se haya editado mientras tanto. */
+  private cambiosTrasSubir(id: string, modificadaAntes: number | undefined, hora: number): CambiosCapa {
+    const ahora = this._capas.find((c) => c.id === id);
+    return ahora?.modificadaEn === modificadaAntes ? { sincronizadaEn: hora, pendienteNube: false } : { sincronizadaEn: hora };
   }
 
   async compartirCon(id: string, correos: string[]): Promise<void> {
@@ -244,10 +287,117 @@ export class GestorProyecto {
   async recuperarDeNube(id: string): Promise<CapaProyecto> {
     if (!puede('anadir_capas_proyecto')) throw new Error('No tienes permiso para añadir capas');
     const { capa, datos } = await this.nube.descargar(id);
-    const nueva: CapaProyecto = { ...capa, enPanel: true, visible: true, sincronizadaEn: Date.now() };
+    const nueva: CapaProyecto = { ...capa, enPanel: true, visible: true };
     await this.almacen.guardarNueva(nueva, datos);
     this._capas = [...this._capas, nueva];
     this.avisar();
     return nueva;
+  }
+
+  // ── sincronización automática ──
+
+  private sincEnCurso: Promise<ResumenSync> | null = null;
+  private sincRepetir = false;
+  private sincTemporizador: ReturnType<typeof setTimeout> | undefined;
+  private oyentesSync = new Set<(r: ResumenSync) => void>();
+
+  /** Avisa al terminar cada vuelta de sincronización (la interfaz lo usa para informar de capas nuevas). */
+  alSincronizar(fn: (r: ResumenSync) => void): void {
+    this.oyentesSync.add(fn);
+  }
+
+  /** Pide una sincronización en breve (agrupa varios cambios seguidos). */
+  programarSync(): void {
+    if (!this.nube.disponible) return;
+    clearTimeout(this.sincTemporizador);
+    this.sincTemporizador = setTimeout(() => void this.sincronizarTodo(), 1500);
+  }
+
+  private pendiente(c: CapaProyecto): boolean {
+    return c.propia !== false && (c.pendienteNube === true || c.sincronizadaEn === undefined);
+  }
+
+  /**
+   * Pone al día este dispositivo con la nube: sube lo pendiente y baja lo que falta (capas propias de otros
+   * dispositivos y las compartidas) para que aparezcan en el mapa sin cargarlas. Sin conexión no hace nada y
+   * lo pendiente queda para la próxima vuelta. Última edición gana (por capa).
+   */
+  sincronizarTodo(): Promise<ResumenSync> {
+    if (this.sincEnCurso) {
+      this.sincRepetir = true;
+      return this.sincEnCurso;
+    }
+    this.sincEnCurso = this.vueltaSync()
+      .catch((e): ResumenSync => {
+        console.warn('Sincronización con la nube', e);
+        return { subidas: 0, descargadas: 0, actualizadas: 0, errores: 1 };
+      })
+      .finally(() => {
+        this.sincEnCurso = null;
+        if (this.sincRepetir) {
+          this.sincRepetir = false;
+          this.programarSync();
+        }
+      });
+    return this.sincEnCurso;
+  }
+
+  private async vueltaSync(): Promise<ResumenSync> {
+    const r: ResumenSync = { subidas: 0, descargadas: 0, actualizadas: 0, errores: 0 };
+    if (!this.nube.disponible || (typeof navigator !== 'undefined' && navigator.onLine === false)) return r;
+
+    // 1) subir lo pendiente
+    if (puede('sincronizar_capas_proyecto')) {
+      for (const c of this._capas.filter((x) => this.pendiente(x))) {
+        try {
+          const datos = await this.almacen.leerDatos(c.id);
+          if (!datos) continue;
+          const hora = await this.nube.subir(c, datos);
+          this.guardarCambios(c.id, this.cambiosTrasSubir(c.id, c.modificadaEn, hora));
+          r.subidas++;
+        } catch (e) {
+          r.errores++;
+          console.warn(`No se pudo subir «${c.nombre}»`, e);
+        }
+      }
+    }
+
+    // 2) bajar lo que falta y aplicar cambios de ficha hechos en otros dispositivos
+    if (puede('ver_capas_proyecto')) {
+      let fichas: FichaNube[];
+      try {
+        fichas = await this.nube.listar();
+      } catch (e) {
+        r.errores++;
+        console.warn('No se pudo consultar la nube', e);
+        return r;
+      }
+      const descartadas = new Set(await this.almacen.leerDescartadas());
+      for (const f of fichas) {
+        const local = this._capas.find((c) => c.id === f.id);
+        try {
+          if (!local) {
+            if (descartadas.has(f.id) || !puede('anadir_capas_proyecto')) continue;
+            await this.recuperarDeNube(f.id);
+            r.descargadas++;
+          } else if (!this.pendiente(local) && local.sincronizadaEn !== undefined && f.actualizada > local.sincronizadaEn) {
+            this.guardarCambios(f.id, {
+              nombre: f.nombre,
+              color: f.color,
+              relleno: f.color,
+              opacidad: f.opacidad,
+              sincronizadaEn: f.actualizada,
+            });
+            r.actualizadas++;
+          }
+        } catch (e) {
+          r.errores++;
+          console.warn(`No se pudo bajar «${f.nombre}»`, e);
+        }
+      }
+    }
+
+    this.oyentesSync.forEach((fn) => fn(r));
+    return r;
   }
 }

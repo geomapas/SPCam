@@ -12,6 +12,7 @@ import { montarPanelHerramientas } from '@/ui/shared/panelHerramientas';
 import { montarPanelCapas } from '@/ui/shared/panelCapas';
 import { montarPanelUsuario } from '@/ui/shared/panelUsuario';
 import { montarSelectorBase } from '@/ui/shared/selectorBase';
+import { montarSincronizacionAuto } from '@/ui/shared/sincronizacion';
 import { montarPanelTrack } from './panelTrack';
 
 const { botonUsuario, botonUbicacion, botonTrack } = montarCabecera({ conTrack: true });
@@ -61,6 +62,7 @@ async function arrancar(): Promise<void> {
   proyectoActual = proyecto;
   montarSelectorBase({ gestor, boton: dock.botonBase, pintarBoton: dock.pintarBase });
   montarPanelCapas({ gestor, proyecto, boton: dock.botonCapas, alZoom: (id) => void app.zoomACapa(id) });
+  montarSincronizacionAuto(proyecto);
 
   await pedirPersistencia();
   const recuperados = await grabador.recuperarPendientes();

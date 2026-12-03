@@ -54,8 +54,8 @@ app.http('capasUna', {
       }
       const entrada = validarEntradaCapa(await cuerpoJson(p, MAX_BYTES_CAPA));
       if (!entrada) return fallo(400, 'peticion_no_valida');
-      const hecho = await guardarCapa(id, u.email, entrada);
-      return hecho ? { status: 200, headers: SIN_CACHE, jsonBody: { id } } : fallo(404, 'no_encontrada');
+      const actualizada = await guardarCapa(id, u.email, entrada);
+      return actualizada ? { status: 200, headers: SIN_CACHE, jsonBody: { id, actualizada } } : fallo(404, 'no_encontrada');
     })(peticion, contexto),
 });
 

@@ -7,7 +7,11 @@ export interface FichaNube {
   nombre: string;
   nElementos: number;
   color: string;
+  opacidad?: number;
+  /** Hora del servidor de la última subida (ms). */
   actualizada: number;
+  /** false = me la han compartido (solo lectura). */
+  propia: boolean;
 }
 
 /**
@@ -16,7 +20,8 @@ export interface FichaNube {
  */
 export interface Nube {
   readonly disponible: boolean;
-  subir(capa: CapaProyecto, datos: FeatureCollection): Promise<void>;
+  /** Sube la capa y devuelve la hora del servidor (ms) de esa versión. */
+  subir(capa: CapaProyecto, datos: FeatureCollection): Promise<number>;
   listar(): Promise<FichaNube[]>;
   descargar(id: string): Promise<{ capa: CapaProyecto; datos: FeatureCollection }>;
   compartirCon(correos: string[], capa: CapaProyecto): Promise<void>;

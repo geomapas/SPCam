@@ -11,6 +11,7 @@ interface FichaApi {
   opacidad: number | null;
   n_elementos: number | null;
   actualizada: string;
+  mia: boolean;
 }
 
 /** Convierte cualquier fallo en un texto breve y genérico para el usuario (el detalle queda en el servidor). */
@@ -37,12 +38,13 @@ export const nubeApi: Nube = {
 
   subir: (capa: CapaProyecto, datos: FeatureCollection) =>
     conTraduccion(async () => {
-      await apiLlamar('PUT', `/capas/${capa.id}`, {
+      const r = await apiLlamar<{ actualizada: string }>('PUT', `/capas/${capa.id}`, {
         nombre: capa.nombre,
         color: capa.color,
         opacidad: capa.opacidad ?? null,
         datos,
       });
+      return Date.parse(r.actualizada);
     }),
 
   listar: () =>
@@ -54,7 +56,9 @@ export const nubeApi: Nube = {
           nombre: c.nombre,
           nElementos: c.n_elementos ?? 0,
           color: c.color ?? '#e06c00',
+          opacidad: c.opacidad ?? undefined,
           actualizada: Date.parse(c.actualizada),
+          propia: c.mia,
         }),
       );
     }),
@@ -71,6 +75,7 @@ export const nubeApi: Nube = {
         creada: Date.now(),
         nElementos: r.ficha.n_elementos ?? r.datos.features.length,
         enPanel: true,
+        propia: r.ficha.mia,
         sincronizadaEn: Date.parse(r.ficha.actualizada),
       };
       return { capa, datos: r.datos };

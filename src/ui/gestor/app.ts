@@ -6,6 +6,7 @@ import { montarPanelCapas } from '@/ui/shared/panelCapas';
 import { montarPanelHerramientas } from '@/ui/shared/panelHerramientas';
 import { montarPanelUsuario } from '@/ui/shared/panelUsuario';
 import { montarSelectorBase } from '@/ui/shared/selectorBase';
+import { montarSincronizacionAuto } from '@/ui/shared/sincronizacion';
 import { crearDesplegable } from '@/ui/shared/superficies';
 import { montarEscritorio } from './escritorio';
 import { montarHudMapa } from './hudMapa';
@@ -56,6 +57,7 @@ void Promise.all([crearGestorCapas(), crearGestorProyecto()]).then(([gestor, pro
   // Número de capas visibles en el botón
   const contar = (): void =>
     hud.fijarCapasVisibles(gestor.estado.activas.length + proyecto.capasEnPanel.filter((c) => c.visible).length);
+  montarSincronizacionAuto(proyecto);
   gestor.suscribir(contar);
   proyecto.suscribir(contar);
   contar();

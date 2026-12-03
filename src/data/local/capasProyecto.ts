@@ -16,6 +16,12 @@ export const almacenProyecto: AlmacenProyecto = {
   async actualizar(id, cambios) {
     await db.capasProyecto.update(id, cambios);
   },
+  async leerDescartadas() {
+    return ((await db.preferencias.get('capas.descartadas'))?.valor as string[] | undefined) ?? [];
+  },
+  async guardarDescartadas(ids) {
+    await db.preferencias.put({ clave: 'capas.descartadas', valor: ids });
+  },
   async borrar(id) {
     await db.transaction('rw', db.capasProyecto, db.capasProyectoDatos, async () => {
       await db.capasProyecto.delete(id);

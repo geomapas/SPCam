@@ -110,14 +110,14 @@ export async function leerCapa(id: string, email: string): Promise<{ ficha: Fich
   return { ficha: aFicha(fila, email), datos };
 }
 
-/** Crea o actualiza una capa del propietario. false = el id existe y es de otro usuario. */
-export async function guardarCapa(id: string, email: string, e: EntradaCapa): Promise<boolean> {
+/** Crea o actualiza una capa del propietario. Devuelve la hora del servidor (ISO) o null si el id existe y es de otro usuario. */
+export async function guardarCapa(id: string, email: string, e: EntradaCapa): Promise<string | null> {
   const previa = await consultar<{ propietario_email: string | null; tipo_codigo: string }>(
     `SELECT propietario_email, tipo_codigo FROM dbo.capas WHERE id_capa = @id`,
     { id },
   );
   const p = previa[0];
-  if (p && (p.tipo_codigo !== 'PROYECTO' || p.propietario_email !== email)) return false;
+  if (p && (p.tipo_codigo !== 'PROYECTO' || p.propietario_email !== email)) return null;
 
   const ruta = `proyecto/${id}.geojson`;
   const cuerpo = Buffer.from(JSON.stringify(e.datos), 'utf8');
@@ -147,7 +147,8 @@ export async function guardarCapa(id: string, email: string, e: EntradaCapa): Pr
       parametros,
     );
   }
-  return true;
+  const hora = await consultar<{ actualizado_en: Date }>(`SELECT actualizado_en FROM dbo.capas WHERE id_capa = @id`, { id });
+  return new Date(hora[0]?.actualizado_en ?? Date.now()).toISOString();
 }
 
 export interface ResultadoCompartir {
