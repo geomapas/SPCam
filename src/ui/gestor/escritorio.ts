@@ -1,8 +1,11 @@
 import { puede, type Permiso } from '@/domain/permisos';
-import { iconoAjustes, iconoBaseDatos, iconoGestion, iconoLogo, iconoMapaPlegado, iconoUsuario } from '@/ui/shared/iconos';
+import { iconoAjustes, iconoBaseDatos, iconoCapas, iconoGestion, iconoLogo, iconoMapaPlegado, iconoUsuario } from '@/ui/shared/iconos';
+import { crearModuloPaneles, type ModuloPaneles } from './botonesBarra';
+import { crearModuloHerramientas, type ModuloHerramientas } from './herramientasMapa';
+import { crearPanelLateral, type PanelLateral } from './panelLateral';
 import { montarVistaDatos } from './vistaDatos';
 import { montarVistaGestion } from './vistaGestion';
-import { montarVistaMapa } from './vistaMapa';
+import { montarPanelFiltros } from './vistaMapa';
 
 export type Pestana = 'mapa' | 'datos' | 'gestion';
 
@@ -25,22 +28,23 @@ export interface Escritorio {
   /** Rueda de ajustes de la barra superior y el elemento al que se ancla su menú. */
   botonAjustes: HTMLButtonElement;
   anclajeAjustes: HTMLElement;
-  /** Panel de filtros de la derecha del mapa. */
-  filtros: {
-    readonly abierto: boolean;
-    alternar(): void;
-    /** Para pintar el estado del botón «Filtros» cuando se abre o se cierra el panel. */
-    alCambiar(fn: (abierto: boolean) => void): void;
-  };
+  /** Módulo «Herramientas» del centro de la barra (botón Medir). */
+  herramientas: ModuloHerramientas;
+  /** Módulo «Capas | Filtros» de la derecha de la barra (botones y contadores). */
+  paneles: ModuloPaneles;
+  /** Panel lateral izquierdo (Capas) y derecho (Filtros): se abren con sus botones de la barra. */
+  panelCapas: PanelLateral;
+  panelFiltros: PanelLateral;
   /** Se llama al salir de la pestaña del mapa (p. ej. para cerrar una medición en curso). */
   alSalirDelMapa(fn: () => void): void;
   mostrar(id: Pestana): void;
 }
 
 /**
- * Estructura de escritorio del gestor: barra superior con las pestañas (Mapa · Base de datos · Gestión),
- * panel de filtros a la derecha del mapa, y las vistas de datos y gestión que lo cubren.
- * El mapa y su interfaz flotante (dock, capas, herramientas) se quedan como están y ocupan la zona libre.
+ * Estructura de escritorio del gestor. Barra superior en tres zonas: a la izquierda el logo y las pestañas
+ * (Mapa · Base de datos · Gestión); en el centro el módulo de Herramientas; a la derecha el módulo Capas | Filtros,
+ * los ajustes y el usuario. Capas y Filtros abren paneles laterales acoplados (izquierda y derecha) que estrechan el mapa;
+ * las vistas de datos y gestión lo cubren. Los módulos y los paneles solo se ven en la pestaña Mapa.
  */
 export function montarEscritorio(): Escritorio {
   document.body.classList.add('escritorio');
@@ -48,12 +52,15 @@ export function montarEscritorio(): Escritorio {
   const barra = document.createElement('header');
   barra.className = 'g-barra';
   barra.innerHTML = `
-    <div class="logo">
-      <div class="logo-icono">${iconoLogo(16)}</div>
-      <span class="logo-texto"><span class="sp">SP</span>Cam</span>
-      <span class="logo-sub">Gestor</span>
+    <div class="g-barra-izq">
+      <div class="logo">
+        <div class="logo-icono">${iconoLogo(16)}</div>
+        <span class="logo-texto"><span class="sp">SP</span>Cam</span>
+        <span class="logo-sub">Gestor</span>
+      </div>
+      <nav class="segmentado g-tabs" aria-label="Secciones"></nav>
     </div>
-    <nav class="segmentado g-tabs" aria-label="Secciones"></nav>
+    <div class="g-barra-centro"></div>
     <div class="g-barra-der">
       <div class="g-anclaje" id="g-anclaje-ajustes">
         <button class="btn-icono" id="btn-ajustes" type="button" aria-label="Ajustes" title="Ajustes">${iconoAjustes(18)}</button>
@@ -76,26 +83,18 @@ export function montarEscritorio(): Escritorio {
   window.addEventListener('online', pintarRed);
   window.addEventListener('offline', pintarRed);
 
-  // Panel de filtros: abierto por defecto; el botón «Filtros» del mapa lo abre y lo cierra
-  const observadores: Array<(abierto: boolean) => void> = [];
-  const filtros = {
-    get abierto() {
-      return !document.body.classList.contains('sin-filtros');
-    },
-    alternar() {
-      const abierto = document.body.classList.toggle('sin-filtros') === false;
-      observadores.forEach((fn) => fn(abierto));
-    },
-    alCambiar(fn: (abierto: boolean) => void) {
-      observadores.push(fn);
-      fn(filtros.abierto);
-    },
-  };
-  const vistaMapa = montarVistaMapa({ alCerrar: () => filtros.alternar() });
+  // Módulos de la barra (solo visibles en la pestaña Mapa) y paneles laterales acoplados
+  const herramientas = crearModuloHerramientas();
+  herramientas.elemento.hidden = !puede('usar_herramientas');
+  const paneles = crearModuloPaneles();
+  barra.querySelector('.g-barra-centro')!.append(herramientas.elemento);
+  barra.querySelector('.g-barra-der')!.prepend(paneles.elemento);
+  const panelCapas = crearPanelLateral({ lado: 'izq', titulo: 'Capas', icono: iconoCapas(16), boton: paneles.botonCapas, abierto: false });
+  const panelFiltros = montarPanelFiltros(paneles.botonFiltros); // abierto por defecto, como antes
   const vistaDatos = montarVistaDatos();
   const vistaGestion = montarVistaGestion();
   const vistas: Record<Pestana, HTMLElement[]> = {
-    mapa: [vistaMapa.panel],
+    mapa: [panelCapas.elemento, panelFiltros.elemento],
     datos: [vistaDatos],
     gestion: [vistaGestion],
   };
@@ -141,7 +140,10 @@ export function montarEscritorio(): Escritorio {
     botonUsuario,
     botonAjustes: barra.querySelector<HTMLButtonElement>('#btn-ajustes')!,
     anclajeAjustes: barra.querySelector<HTMLElement>('#g-anclaje-ajustes')!,
-    filtros,
+    herramientas,
+    paneles,
+    panelCapas,
+    panelFiltros,
     alSalirDelMapa: (fn) => salidasDelMapa.push(fn),
     mostrar,
   };

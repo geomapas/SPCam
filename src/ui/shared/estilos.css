@@ -87,8 +87,8 @@
 
   /* Escritorio (gestor) */
   --g-barra: 56px;             /* alto de la barra superior */
-  --g-panel: 360px;            /* ancho del panel de filtros */
-  --g-ancho-desplegable: 360px; /* ancho por defecto de un desplegable suelto; los del HUD miden lo que la fila Capas + Herramientas + Filtros */
+  --g-panel: 360px;            /* ancho de los paneles laterales (Capas a la izquierda, Filtros a la derecha) */
+  --g-ancho-desplegable: 360px; /* ancho por defecto de un desplegable suelto (hoy sin uso en el gestor) */
   --g-pagina: 1120px;          /* ancho máximo del contenido de las pestañas de datos y gestión */
 }
 html.dark {
@@ -430,41 +430,56 @@ body.midiendo #avisos-flotantes { top: calc(var(--alto-cabecera) + 8px + 60px); 
 .leaflet-container.midiendo-mapa, .leaflet-container.midiendo-mapa.leaflet-grab, .leaflet-container.midiendo-mapa.leaflet-interactive { cursor: crosshair; }
 
 /* ── 13. ESCRITORIO (gestor) ──────────────────────────────────────────────────
-   Barra superior con pestañas + panel de filtros a la derecha del mapa. El dock, las hojas, los popovers y los avisos
-   siguen siendo los de móvil, pero se centran en la zona libre del mapa (--g-der = ancho del panel cuando se ve). */
-body.escritorio { --alto-cabecera: var(--g-barra); --g-der: 0px; }
-body.escritorio.vista-mapa { --g-der: var(--g-panel); }
-body.escritorio #mapa { top: var(--g-barra); right: var(--g-der); }
-body.escritorio.sin-filtros { --g-der: 0px; }
-body.escritorio.sin-filtros .g-panel { display: none; }
-body.escritorio .hoja { right: var(--g-der); }
+   Barra superior (pestañas · herramientas · Capas | Filtros · ajustes · usuario) y paneles laterales acoplados que estrechan el
+   mapa: --g-izq / --g-der = ancho reservado a cada lado (solo con el panel abierto y en la pestaña Mapa). Las hojas, los avisos y
+   la medición se centran en la zona libre entre ambos. */
+body.escritorio { --alto-cabecera: var(--g-barra); --g-izq: 0px; --g-der: 0px; }
+body.escritorio.vista-mapa.g-izq-abierto { --g-izq: var(--g-panel); }
+body.escritorio.vista-mapa.g-der-abierto { --g-der: var(--g-panel); }
+body.escritorio #mapa { top: var(--g-barra); left: var(--g-izq); right: var(--g-der); }
+body.escritorio .hoja { left: var(--g-izq); right: var(--g-der); }
 body.escritorio .popover-cabecera .popover-fila { max-width: none; }
-/* La barra de medir va en la fila de los botones del mapa pero a la derecha, y los avisos bajan debajo de esa fila */
-body.escritorio .medir-barra { top: calc(var(--g-barra) + 14px); right: calc(var(--g-der) + var(--margen)); justify-content: flex-end; }
+/* La barra de medir va arriba y centrada en la zona libre; su valor, abajo; los avisos, bajo la barra y a la derecha */
+body.escritorio .medir-barra { top: calc(var(--g-barra) + 14px); left: calc(var(--g-izq) + var(--margen)); right: calc(var(--g-der) + var(--margen)); }
 body.escritorio .medir-caja { max-width: 400px; }
-body.escritorio .medir-pildora { right: calc(var(--g-der) + var(--margen)); bottom: 24px; }
+body.escritorio .medir-pildora { left: calc(var(--g-izq) + var(--margen)); right: calc(var(--g-der) + var(--margen)); bottom: 24px; }
 body.escritorio #avisos-flotantes { right: calc(var(--g-der) + var(--margen)); top: calc(var(--g-barra) + 64px); }
 
 .g-barra {
   position: fixed; top: 0; left: 0; right: 0; height: var(--g-barra); z-index: 26; padding: 0 var(--margen) 0 20px;
-  display: flex; align-items: center; gap: 24px; background: var(--hoja); border-bottom: 1px solid var(--linea);
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 24px; background: var(--hoja); border-bottom: 1px solid var(--linea);
 }
+.g-barra-izq { display: flex; align-items: center; gap: 24px; min-width: 0; }
+.g-barra-centro { display: flex; align-items: center; justify-content: center; }
+.g-barra-der { justify-self: end; display: flex; align-items: center; gap: 8px; }
+.g-barra-der .g-modulo { margin-right: 8px; }
 .g-tab { min-height: 36px; padding: 0 14px; font-size: 12px; }
 .g-tab[aria-pressed="true"] { background: var(--acento); color: var(--acento-sobre); box-shadow: none; }
+.g-tab[aria-pressed="true"] .hud-chip { background: color-mix(in srgb, var(--acento-sobre) 22%, transparent); color: var(--acento-sobre); }
 @media (hover: hover) { .g-tab[aria-pressed="false"]:hover { background: var(--hover); color: var(--texto); } }
-.g-barra-der { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+/* Los módulos de la barra (herramientas, Capas | Filtros) solo tienen sentido sobre el mapa; con la barra estrecha quedan solo los iconos */
+body:not(.vista-mapa) .g-modulo { display: none; }
+@media (max-width: 1180px) { .g-modulo .g-mod-texto { display: none; } .g-modulo .g-tab { padding: 0 11px; } }
 .g-anclaje { position: relative; }
 .g-usuario { width: 36px; height: 36px; }
 
 .g-panel {
-  position: fixed; top: var(--g-barra); right: 0; bottom: 0; width: var(--g-panel); z-index: 22; display: flex; flex-direction: column;
-  background: var(--hoja); border-left: 1px solid var(--linea);
+  position: fixed; top: var(--g-barra); bottom: 0; width: var(--g-panel); z-index: 22; display: flex; flex-direction: column; background: var(--hoja);
 }
-.g-panel-cab { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 16px; border-bottom: 1px solid var(--linea); }
+.g-panel-izq { left: 0; border-right: 1px solid var(--linea); }
+.g-panel-der { right: 0; border-left: 1px solid var(--linea); }
+.g-panel[data-abierto="false"] { display: none; }
+.g-panel-cab { display: flex; align-items: center; min-height: 52px; padding: 0 16px; border-bottom: 1px solid var(--linea); }
 .g-panel-titulo { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--texto); }
 .g-panel-titulo svg { color: var(--acento-tinta); }
-.g-panel-cuerpo { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; }
-.g-panel-pie { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-top: 1px solid var(--linea); }
+.g-panel-cuerpo { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; scrollbar-width: thin; }
+/* Filas minimalistas en los paneles: cada capa en su propia tarjeta */
+:is(.desplegable, .g-panel-cuerpo) .lista-div { display: flex; flex-direction: column; gap: 6px; }
+:is(.desplegable, .g-panel-cuerpo) .lista-div > * + * { border-top: none; }
+:is(.desplegable, .g-panel-cuerpo) .fila { padding: 8px 10px; border-radius: var(--r-xl); background: var(--tarjeta); border: 1px solid var(--linea); }
+:is(.desplegable, .g-panel-cuerpo) .fila-der { gap: 0; }
+:is(.desplegable, .g-panel-cuerpo) .fila-nombre { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 16px; }
+:is(.desplegable, .g-panel-cuerpo) .seccion + .seccion { padding-top: 0; border-top: none; }
 
 /* Pestañas de datos y gestión: cubren el mapa */
 .g-vista { position: fixed; top: var(--g-barra); left: 0; right: 0; bottom: 0; z-index: 25; overflow-y: auto; background: var(--fondo); }
@@ -490,32 +505,8 @@ body.escritorio #avisos-flotantes { right: calc(var(--g-der) + var(--margen)); t
 .g-vacio-titulo { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--texto); }
 .g-vacio .nota { max-width: 320px; }
 
-/* Botones flotantes del mapa (escritorio) y paneles pegados a su botón */
-.g-hud {
-  position: fixed; z-index: 21; top: calc(var(--g-barra) + 14px); left: var(--margen); max-height: calc(100vh - var(--g-barra) - 28px);
-  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none;
-}
-.g-hud-fila { display: flex; align-items: flex-start; gap: 8px; }
-.g-hud-item { position: relative; pointer-events: auto; }
-/* Paneles apilados bajo la fila de botones. width:0 + min-width:100% = miden lo mismo que la fila sin ensancharla.
-   El hueco de Herramientas va antes que el de Capas: Herramientas siempre arriba y Capas baja si ambos están abiertos. */
-.g-hud-paneles { width: 0; min-width: 100%; flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
-.g-hud-slot { display: contents; }
-.pildora-hud {
-  position: relative; height: 40px; padding: 0 14px; border-radius: var(--r-xl); display: inline-flex; align-items: center; gap: 8px;
-  font-size: 12px; font-weight: 600; color: var(--texto); background: var(--vidrio); border: 1px solid var(--vidrio-borde);
-  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: var(--sombra-lg); transition: transform .1s, border-color .2s;
-}
-.pildora-hud::after { content: ''; position: absolute; inset: -2px; } /* zona pulsable de 44 px */
-.pildora-hud:active { transform: scale(.97); }
-/* Abierto / activo: relleno de acento y texto «sobre acento», igual que la pestaña activa de la barra (.g-tab) */
-.pildora-hud[aria-expanded="true"], .pildora-hud[aria-pressed="true"] { background: var(--acento); color: var(--acento-sobre); border-color: var(--acento); }
-.pildora-icono { display: inline-flex; color: var(--pildora-icono, currentColor); }
-.pildora-hud[aria-expanded="true"] .pildora-icono, .pildora-hud[aria-pressed="true"] .pildora-icono { color: inherit; }
-.pildora-hud[aria-expanded="true"] .hud-chip, .pildora-hud[aria-pressed="true"] .hud-chip { background: color-mix(in srgb, var(--acento-sobre) 22%, transparent); color: var(--acento-sobre); }
 .hud-chip { font-family: var(--mono); font-size: 10px; line-height: 14px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--tarjeta); color: var(--suave); }
 .hud-chip-ambar { background: color-mix(in srgb, var(--ambar-vivo) 22%, transparent); color: var(--ambar); }
-@media (hover: hover) { .pildora-hud:not([aria-expanded="true"]):not([aria-pressed="true"]):hover { background: var(--hoja); } }
 
 .g-base { position: fixed; z-index: 21; bottom: 20px; right: calc(var(--g-der) + var(--margen)); }
 .g-base .dock-base { box-shadow: var(--sombra-lg); border: 1px solid var(--vidrio-borde); }
@@ -526,28 +517,6 @@ body.escritorio #avisos-flotantes { right: calc(var(--g-der) + var(--margen)); t
 }
 .desplegable-cab { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--linea); }
 .desplegable-cuerpo { padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; scrollbar-width: thin; }
-/* Filas minimalistas: cada capa en su propia tarjeta */
-.desplegable .lista-div { display: flex; flex-direction: column; gap: 6px; }
-.desplegable .lista-div > * + * { border-top: none; }
-.desplegable .fila { padding: 8px 10px; border-radius: var(--r-xl); background: var(--tarjeta); border: 1px solid var(--linea); }
-.desplegable .fila-der { gap: 0; }
-.desplegable .fila-nombre { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 16px; }
-.desplegable .seccion + .seccion { padding-top: 0; border-top: none; }
-/* Dentro del HUD el desplegable no flota: se apila en el flujo, ocupa el ancho de la fila de botones y encoge (con scroll interno) si falta alto */
-.g-hud-paneles .desplegable { position: static; width: 100%; max-height: none; flex: 0 1 auto; min-height: 0; pointer-events: auto; }
-
-/* Lista de herramientas del panel «Herramientas» */
-.herramientas-lista { display: flex; flex-direction: column; gap: 6px; }
-.desplegable .herramienta { justify-content: flex-start; min-height: var(--tap); padding: 8px 12px; background: var(--tarjeta); border: 1px solid var(--linea); font-weight: 600; color: var(--texto); }
-.herramienta-icono { display: inline-flex; color: var(--herramienta-icono, currentColor); }
-/* Herramienta activa: relleno de acento, igual que las píldoras abiertas y la pestaña activa */
-.desplegable .herramienta[aria-pressed="true"] { background: var(--acento); color: var(--acento-sobre); border-color: var(--acento); }
-.desplegable .herramienta[aria-pressed="true"] .herramienta-icono { color: inherit; }
-@media (hover: hover) { .desplegable .herramienta:not([aria-pressed="true"]):hover { background: var(--tarjeta); border-color: color-mix(in srgb, var(--acento) 50%, transparent); } }
-
-/* Barra de medición dentro del HUD: justo bajo Herramientas, con la misma anchura y el mismo aspecto que los demás paneles */
-body.escritorio .g-hud-paneles .medir-barra { position: static; width: 100%; display: block; flex: 0 0 auto; pointer-events: auto; }
-body.escritorio .g-hud-paneles .medir-caja { max-width: none; width: 100%; background: var(--hoja); border: 1px solid var(--linea); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: var(--sombra-2xl); }
 
 /* Popovers pegados a su botón (ajustes, herramientas, mapa base) */
 .popover-anclado { position: absolute; top: calc(100% + 8px); left: auto; right: auto; z-index: 30; padding: 0; display: block; }
