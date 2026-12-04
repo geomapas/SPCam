@@ -148,9 +148,13 @@ export function abrirCompartirCapa(capa: CapaProyecto, proyecto: GestorProyecto)
     if (lista.length === 0) return mostrarAviso('Introduce al menos un correo válido.', 'error');
     enviar.disabled = true;
     try {
-      await proyecto.compartirCon(capa.id, lista);
-      mostrarAviso('Capa compartida.');
-      m.cerrar();
+      const r = await proyecto.compartirCon(capa.id, lista);
+      const partes: string[] = [];
+      if (r.compartidas.length) partes.push(`Copia enviada a ${r.compartidas.join(', ')}.`);
+      if (r.yaCompartidas.length) partes.push(`Ya la tenían: ${r.yaCompartidas.join(', ')}.`);
+      if (r.noEncontrados.length) partes.push(`No dados de alta: ${r.noEncontrados.join(', ')}.`);
+      mostrarAviso(partes.join(' '), r.compartidas.length ? 'info' : 'error');
+      if (r.compartidas.length) m.cerrar();
     } catch (e) {
       avisoNube(e);
     } finally {
@@ -160,7 +164,7 @@ export function abrirCompartirCapa(capa: CapaProyecto, proyecto: GestorProyecto)
   const filaCorreo = el('div', 'fila-campo');
   filaCorreo.append(correos, enviar);
   const bCompartir = bloque('Compartir con usuario', filaCorreo);
-  if (!proyecto.nubeDisponible) bCompartir.append(el('p', 'nota', 'Requiere conexión y que el destinatario esté dado de alta.'));
+  if (!proyecto.nubeDisponible) bCompartir.append(el('p', 'nota', 'Se envía una copia: pasa a ser del otro usuario. Requiere conexión y que esté dado de alta.'));
 
   // Descargar archivo
   const rejilla = el('div', 'rejilla-3');

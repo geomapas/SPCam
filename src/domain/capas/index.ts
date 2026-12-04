@@ -23,7 +23,7 @@ export type { EstadoCapas } from './gestorCapas';
 export { GestorProyecto, PALETA, colorRelleno, opacidadRelleno } from './proyecto';
 export type { CapaProyecto, ResumenSync } from './proyecto';
 export { NubeNoDisponible } from './nube';
-export type { FichaNube } from './nube';
+export type { FichaNube, ResultadoCompartir } from './nube';
 export type { FormatoExport } from '@/data/files/exportarCapa';
 export { CAPAS_TEMATICAS, MAPAS_BASE } from './catalogo';
 export type { CapaTematica, Fuente, MapaBase } from './catalogo';

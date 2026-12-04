@@ -83,9 +83,11 @@ export const nubeApi: Nube = {
 
   compartirCon: (correos: string[], capa: CapaProyecto) =>
     conTraduccion(async () => {
-      const r = await apiLlamar<{ compartidas: string[]; no_encontrados: string[] }>('POST', `/capas/${capa.id}/compartir`, {
-        correos,
-      });
-      if (r.compartidas.length === 0) throw new ErrorApi(404);
+      const r = await apiLlamar<{ compartidas: string[]; ya_compartidas: string[]; no_encontrados: string[] }>(
+        'POST',
+        `/capas/${capa.id}/compartir`,
+        { correos },
+      );
+      return { compartidas: r.compartidas, yaCompartidas: r.ya_compartidas, noEncontrados: r.no_encontrados };
     }),
 };

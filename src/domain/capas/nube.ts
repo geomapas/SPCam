@@ -10,7 +10,7 @@ export interface FichaNube {
   opacidad?: number;
   /** Hora del servidor de la última subida (ms). */
   actualizada: number;
-  /** false = me la han compartido (solo lectura). */
+  /** false = (obsoleto) antes las compartidas eran de solo lectura; ahora siempre true. */
   propia: boolean;
 }
 
@@ -24,7 +24,14 @@ export interface Nube {
   subir(capa: CapaProyecto, datos: FeatureCollection): Promise<number>;
   listar(): Promise<FichaNube[]>;
   descargar(id: string): Promise<{ capa: CapaProyecto; datos: FeatureCollection }>;
-  compartirCon(correos: string[], capa: CapaProyecto): Promise<void>;
+  /** Da una COPIA de la capa a cada destinatario: pasa a ser suya y no depende de la tuya. */
+  compartirCon(correos: string[], capa: CapaProyecto): Promise<ResultadoCompartir>;
+}
+
+export interface ResultadoCompartir {
+  compartidas: string[];
+  yaCompartidas: string[];
+  noEncontrados: string[];
 }
 
 export class NubeNoDisponible extends Error {

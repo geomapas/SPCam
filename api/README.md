@@ -7,9 +7,9 @@ Modelo de programación v4. Cada fichero de `src/functions/` registra un endpoin
 | `GET /api/salud` | Comprueba que la API responde | Anónimo |
 | `GET /api/yo` | Devuelve correo, rol y permisos del usuario que llama | Token de Entra + usuario dado de alta |
 | `GET /api/capas` | Capas del proyecto del usuario (propias y compartidas con él) | permiso `ver_capas_proyecto` |
-| `GET /api/capas/{id}` | Ficha y geometrías (GeoJSON) de una capa | `ver_capas_proyecto` (propia o compartida) |
+| `GET /api/capas/{id}` | Ficha y geometrías (GeoJSON) de una capa | `ver_capas_proyecto` (solo propias) |
 | `PUT /api/capas/{id}` | Crea o actualiza una capa propia (`nombre`, `color`, `opacidad`, `datos`; máx. 20 MB) | `sincronizar_capas_proyecto` |
-| `POST /api/capas/{id}/compartir` | Comparte una capa propia: `{ "correos": [...] }` | `compartir_capas_proyecto` |
+| `POST /api/capas/{id}/compartir` | Da una COPIA de una capa propia a cada usuario dado de alta: `{ "correos": [...] }`. La copia es del destinatario y no depende de la original | `compartir_capas_proyecto` |
 
 ## Cómo se protege un endpoint
 Se envuelve el manejador con `protegida(permiso, manejador)` (`src/auth/sesion.ts`): valida el token de Entra

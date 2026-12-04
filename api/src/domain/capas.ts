@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { consultar } from '../data/sql';
 import { leerBlob, subirBlob } from '../data/blobs';
 
@@ -77,14 +78,12 @@ const aFicha = (f: FilaCapa, email: string): FichaCapa => ({
   mia: f.propietario_email === email,
 });
 
-/** Capas del proyecto que puede ver el usuario: las suyas y las que le han compartido. */
+/** Capas del proyecto del usuario. Compartir da una COPIA que pasa a ser del destinatario, así que solo hay propias. */
 export async function listarCapas(email: string): Promise<FichaCapa[]> {
   const filas = await consultar<FilaCapa>(
     `SELECT c.id_capa, c.nombre, c.color, c.opacidad, c.numero_elementos, c.actualizado_en, c.propietario_email, c.ruta_almacenamiento
        FROM dbo.capas c
-      WHERE c.tipo_codigo = N'PROYECTO' AND c.eliminado_en IS NULL
-        AND (c.propietario_email = @email
-             OR EXISTS (SELECT 1 FROM dbo.capas_compartidas s WHERE s.id_capa = c.id_capa AND s.email = @email))
+      WHERE c.tipo_codigo = N'PROYECTO' AND c.eliminado_en IS NULL AND c.propietario_email = @email
       ORDER BY c.nombre`,
     { email },
   );
@@ -96,8 +95,7 @@ async function capaVisible(id: string, email: string): Promise<FilaCapa | null> 
     `SELECT c.id_capa, c.nombre, c.color, c.opacidad, c.numero_elementos, c.actualizado_en, c.propietario_email, c.ruta_almacenamiento
        FROM dbo.capas c
       WHERE c.id_capa = @id AND c.tipo_codigo = N'PROYECTO' AND c.eliminado_en IS NULL
-        AND (c.propietario_email = @email
-             OR EXISTS (SELECT 1 FROM dbo.capas_compartidas s WHERE s.id_capa = c.id_capa AND s.email = @email))`,
+        AND c.propietario_email = @email`,
     { id, email },
   );
   return filas[0] ?? null;
@@ -153,18 +151,27 @@ export async function guardarCapa(id: string, email: string, e: EntradaCapa): Pr
 
 export interface ResultadoCompartir {
   compartidas: string[];
+  ya_compartidas: string[];
   no_encontrados: string[];
 }
 
-/** Comparte una capa PROPIA con usuarios dados de alta. null = la capa no existe o no es del usuario. */
+/**
+ * Comparte una capa PROPIA dando una COPIA a cada destinatario dado de alta: la copia es suya (otro id, otro
+ * archivo) y no depende de la original, así que si el creador la elimina el otro usuario la conserva.
+ * `capas_compartidas` queda como registro de a quién se le dio (para no duplicar copias).
+ * null = la capa no existe o no es del usuario.
+ */
 export async function compartirCapa(id: string, email: string, correos: string[]): Promise<ResultadoCompartir | null> {
-  const propia = await consultar<{ id_capa: string }>(
-    `SELECT id_capa FROM dbo.capas WHERE id_capa = @id AND propietario_email = @email AND tipo_codigo = N'PROYECTO' AND eliminado_en IS NULL`,
+  const origen = await consultar<FilaCapa & { color: string | null; tamano_bytes: number | null }>(
+    `SELECT id_capa, nombre, color, opacidad, numero_elementos, tamano_bytes, ruta_almacenamiento, actualizado_en, propietario_email
+       FROM dbo.capas WHERE id_capa = @id AND propietario_email = @email AND tipo_codigo = N'PROYECTO' AND eliminado_en IS NULL`,
     { id, email },
   );
-  if (propia.length === 0) return null;
+  const o = origen[0];
+  if (!o) return null;
 
-  const resultado: ResultadoCompartir = { compartidas: [], no_encontrados: [] };
+  const resultado: ResultadoCompartir = { compartidas: [], ya_compartidas: [], no_encontrados: [] };
+  let contenido: Buffer | null = null;
   for (const c of correos) {
     if (c === email) continue;
     const existe = await consultar<{ email: string }>(
@@ -175,13 +182,25 @@ export async function compartirCapa(id: string, email: string, correos: string[]
       resultado.no_encontrados.push(c);
       continue;
     }
-    await consultar(
-      `IF NOT EXISTS (SELECT 1 FROM dbo.capas_compartidas WHERE id_capa = @id AND email = @c)
-         INSERT INTO dbo.capas_compartidas (id_capa, email) VALUES (@id, @c)`,
+    const previa = await consultar<{ email: string }>(
+      `SELECT email FROM dbo.capas_compartidas WHERE id_capa = @id AND email = @c`,
       { id, c },
+    );
+    if (previa.length > 0) {
+      resultado.ya_compartidas.push(c);
+      continue;
+    }
+    contenido ??= await leerBlob('capas', o.ruta_almacenamiento);
+    const nuevoId = randomUUID();
+    const ruta = `proyecto/${nuevoId}.geojson`;
+    await subirBlob('capas', ruta, contenido, 'application/geo+json');
+    await consultar(
+      `INSERT INTO dbo.capas (id_capa, tipo_codigo, nombre, formato_codigo, ruta_almacenamiento, propietario_email, color, opacidad, numero_elementos, tamano_bytes)
+       VALUES (@nuevo, N'PROYECTO', @nombre, N'GEOJSON', @ruta, @c, @color, @opacidad, @n, @bytes);
+       INSERT INTO dbo.capas_compartidas (id_capa, email) VALUES (@id, @c);`,
+      { nuevo: nuevoId, nombre: o.nombre, ruta, c, color: o.color, opacidad: o.opacidad === null ? null : Number(o.opacidad), n: o.numero_elementos, bytes: o.tamano_bytes ?? contenido.length, id },
     );
     resultado.compartidas.push(c);
   }
   return resultado;
 }
-
