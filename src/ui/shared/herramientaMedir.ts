@@ -17,13 +17,22 @@ export interface HerramientaMedir {
   /** Abre la barra de medición (por defecto, en modo área) y empieza a recoger puntos del mapa. */
   iniciar(modo?: ModoMedicion): void;
   detener(): void;
+  /** Si hay una medición en curso. */
+  readonly activa: boolean;
 }
 
 /**
  * Herramienta «Medir»: barra superior con Área | Línea, deshacer, guardar y cerrar; y una píldora inferior con el
  * resultado en directo. Cada toque en el mapa añade un vértice. «Guardar» crea una capa del proyecto con la medición.
  */
-export function montarMedicion(opts: { app: MapaApp; proyecto: () => GestorProyecto | null }): HerramientaMedir {
+export function montarMedicion(opts: {
+  app: MapaApp;
+  proyecto: () => GestorProyecto | null;
+  /** Dónde se coloca la barra de medición. Por defecto flota sobre el mapa (móvil); el escritorio la cuelga de su panel. */
+  anclajeBarra?: HTMLElement;
+  /** Se llama al empezar y al terminar la medición, sea cual sea la causa (cerrar, guardar, Escape, cambiar de pestaña…). */
+  alCambiar?: (activa: boolean) => void;
+}): HerramientaMedir {
   const { app } = opts;
   const mapa = app.map;
 
@@ -52,7 +61,8 @@ export function montarMedicion(opts: { app: MapaApp; proyecto: () => GestorProye
       <span class="medir-valor dato-mono"></span>
       <span class="medir-ayuda">Toca el mapa</span>
     </div>`;
-  document.body.append(barra, pildora);
+  (opts.anclajeBarra ?? document.body).append(barra);
+  document.body.append(pildora);
 
   const botonesModo = [...barra.querySelectorAll<HTMLButtonElement>('.medir-modo')];
   const botonGuardar = barra.querySelector<HTMLButtonElement>('[data-accion="guardar"]')!;
@@ -119,6 +129,7 @@ export function montarMedicion(opts: { app: MapaApp; proyecto: () => GestorProye
     mapa.off('click', alTocarMapa);
     document.removeEventListener('keydown', alTeclado);
     app.suspenderConsulta(false);
+    opts.alCambiar?.(false);
   }
 
   function iniciar(m: ModoMedicion = 'area'): void {
@@ -134,6 +145,7 @@ export function montarMedicion(opts: { app: MapaApp; proyecto: () => GestorProye
       mapa.on('click', alTocarMapa);
       document.addEventListener('keydown', alTeclado);
       app.suspenderConsulta(true); // tocar una geometría no debe abrir su ventana de atributos
+      opts.alCambiar?.(true);
     } else {
       puntos = [];
     }
@@ -194,5 +206,11 @@ export function montarMedicion(opts: { app: MapaApp; proyecto: () => GestorProye
   botonGuardar.addEventListener('click', () => void guardar());
   barra.querySelector('[data-accion="cerrar"]')!.addEventListener('click', detener);
 
-  return { iniciar, detener };
+  return {
+    iniciar,
+    detener,
+    get activa() {
+      return activa;
+    },
+  };
 }

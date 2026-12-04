@@ -21,16 +21,22 @@ const hud = montarHudMapa({ alFiltros: () => escritorio.filtros.alternar() });
 escritorio.filtros.alCambiar((abierto) => hud.marcarFiltros(abierto));
 
 let medicion: HerramientaMedir | null = null; // se crea cuando existe el mapa
-// Panel de herramientas: se despliega bajo los botones (no modal) y, de momento, solo ofrece «Medir»
-montarHerramientasMapa({
+// Panel de herramientas: se despliega bajo los botones (no modal) y, de momento, solo ofrece «Medir» (alterna)
+const herramientas = montarHerramientasMapa({
   boton: hud.botonHerramientas,
   anclaje: hud.anclajeHerramientas,
-  alMedir: () => medicion?.iniciar(),
+  alMedir: () => (medicion?.activa ? medicion.detener() : medicion?.iniciar()),
 });
 
 const app = crearMapa(document.getElementById('mapa')!);
 let proyectoActual: GestorProyecto | null = null;
-medicion = montarMedicion({ app, proyecto: () => proyectoActual });
+// La barra de medición cuelga del HUD (bajo Herramientas); el botón «Medir» refleja si se está midiendo
+medicion = montarMedicion({
+  app,
+  proyecto: () => proyectoActual,
+  anclajeBarra: hud.anclajeMedicion,
+  alCambiar: (activa) => herramientas.marcarMedir(activa),
+});
 escritorio.alSalirDelMapa(() => medicion?.detener());
 
 // El mapa cambia de tamaño al cambiar de pestaña o al abrir/cerrar los filtros: hay que avisar a Leaflet

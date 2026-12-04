@@ -539,7 +539,15 @@ body.escritorio #avisos-flotantes { right: calc(var(--g-der) + var(--margen)); t
 /* Lista de herramientas del panel «Herramientas» */
 .herramientas-lista { display: flex; flex-direction: column; gap: 6px; }
 .desplegable .herramienta { justify-content: flex-start; min-height: var(--tap); padding: 8px 12px; background: var(--tarjeta); border: 1px solid var(--linea); font-weight: 600; color: var(--texto); }
-@media (hover: hover) { .desplegable .herramienta:hover { background: var(--tarjeta); border-color: color-mix(in srgb, var(--acento) 50%, transparent); } }
+.herramienta-icono { display: inline-flex; color: var(--herramienta-icono, currentColor); }
+/* Herramienta activa: relleno de acento, igual que las píldoras abiertas y la pestaña activa */
+.desplegable .herramienta[aria-pressed="true"] { background: var(--acento); color: var(--acento-sobre); border-color: var(--acento); }
+.desplegable .herramienta[aria-pressed="true"] .herramienta-icono { color: inherit; }
+@media (hover: hover) { .desplegable .herramienta:not([aria-pressed="true"]):hover { background: var(--tarjeta); border-color: color-mix(in srgb, var(--acento) 50%, transparent); } }
+
+/* Barra de medición dentro del HUD: justo bajo Herramientas, con la misma anchura y el mismo aspecto que los demás paneles */
+body.escritorio .g-hud-paneles .medir-barra { position: static; width: 100%; display: block; flex: 0 0 auto; pointer-events: auto; }
+body.escritorio .g-hud-paneles .medir-caja { max-width: none; width: 100%; background: var(--hoja); border: 1px solid var(--linea); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: var(--sombra-2xl); }
 
 /* Popovers pegados a su botón (ajustes, herramientas, mapa base) */
 .popover-anclado { position: absolute; top: calc(100% + 8px); left: auto; right: auto; z-index: 30; padding: 0; display: block; }

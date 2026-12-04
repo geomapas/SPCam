@@ -7,6 +7,8 @@ export interface HudMapa {
   /** Botón «Herramientas» y el hueco de su panel (siempre encima del de Capas). */
   botonHerramientas: HTMLButtonElement;
   anclajeHerramientas: HTMLElement;
+  /** Hueco del panel de medición: justo debajo del de Herramientas y encima del de Capas. */
+  anclajeMedicion: HTMLElement;
   /** Botón «Filtros»: abre y cierra el panel de la derecha. */
   botonFiltros: HTMLButtonElement;
   /** Selector de mapa base (abajo a la derecha) y su ancla. */
@@ -25,7 +27,8 @@ export interface HudMapa {
 /**
  * Interfaz flotante de la pestaña «Mapa»: arriba a la izquierda los botones Capas · Herramientas · Filtros,
  * y abajo a la derecha el selector de mapa base. Los paneles de Herramientas y Capas se apilan justo debajo de la fila
- * de botones con su misma anchura: Herramientas siempre arriba y Capas debajo (si los dos están abiertos, Capas baja).
+ * de botones con su misma anchura, en este orden: Herramientas, panel de medición (si se está midiendo) y Capas.
+ * Si hay varios abiertos, los de abajo bajan para dejar sitio.
  */
 export function montarHudMapa(opts: { alFiltros: () => void }): HudMapa {
   const hud = document.createElement('div');
@@ -50,6 +53,7 @@ export function montarHudMapa(opts: { alFiltros: () => void }): HudMapa {
     </div>
     <div class="g-hud-paneles">
       <div class="g-hud-slot" id="g-slot-herramientas"></div>
+      <div class="g-hud-slot" id="g-slot-medicion"></div>
       <div class="g-hud-slot" id="g-slot-capas"></div>
     </div>`;
   const base = document.createElement('div');
@@ -71,6 +75,7 @@ export function montarHudMapa(opts: { alFiltros: () => void }): HudMapa {
     anclajeCapas: q('#g-slot-capas', hud),
     botonHerramientas: q<HTMLButtonElement>('#g-btn-herramientas', hud),
     anclajeHerramientas: q('#g-slot-herramientas', hud),
+    anclajeMedicion: q('#g-slot-medicion', hud),
     botonFiltros,
     botonBase: q<HTMLButtonElement>('#g-btn-base', base),
     anclajeBase: base,
