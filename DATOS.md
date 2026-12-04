@@ -85,14 +85,14 @@ Datos automáticos del registro (no se preguntan): coordenadas WGS84, altitud (c
 - Obligatorios según el formulario y condiciones cumplidas. Un `BORRADOR` puede estar incompleto; solo los `COMPLETO` y `VALIDADO` se exportan por defecto.
 - Coordenadas válidas; temperatura −10 a 55 °C; animales entero ≥ 0.
 - Si `presencia_saltamontes = NO`: sin filas de especies y total = 0.
-- Pasar de `COMPLETO` a `VALIDADO` lo hace el gestor **[PENDIENTE: ¿puede un técnico editar una ficha ya enviada? ¿quién la valida?]**.
+- Pasar de `COMPLETO` a `VALIDADO` lo hace el gestor. El técnico y el gestor pueden editar una ficha; una vez `VALIDADO`, el técnico ya no puede modificarla hasta que el gestor la reabra. El gestor siempre puede modificar.
 
 ## 6. Controles y polígonos
 - **Un punto suelto es un control** (el 90 % de los casos): su `id_control` queda vacío y no tiene fila en `controles`. La unidad que se entrega es el control: el polígono si el punto pertenece a uno, o el propio punto si no.
 - **Fusión:** el polígono es un **conjunto de puntos unidos**, no un área que se mide. Se crea una fila en `controles` y se anota su `id_control` en cada registro que contiene. Un punto solo puede estar en un polígono. Los datos de los puntos no se tocan, así que una fusión se puede deshacer.
-- **Densidad de un polígono, por especie:** se suman los animales de esa especie en los puntos donde aparece y se divide entre la suma de la superficie de los transectos de esos puntos (especie en 2 de 4 puntos de 20 m² → suma de individuos / 40 m²). Se calcula al exportar, no se guarda definitivamente. **[PENDIENTE: confirmar con el cliente. Con esta regla la suma de las densidades por especie puede superar la densidad total del polígono.]**
+- **Densidad de un polígono, por especie:** se suman los animales de esa especie en los puntos donde aparece y se divide entre la suma de la superficie de los transectos de esos puntos (especie en 2 de 4 puntos de 20 m² → suma de individuos / 40 m²). Es decir: animales totales de la especie / (nº de prospecciones donde aparece × 20 m²). Se calcula al exportar, no se guarda definitivamente. Regla confirmada; la suma de densidades por especie puede superar la densidad total del polígono (es lo esperado).
 - **Otras especies:** unión. Aparece en el polígono si estuvo en algún punto.
-- **Quién crea los polígonos [PENDIENTE: consensuar con el cliente]:** (1) el gestor a mano, (2) gestor o técnico, o (3) herramienta de escritorio con buffer que detecta vecinos y propone polígonos que se aceptan. El modelo de datos es el mismo en los tres casos.
+- **Quién crea los polígonos [EN PAUSA]:** (1) el gestor a mano, (2) gestor o técnico, o (3) herramienta de escritorio con buffer que detecta vecinos y propone polígonos que se aceptan. El modelo de datos es el mismo en los tres casos.
 
 ## 7. Dónde se guarda
 Dispositivo (IndexedDB) → cola de envío → API → **Azure SQL** (tablas anteriores) y **Blob Storage** (fotos `fotos/{id_registro}/{id_foto}.jpg`, tracks `tracks/{id_track}.gpx`, capas `capas/…`). Fotos en cola aparte; al subir, se actualiza la ruta. Conflictos: gana la última edición con la hora del servidor. Las tablas definitivas se crean con scripts nuevos en `db/` (las de `004_muestreos.sql`, provisionales, se sustituyen).
@@ -117,8 +117,7 @@ Dispositivo (IndexedDB) → cola de envío → API → **Azure SQL** (tablas ant
 
 ## 9. Por decidir
 - Nombre del punto único (`año-cuadrícula-secuencial`) con varios técnicos sin conexión.
-- Edición de una ficha ya enviada y quién la valida.
-- Vincular cada punto con el recinto SIGPAC donde cae.
-- Regla de densidad del polígono y forma de crear polígonos (sección 6).
+- Forma de crear polígonos (sección 6; en pausa).
+- Decidido: sin vínculo con SIGPAC (la capa de Recintos es solo carga de prueba).
 - Comportamiento y nivel de daño: fuera de la ficha salvo que se indique lo contrario.
 - Política de formularios para otras campañas (langosta, mosca del olivo, fitosanitarios): cuándo se definen y quién los redacta.
