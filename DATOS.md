@@ -1,56 +1,124 @@
-# SPCam · Modelo de datos
+# SPCam · Modelo de datos (v2, borrador para revisar)
 
-Objetivo: que los datos queden **bien estructurados desde el dispositivo** y que se puedan entregar al cliente como **tablas limpias**.
-Ejemplo visual de las tablas: `ejemplo_tablas_cliente.xlsx`. Las reglas de abajo valen para toda ficha nueva, no solo para la de saltamontes.
+Objetivo: que los datos queden **bien estructurados desde el dispositivo**, que sirvan para **cualquier formulario o campaña** sin cambiar la base de datos, y que se puedan entregar al cliente como **tablas limpias** (las consultas tipo tabla las hace Informática sobre los datos brutos).
+Sustituye a la v1 (fichas fijas con una tabla por ficha, y Firestore). Referencias: el modelo de SIGINTER (formularios, preguntas, opciones, respuestas) y el prototipo `spcam_sistema_de_prospecciones…html` (ficha de saltamontes).
+Marcado como **[PENDIENTE]** lo que falta decidir o confirmar con el cliente.
 
-## Principios
-1. **La ficha es un dato:** cada formulario se define en un JSON versionado (campos, tipos, catálogos, reglas). No se escribe a mano en HTML.
-2. **Cada registro guarda la versión de la ficha** con la que se rellenó (`version_ficha`, p. ej. `muestreo-saltamontes@1`). Si la ficha cambia, los datos antiguos siguen siendo interpretables.
-3. **Se guardan CÓDIGOS, no textos:** `PASTIZAL`, `N3`, `DOCIOSTAURUS_MAROCCANUS`. Las etiquetas legibles viven en los catálogos y se añaden al exportar. Así un cambio de redacción no rompe nada.
-4. **Los nombres de campo de Firestore son los mismos que las columnas de la tabla del cliente** (`snake_case`). Exportar es aplanar, sin traducciones intermedias.
-5. **Vacío = «no aplica»** (`null`), nunca «N/A» ni cadenas vacías. Un campo condicional que no corresponde queda `null`.
-6. **Los cálculos se guardan y se vuelven a comprobar al exportar** (totales y densidades). Si no coinciden, se avisa antes de entregar.
-7. **Identificadores = UUID generados en el dispositivo** (registro y cada fila hija): crear sin conexión y reintentar no duplica.
+## 1. Principios
+1. **El formulario es un dato:** cada campaña (saltamontes, langosta, mosca del olivo, fitosanitarios…) es un *formulario* con bloques, preguntas y catálogos guardados en tablas. No se escribe a mano en HTML. Sin órdenes de trabajo: el código del formulario identifica la campaña.
+2. **Versionado:** un formulario publicado no se edita; un cambio crea una versión nueva. Cada registro guarda formulario y versión, así que los datos antiguos siguen siendo interpretables.
+3. **Se guardan CÓDIGOS, no textos** (`PASTIZAL_DEHESA`, `N3`). Las etiquetas viven en los catálogos y se añaden al exportar.
+4. **Datos brutos siempre.** Lo calculado (total, densidad) se guarda también, se recalcula al exportar y, si no coincide, se avisa.
+5. **Nombres legibles** en `snake_case`. La correspondencia con la nomenclatura DEN002 va en un mapeo aparte (sección 8) para facilitar la migración a códigos.
+6. **Vacío = «no aplica»** (`null`), nunca «N/A» ni cadenas vacías.
+7. **Identificadores = UUID creados en el dispositivo** (registro, respuesta, foto, control): crear sin conexión y reintentar no duplica.
 8. **Nada se borra de verdad:** borrar = marcar `eliminado_en`. Se exporta sin los eliminados.
 9. **Las fotos no van en la base de datos:** van a Storage y el registro guarda su ruta.
+10. **Condiciones simples en la definición** («si hábitat = pastizal, pregunta por la vegetación»); **cálculos propios en el código de la app** (la definición solo dice cuál usar). El técnico no puede cambiar umbrales ni condiciones.
+11. **La superficie del transecto la fija el código de la app** (hoy 20 m²) y se guarda en cada muestreo junto a los animales y la densidad.
 
-## Tablas (ficha de muestreo de saltamontes, 20 m²)
-| Tabla | Una fila por | Se enlaza por |
+## 2. Tablas de definición (las gestiona el gestor; el técnico solo las lee)
+| Tabla | Una fila por | Columnas principales |
 |---|---|---|
-| `muestreos` | punto de muestreo | `id_muestreo` (clave) |
-| `saltamontes_especies` | especie y estadio observados | `id_muestreo` → muestreos |
-| `otras_especies` | otra especie marcada (aves, reptiles…) | `id_muestreo` → muestreos |
-| `fotos` | foto | `id_muestreo` → muestreos |
-Más una hoja `catalogos` (todos los códigos con su etiqueta) y un `diccionario` (qué significa cada columna, tipo, obligatoriedad y reglas). Ver el Excel de ejemplo.
+| `formularios` | tipo de formulario / campaña | `id_formulario` (código, p. ej. `SALTAMONTES_20M2`), `nombre`, `descripcion`, `activo`, `eliminado_en` |
+| `formulario_versiones` | versión publicada | `id_formulario`, `version`, `estado` (`BORRADOR`, `PUBLICADA`, `RETIRADA`), `publicada_en`, `definicion_json` (copia congelada que descarga la app para trabajar sin conexión) |
+| `bloques` | agrupación de preguntas | `id_formulario`, `version`, `codigo`, `titulo`, `orden`, `repetible` (S/N), `min_filas`, `max_filas`, y la condición que lo muestra |
+| `preguntas` | pregunta | `id_formulario`, `version`, `bloque`, `codigo`, `texto`, `ayuda`, `tipo_respuesta`, `catalogo`, `obligatoria`, `orden`, `unidad`, `valor_min`, `valor_max`, condición (`pregunta_padre` + `valores_padre`), `calculo` (nombre del cálculo predefinido), `nombre_columna` (para exportar) |
+| `catalogos` | lista de opciones | `codigo`, `nombre` |
+| `catalogo_opciones` | opción | `catalogo`, `codigo`, `etiqueta`, `orden`, `activa` |
+| `formulario_usuarios` | formulario asignado a un técnico | `id_formulario`, `email` (permiso `asignar_formularios`) |
 
-## Cómo se guarda en Firestore
-```
-muestreos/{id_muestreo}          documento principal; las filas hijas van como arrays dentro del mismo documento:
-  ...campos de la tabla muestreos
-  saltamontes_especies: [ {id_fila, especie_codigo, estadio_codigo, animales_20m2, densidad_ind_m2, comportamiento_codigo}, … ]
-  otras_especies:       [ {id_fila, familia_codigo, especie_codigo}, … ]
-  fotos:                [ {id_foto, ruta_almacenamiento, fecha_hora}, … ]
-formularios/{id}/versiones/{n}   definición de la ficha (JSON)
-usuarios/{uid}                   rol, nombre
-Storage: fotos/{id_muestreo}/{id_foto}.jpg · tracks/{uid}/{id_track}.gpx · capas/{id_capa}.geojson
-```
-Por qué un solo documento con arrays: se guarda **de una vez y sin conexión** (todo o nada), y una ficha nunca queda a medias. Una ficha pesa muy por debajo del límite de 1 MB por documento.
-Al exportar, los arrays pasan a ser las tablas hijas, con `id_muestreo` como clave foránea.
+**Tipos de respuesta:** `OPCION` (una de un catálogo), `OPCION_MULTIPLE`, `NUMERO_ENTERO`, `NUMERO_DECIMAL`, `TEXTO`, `FECHA_HORA`, `SI_NO`, `FOTO`, `CALCULADO`.
+**Condiciones:** de momento solo igualdad («si la pregunta padre vale X, o alguna de X, Y»). En preguntas de selección múltiple significa «contiene». Sin umbrales numéricos.
+**Bloque repetible:** el técnico puede repetirlo las veces que necesite; cada repetición es una *fila* (1, 2, 3…).
 
-## Reglas de validación (en la app, antes de dejar guardar como «completo»)
-- Obligatorios según la ficha; condicionales (`estado_vegetacion` solo en PASTIZAL; `estado_cultivo` solo en CEREAL/OLIVAR_VINEDO; `comportamiento` si densidad ≥ 15 ind/m²).
+## 3. Tablas de datos (las rellena la app)
+| Tabla | Una fila por | Columnas principales |
+|---|---|---|
+| `registros` | formulario rellenado (un muestreo) | `id_registro` (UUID), `id_formulario`, `version`, `nombre_punto`, `id_control` (vacío si el punto es su propio control), `tecnico_email`, `fecha_hora`, `lat`, `lon`, `altitud_m`, `precision_m`, `estado` (`BORRADOR`, `COMPLETO`, `VALIDADO`), `creado_en`, `modificado_en`, `enviado_en`, `eliminado_en` |
+| `respuestas` | respuesta a una pregunta | `id_respuesta` (UUID), `id_registro`, `pregunta` (código), `fila` (solo en bloques repetibles), `valor_opcion`, `valor_numero`, `valor_texto`, `valor_fecha`, `eliminado_en` |
+| `fotos` | foto | `id_foto` (UUID), `id_registro`, `pregunta` (opcional), `ruta_almacenamiento`, `fecha_hora`, `lat`, `lon`, `orientacion_grados` |
+| `controles` | **polígono de control** (solo existe cuando se fusionan puntos) | `id_control` (UUID), `nombre`, `geometria` (polígono), `creado_por`, `creado_en`, `eliminado_en` |
+
+Una sola columna de valor se usa en cada respuesta, según el tipo de la pregunta. Una `OPCION_MULTIPLE` genera varias filas para la misma pregunta.
+Esquema local (IndexedDB) y envío: el mismo contenido, un registro con su lista de respuestas y fotos, que la cola de sincronización envía a la API en una sola operación (todo o nada).
+
+## 4. Ficha de saltamontes — `SALTAMONTES_20M2`, versión 1
+Datos automáticos del registro (no se preguntan): coordenadas WGS84, altitud (calculada), técnico, fecha y hora. `nombre_punto`: formato `año-cuadrícula-secuencial` (ej. `2026-302-2`) **[PENDIENTE: cómo garantizar que no se repita con varios técnicos sin conexión]**.
+
+**Bloque 1 · Identificación**
+- `cuadricula` — TEXTO, obligatoria.
+
+**Bloque 2 · Tipo de hábitat**
+- `habitat` — OPCION, obligatoria. Catálogo `HABITAT`: `PASTIZAL_DEHESA` (Pastizal / Dehesa ganadera), `ERIAL_BALDIO` (Erial / Baldío, zona de cría / canuto), `CEREAL_INVIERNO` (Cultivo: cereal de invierno), `OLIVAR_VINEDO` (Cultivo: olivar / viñedo), `LINDE_CUNETA` (Linde / cuneta / vía pecuaria).
+- `estado_vegetacion` — OPCION; solo si `habitat = PASTIZAL_DEHESA`. Catálogo `VEGETACION`: `VERDE_MENOR_5` (Verde < 5 cm), `VERDE_5_15`, `VERDE_MAYOR_15`, `AGOSTADO`.
+- `estado_cultivo` — OPCION; solo si `habitat` es `CEREAL_INVIERNO` u `OLIVAR_VINEDO`. Catálogo `ESTADO_CULTIVO`: `CRECIMIENTO_VERDE`, `ESPIGADO_ENVERO`, `RASTROJO_COSECHADO`.
+
+**Bloque 3 · Presencia de saltamontes**
+- `presencia_saltamontes` — SI_NO, obligatoria (por defecto NO).
+- **Bloque repetible `especies_saltamontes`** (solo si presencia = SÍ; mínimo 1 fila):
+  - `especie` — OPCION, obligatoria. Catálogo `SALTAMONTES_ESPECIE`: `DOCIOSTAURUS_SP`, `DOCIOSTAURUS_MAROCCANUS`, `DOCIOSTAURUS_HISPANICUS`, `DOCIOSTAURUS_JAGOI_GENEI`, `GOMPHOCERIPPUS_APICALIS`, `CALLIPTAMUS_SP`, `OEDIPODA_SP`, `ANACRIDIUM_AEGYPTUM`, `LOCUSTA_MIGRATORIA`, `OTRO` (foto; detalle en observaciones).
+  - `estadio` — OPCION, obligatoria. Catálogo `SALTAMONTES_ESTADIO`: `N1`, `N2`, `N3`, `N4`, `N5`, `ADULTO`, `COPULA`, `HEMBRA_GRAVIDA`, `RODAL_PUESTA`.
+  - `animales_20m2` — NUMERO_ENTERO ≥ 0, obligatoria.
+- Calculados (se guardan): `animales_total` (suma de las filas), `superficie_m2` (la fija la app: 20) y `densidad_ind_m2` = `animales_total` / `superficie_m2`. Si `presencia_saltamontes = NO`: sin filas, `animales_total = 0` y `densidad_ind_m2 = 0`.
+- *No incluidos* (aparecen en el prototipo pero no en el formulario original): comportamiento (solitaria / transición / gregaria) y nivel de daño **[PENDIENTE: confirmar que no van]**.
+
+**Bloque 4 · Presencia de otras especies**
+- `grupos_otras_especies` — OPCION_MULTIPLE. Catálogo `OTRAS_GRUPO`: `NINGUNA` (excluyente), `ENSIFEROS`, `MANTODEOS`, `ARACNIDOS`, `COLEOPTEROS`, `AVES`, `REPTILES`, `ANFIBIOS`.
+- Una pregunta OPCION_MULTIPLE por grupo, visible si ese grupo está marcado. Catálogos y códigos:
+  - `especies_ensiferos`: `DECTICUS_ALBIFRONS`, `TETTIGONIA_VIRIDISSIMA`, `STEROPLEURUS_SP`, `PYCNOGASTER_SP`, `PHANEROPTERA_SP`, `OTRO`.
+  - `especies_mantodeos`: `MANTIS_RELIGIOSA`, `AMELES_SP`, `APTEROMANTIS_APTERA`, `OTRO`.
+  - `especies_aracnidos`: `ACULEPEIRA_ARMIDA`, `ARGIOPE_LOBATA`, `LYCOSA_HISPANICA`, `SYNEMA_GLOBOSUM`, `ESCORPION_BUTHUS`, `ARANA_CAMELLO`, `OTRO`.
+  - `especies_coleopteros`: `TRICHODES_SP`, `MYLABRIS_SP`, `OTRO`.
+  - `especies_aves`: `ALAUDIDAE`, `CIGUENA`, `MILANO`, `CERNICALO`, `BUSARDO_RATONERO`, `OTRO`.
+  - `especies_reptiles`: `LAGARTIJA_CENICIENTA`, `LAGARTO_OCELADO`, `CULEBRA_ESCALERA`, `CULEBRA_BASTARDA`, `VIBORA`, `OTRO`.
+  - `especies_anfibios`: `SAPO_CORREDOR`, `GALLIPATO`, `SALAMANDRA`, `RANA_COMUN`, `OTRO`.
+  - (Las etiquetas completas, con las pistas de identificación, viven en `catalogo_opciones`.)
+
+**Bloque 5 · Cámara y meteo** (opcional)
+- `fotos` — FOTO, varias.
+- `temperatura_c` — NUMERO_DECIMAL, de −10 a 55.
+- `viento` — OPCION. Catálogo `VIENTO`: `CALMA` (< 5 km/h), `BRISA_DEBIL` (5–15 km/h), `MODERADO` (15–30 km/h).
+- `observaciones` — TEXTO.
+
+## 5. Validación (en la app, antes de dejar guardar como «completo»)
+- Obligatorios según el formulario y condiciones cumplidas. Un `BORRADOR` puede estar incompleto; solo los `COMPLETO` y `VALIDADO` se exportan por defecto.
 - Coordenadas válidas; temperatura −10 a 55 °C; animales entero ≥ 0.
 - Si `presencia_saltamontes = NO`: sin filas de especies y total = 0.
-- Un `borrador` puede estar incompleto; solo los `completo` se exportan por defecto.
+- Pasar de `COMPLETO` a `VALIDADO` lo hace el gestor **[PENDIENTE: ¿puede un técnico editar una ficha ya enviada? ¿quién la valida?]**.
 
-## Sincronización (sin conexión primero)
-Local (IndexedDB) → cola de envío → Firestore. Fotos en cola aparte hacia Storage; al subir, se actualiza la ruta en el documento.
-Regla de conflictos propuesta: gana el último cambio por documento, con la hora del servidor al llegar.
+## 6. Controles y polígonos
+- **Un punto suelto es un control** (el 90 % de los casos): su `id_control` queda vacío y no tiene fila en `controles`. La unidad que se entrega es el control: el polígono si el punto pertenece a uno, o el propio punto si no.
+- **Fusión:** el polígono es un **conjunto de puntos unidos**, no un área que se mide. Se crea una fila en `controles` y se anota su `id_control` en cada registro que contiene. Un punto solo puede estar en un polígono. Los datos de los puntos no se tocan, así que una fusión se puede deshacer.
+- **Densidad de un polígono, por especie:** se suman los animales de esa especie en los puntos donde aparece y se divide entre la suma de la superficie de los transectos de esos puntos (especie en 2 de 4 puntos de 20 m² → suma de individuos / 40 m²). Se calcula al exportar, no se guarda definitivamente. **[PENDIENTE: confirmar con el cliente. Con esta regla la suma de las densidades por especie puede superar la densidad total del polígono.]**
+- **Otras especies:** unión. Aparece en el polígono si estuvo en algún punto.
+- **Quién crea los polígonos [PENDIENTE: consensuar con el cliente]:** (1) el gestor a mano, (2) gestor o técnico, o (3) herramienta de escritorio con buffer que detecta vecinos y propone polígonos que se aceptan. El modelo de datos es el mismo en los tres casos.
 
-## Entregables al cliente
-Excel con una hoja por tabla + `catalogos` + `diccionario`; CSV equivalente; y los puntos como capa GIS (GeoJSON/SHP) con los campos planos de `muestreos`.
+## 7. Dónde se guarda
+Dispositivo (IndexedDB) → cola de envío → API → **Azure SQL** (tablas anteriores) y **Blob Storage** (fotos `fotos/{id_registro}/{id_foto}.jpg`, tracks `tracks/{id_track}.gpx`, capas `capas/…`). Fotos en cola aparte; al subir, se actualiza la ruta. Conflictos: gana la última edición con la hora del servidor. Las tablas definitivas se crean con scripts nuevos en `db/` (las de `004_muestreos.sql`, provisionales, se sustituyen).
 
-## Por decidir
-- **Nombre del punto** (`año-cuadrícula-secuencial`): ¿se genera solo y quién garantiza que no se repita con varios técnicos sin conexión?
-- ¿Puede un técnico **editar una ficha ya enviada**? ¿Quién la valida?
-- ¿Vincular cada punto con el **recinto SIGPAC** donde cae?
+## 8. Entregables al cliente y mapeo
+- **Excel** con una hoja por tabla plana + `catalogos` + `diccionario`; CSV equivalente; y los puntos o polígonos como capa GIS (GeoJSON/SHP). Las tablas planas se **generan a partir de la definición** (un nombre de columna por pregunta): `muestreos` (una fila por control), `saltamontes_especies` (una fila por especie y estadio), `otras_especies`, `fotos`.
+- Informática puede consultar directamente `registros` y `respuestas`, con los códigos de pregunta y de opción.
+- **Mapeo con la nomenclatura DEN002 / SIGINTER** (conceptual; el mapeo columna a columna se hará al migrar):
+  | SPCam | SIGINTER |
+  |---|---|
+  | `formularios` | `STINTTFORM` |
+  | `formulario_versiones` | versión (`NVERSI`) |
+  | `bloques` | `STINTBLOQU` |
+  | `preguntas` | `STINTPREGU` |
+  | `catalogo_opciones` | `STINTOPCIO` |
+  | `registros` | `STINTFORMU` |
+  | `respuestas` | `STINTRESPU` |
+  | `fotos` | `STINTDOCUM` + `STINTOBDOC` |
+  | `formulario_usuarios` | (asignación de formularios a usuarios) |
+  | `controles` | sin equivalente (polígono de control) |
+  | `registros.id_control` | sin equivalente |
+
+## 9. Por decidir
+- Nombre del punto único (`año-cuadrícula-secuencial`) con varios técnicos sin conexión.
+- Edición de una ficha ya enviada y quién la valida.
+- Vincular cada punto con el recinto SIGPAC donde cae.
+- Regla de densidad del polígono y forma de crear polígonos (sección 6).
+- Comportamiento y nivel de daño: fuera de la ficha salvo que se indique lo contrario.
+- Política de formularios para otras campañas (langosta, mosca del olivo, fitosanitarios): cuándo se definen y quién los redacta.
