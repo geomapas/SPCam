@@ -33,12 +33,12 @@ export interface HerramientaMedir {
 /**
  * Herramienta «Medir»: barra superior con Área | Línea, deshacer, guardar y cerrar; y una píldora inferior con el
  * resultado en directo. Cada toque en el mapa añade un vértice. «Guardar» crea una capa del proyecto con la medición,
- * salvo que se indique `alGuardar` (escritorio: pregunta si va a una capa nueva o a una existente).
+ * salvo que se indique `alGuardar` (escritorio: pregunta si va a una capa nueva o a una existente). En el escritorio el resultado va en el centro de la misma fila.
  */
 export function montarMedicion(opts: {
   app: MapaApp;
   proyecto: () => GestorProyecto | null;
-  /** true = el resultado va dentro de la barra, en una segunda fila (escritorio). Por defecto es una píldora aparte, abajo (móvil). */
+  /** true = el resultado va dentro de la barra, en el centro de su única fila (escritorio). Por defecto es una píldora aparte, abajo (móvil). */
   valorEnBarra?: boolean;
   /**
    * Sustituye al guardado por defecto (una capa nueva «Medición (…)»). Devuelve true si se guardó, y entonces la
@@ -78,9 +78,12 @@ export function montarMedicion(opts: {
     </div>`;
   document.body.append(barra);
   if (opts.valorEnBarra) {
+    // Escritorio: el resultado va en el centro de la barra, entre el modo (Área | Línea) y las acciones, sin el texto «Toca el mapa»
     pildora.classList.add('medir-pildora-integrada');
     pildora.querySelector('.medir-pildora-caja')!.classList.remove('vidrio');
-    barra.querySelector('.medir-caja')!.append(pildora);
+    pildora.querySelector('.medir-ayuda')!.remove();
+    const caja = barra.querySelector('.medir-caja')!;
+    caja.insertBefore(pildora, caja.querySelector('.medir-acciones'));
   } else {
     document.body.append(pildora);
   }
