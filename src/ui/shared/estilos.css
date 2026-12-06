@@ -434,17 +434,15 @@ body.midiendo #avisos-flotantes { top: calc(var(--alto-cabecera) + 8px + 60px); 
 .leaflet-container.zoomcaja-mapa, .leaflet-container.zoomcaja-mapa.leaflet-grab, .leaflet-container.zoomcaja-mapa.leaflet-interactive { cursor: crosshair; touch-action: none; }
 
 /* ── 13. ESCRITORIO (gestor) ──────────────────────────────────────────────────
-   Barra superior (pestañas · herramientas · Capas | Filtros · ajustes · usuario) y paneles laterales acoplados que estrechan el
-   mapa: --g-izq / --g-der = ancho reservado a cada lado (solo con el panel abierto y en la pestaña Mapa). Las hojas, los avisos y
-   la medición se centran en la zona libre entre ambos. */
+   Barra superior (pestañas · herramientas · Capas | Filtros · ajustes · usuario) y paneles FLOTANTES (Capas a la izquierda, Filtros
+   a la derecha) que se superponen al mapa con efecto cristal: el mapa ocupa siempre todo el ancho y NO se mueve ni cambia de tamaño
+   al abrirlos o cerrarlos. (--g-izq / --g-der valen 0; se conservan por las reglas que aún los leen.) */
 body.escritorio {
   --alto-cabecera: var(--g-barra); --g-izq: 0px; --g-der: 0px;
   --g-barra-pad-izq: 20px; --g-barra-pad-der: var(--margen);
   /* Eje del módulo de Herramientas (centro de la barra): el panel de medición cuelga de él y no se mueve al abrir paneles */
   --g-centro: calc(50% + (var(--g-barra-pad-izq) - var(--g-barra-pad-der)) / 2);
 }
-body.escritorio.vista-mapa.g-izq-abierto { --g-izq: var(--g-panel); }
-body.escritorio.vista-mapa.g-der-abierto { --g-der: var(--g-panel); }
 body.escritorio #mapa { top: var(--g-barra); left: var(--g-izq); right: var(--g-der); }
 body.escritorio .hoja { left: var(--g-izq); right: var(--g-der); }
 body.escritorio .popover-cabecera .popover-fila { max-width: none; }
@@ -457,7 +455,7 @@ body.escritorio .medir-caja { max-width: none; width: 100%; gap: 8px; }
 /* Ventana «Guardar medición»: las dos opciones de destino ocupan todo el ancho */
 .destino-medicion { display: flex; width: 100%; }
 .destino-medicion .seg-opcion { flex: 1; justify-content: center; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
-body.escritorio #avisos-flotantes { right: calc(var(--g-der) + var(--margen)); top: calc(var(--g-barra) + 64px); }
+body.escritorio #avisos-flotantes { top: calc(var(--g-barra) + 64px); }
 /* Midiendo, los avisos bajan por debajo del panel de medición (una fila, alto aproximado 60 px) para no taparlo */
 body.escritorio.midiendo #avisos-flotantes { top: calc(var(--g-barra) + 14px + 60px + 12px); }
 
@@ -480,11 +478,19 @@ body:not(.vista-mapa) .g-modulo { display: none; }
 .g-usuario { width: 36px; height: 36px; }
 
 .g-panel {
-  position: fixed; top: var(--g-barra); bottom: 0; width: var(--g-panel); z-index: 22; display: flex; flex-direction: column; background: var(--hoja);
+  position: fixed; top: calc(var(--g-barra) + var(--margen)); width: var(--g-panel); z-index: 22; display: flex; flex-direction: column; overflow: hidden;
+  /* Alto según el contenido, con tope para no tapar el selector de mapa base (abajo a la derecha) */
+  max-height: calc(100vh - var(--g-barra) - var(--margen) - 100px);
+  background: var(--vidrio); border: 1px solid var(--vidrio-borde); border-radius: var(--r-2xl); box-shadow: var(--sombra-2xl);
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
 }
-.g-panel-izq { left: 0; border-right: 1px solid var(--linea); }
-.g-panel-der { right: 0; border-left: 1px solid var(--linea); }
+.g-panel-izq { left: var(--margen); animation: g-panel-entra-izq .2s ease-out; }
+.g-panel-der { right: var(--margen); animation: g-panel-entra-der .2s ease-out; }
 .g-panel[data-abierto="false"] { display: none; }
+/* Aparición suave (solo desplazamiento corto y fundido, sin rebotes) */
+@keyframes g-panel-entra-izq { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes g-panel-entra-der { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) { .g-panel-izq, .g-panel-der { animation: none; } }
 .g-panel-cab { display: flex; align-items: center; min-height: 52px; padding: 0 16px; border-bottom: 1px solid var(--linea); }
 .g-panel-titulo { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--texto); }
 .g-panel-titulo svg { color: var(--acento-tinta); }
