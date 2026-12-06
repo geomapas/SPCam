@@ -149,13 +149,46 @@ interface EntradaProyecto {
   version: number;
 }
 
+// ── última vista del mapa (centro y zoom): al volver a abrir la app queda donde estaba ──
+const CLAVE_VISTA = 'spcam.mapa.vista';
+const VISTA_INICIAL: { centro: L.LatLngTuple; zoom: number } = { centro: [39.5, -3.0], zoom: 8 };
+
+function leerVista(): { centro: L.LatLngTuple; zoom: number } {
+  try {
+    const v = JSON.parse(localStorage.getItem(CLAVE_VISTA) ?? 'null') as { lat?: unknown; lon?: unknown; zoom?: unknown } | null;
+    if (v && typeof v.lat === 'number' && typeof v.lon === 'number' && typeof v.zoom === 'number') {
+      const bien = Math.abs(v.lat) <= 85 && Math.abs(v.lon) <= 180 && v.zoom >= 0 && v.zoom <= 21;
+      if (bien) return { centro: [v.lat, v.lon], zoom: v.zoom };
+    }
+  } catch {
+    // sin almacenamiento o dato roto: se usa la vista inicial
+  }
+  return VISTA_INICIAL;
+}
+
+function guardarVista(map: L.Map): void {
+  try {
+    const c = map.getCenter();
+    localStorage.setItem(CLAVE_VISTA, JSON.stringify({ lat: c.lat, lon: c.lng, zoom: map.getZoom() }));
+  } catch {
+    // sin almacenamiento: no se recuerda la vista
+  }
+}
+
 /**
  * Mapa Leaflet. Las capas se crean al activarlas por primera vez (no se piden teselas ni se leen datos de lo que no se ve).
  * Orden de dibujo: mapa base < capas precargadas < capas del proyecto < recorrido.
  */
 export function crearMapa(contenedor: HTMLElement): MapaApp {
   // Sin banner de créditos ni botones de zoom (en el móvil se hace zoom con los dedos).
-  const map = L.map(contenedor, { zoomControl: false, attributionControl: false, maxZoom: 21 }).setView([39.5, -3.0], 8);
+  const vista = leerVista();
+  const map = L.map(contenedor, { zoomControl: false, attributionControl: false, maxZoom: 21 }).setView(vista.centro, vista.zoom);
+  // Se recuerda la última vista (tras dejar de mover el mapa) para recuperarla al abrir la app o al recargar
+  let temporizadorVista: ReturnType<typeof setTimeout> | undefined;
+  map.on('moveend', () => {
+    clearTimeout(temporizadorVista);
+    temporizadorVista = setTimeout(() => guardarVista(map), 400);
+  });
 
   // «Mi posición» siempre por encima de capas y recorridos
   map.createPane('posicion').style.zIndex = '460';
