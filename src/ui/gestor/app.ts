@@ -1,5 +1,6 @@
 import { crearGestorCapas, crearGestorProyecto, type GestorProyecto } from '@/domain/capas';
 import { montarMedicion, type HerramientaMedir } from '@/ui/shared/herramientaMedir';
+import { montarZoomCaja } from '@/ui/shared/herramientaZoomCaja';
 import { crearMapa } from '@/ui/shared/mapa';
 import { montarPanelAjustes } from '@/ui/shared/panelAjustes';
 import { montarPanelCapas } from '@/ui/shared/panelCapas';
@@ -33,7 +34,13 @@ medicion = montarMedicion({
   alGuardar: pedirDestinoMedicion,
   alCambiar: (activa) => escritorio.herramientas.marcarMedir(activa),
 });
-escritorio.alSalirDelMapa(() => medicion?.detener());
+// Herramienta «Zoom a caja» (un solo uso): se puede usar en mitad de una medición sin perder los puntos
+const zoomCaja = montarZoomCaja({ mapa: app.map, alCambiar: (activa) => escritorio.herramientas.marcarZoomCaja(activa) });
+escritorio.herramientas.botonZoomCaja.addEventListener('click', () => (zoomCaja.activa ? zoomCaja.detener() : zoomCaja.iniciar()));
+escritorio.alSalirDelMapa(() => {
+  medicion?.detener();
+  zoomCaja.detener();
+});
 
 // El mapa cambia de tamaño al cambiar de pestaña o al abrir/cerrar los paneles laterales: hay que avisar a Leaflet
 new ResizeObserver(() => app.map.invalidateSize()).observe(document.getElementById('mapa')!);

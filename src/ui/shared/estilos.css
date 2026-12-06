@@ -429,6 +429,10 @@ button.fila-nombre { text-align: left; min-width: 0; }
 body.midiendo #avisos-flotantes { top: calc(var(--alto-cabecera) + 8px + 60px); }
 .leaflet-container.midiendo-mapa, .leaflet-container.midiendo-mapa.leaflet-grab, .leaflet-container.midiendo-mapa.leaflet-interactive { cursor: crosshair; }
 
+/* ── Zoom a caja: rectángulo que se arrastra sobre el mapa (herramienta de un solo uso) ── */
+.zoomcaja-rect { position: absolute; z-index: 700; pointer-events: none; border: 2px solid var(--acento-tinta); border-radius: 4px; background: color-mix(in srgb, var(--acento) 16%, transparent); }
+.leaflet-container.zoomcaja-mapa, .leaflet-container.zoomcaja-mapa.leaflet-grab, .leaflet-container.zoomcaja-mapa.leaflet-interactive { cursor: crosshair; touch-action: none; }
+
 /* ── 13. ESCRITORIO (gestor) ──────────────────────────────────────────────────
    Barra superior (pestañas · herramientas · Capas | Filtros · ajustes · usuario) y paneles laterales acoplados que estrechan el
    mapa: --g-izq / --g-der = ancho reservado a cada lado (solo con el panel abierto y en la pestaña Mapa). Las hojas, los avisos y
