@@ -7,6 +7,7 @@ import { montarPanelUsuario } from '@/ui/shared/panelUsuario';
 import { montarSelectorBase } from '@/ui/shared/selectorBase';
 import { montarSincronizacionAuto } from '@/ui/shared/sincronizacion';
 import { montarEscritorio } from './escritorio';
+import { pedirDestinoMedicion } from './guardarMedicion';
 import { montarHudMapa } from './hudMapa';
 
 // Estructura de escritorio: barra con pestañas, herramientas, Capas | Filtros, ajustes y usuario, y paneles laterales
@@ -24,9 +25,12 @@ escritorio.herramientas.botonMedir.addEventListener('click', () => (medicion?.ac
 const app = crearMapa(document.getElementById('mapa')!);
 let proyectoActual: GestorProyecto | null = null;
 // El botón «Medir» de la barra refleja si se está midiendo (también al terminar con Escape, Guardar o al cambiar de pestaña)
+// En el escritorio, el valor medido va dentro de la barra y «Guardar» pregunta si va a una capa nueva o a una existente
 medicion = montarMedicion({
   app,
   proyecto: () => proyectoActual,
+  valorEnBarra: true,
+  alGuardar: pedirDestinoMedicion,
   alCambiar: (activa) => escritorio.herramientas.marcarMedir(activa),
 });
 escritorio.alSalirDelMapa(() => medicion?.detener());

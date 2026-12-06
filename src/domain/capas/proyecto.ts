@@ -1,10 +1,10 @@
-import type { FeatureCollection } from 'geojson';
+import type { Feature, FeatureCollection } from 'geojson';
 import { leerCapasDeArchivos } from '@/data/files/importarCapa';
 import { exportarCapa, type FormatoExport } from '@/data/files/exportarCapa';
 import { entregarArchivo } from '@/data/files/compartir';
 import { OPACIDAD_RELLENO } from '@/config';
 import { puede } from '@/domain/permisos';
-import { nubeNoConectada, NubeNoDisponible, type FichaNube, type Nube, type ResultadoCompartir } from './nube';
+import { nubeNoConectada, NubeNoDisponible, type FichaNube, type Nube } from './nube';
 
 /** Capa del proyecto: un archivo cargado por el usuario (SHP, GeoJSON, KML), guardado en el dispositivo. */
 export interface CapaProyecto {
@@ -46,6 +46,8 @@ export interface AlmacenProyecto {
   listar(): Promise<CapaProyecto[]>;
   leerDatos(id: string): Promise<FeatureCollection | undefined>;
   guardarNueva(capa: CapaProyecto, datos: FeatureCollection): Promise<void>;
+  /** Reescribe los elementos de una capa y su ficha (nº de elementos, marcas de sincronización) en una sola operación. */
+  reemplazarDatos(id: string, datos: FeatureCollection, ficha: Partial<Omit<CapaProyecto, 'id'>>): Promise<void>;
   actualizar(id: string, cambios: CambiosCapa): Promise<void>;
   borrar(id: string): Promise<void>;
   /** Capas que el usuario eliminó de este dispositivo: la sincronización automática no las vuelve a bajar. */
@@ -69,6 +71,8 @@ export const opacidadRelleno = (c: Pick<CapaProyecto, 'opacidad'>): number => c.
 export class GestorProyecto {
   private _capas: CapaProyecto[] = [];
   private oyentes = new Set<() => void>();
+  /** Veces que han cambiado los elementos de cada capa en esta sesión (el mapa lo usa para releer lo que dibuja). */
+  private versiones = new Map<string, number>();
 
   constructor(
     private readonly almacen: AlmacenProyecto,
@@ -134,6 +138,34 @@ export class GestorProyecto {
     this.avisar();
     this.programarSync(); // se sube sola en cuanto hay conexión
     return capa;
+  }
+
+  /** Cuántas veces se han cambiado los elementos de la capa en esta sesión; si cambia, hay que volver a leer sus datos. */
+  versionDatos(id: string): number {
+    return this.versiones.get(id) ?? 0;
+  }
+
+  /**
+   * Añade elementos (p. ej. una medición) a una capa propia que ya existe. Se guardan en el dispositivo junto con el
+   * nuevo número de elementos, y la capa queda pendiente de subir a la nube (última edición gana, por capa).
+   */
+  async anadirElementos(id: string, elementos: Feature[]): Promise<CapaProyecto> {
+    if (!puede('editar_capas_proyecto')) throw new Error('No tienes permiso para editar capas');
+    const capa = this._capas.find((c) => c.id === id);
+    if (!capa) throw new Error('La capa ya no existe');
+    if (capa.propia === false) throw new Error('Esa capa es de solo lectura (te la han compartido)');
+    if (elementos.length === 0) return capa;
+    const actuales = await this.almacen.leerDatos(id);
+    if (!actuales) throw new Error('No se encontraron los datos de la capa');
+    const datos: FeatureCollection = { ...actuales, features: [...actuales.features, ...elementos] };
+    const ficha = { nElementos: datos.features.length, pendienteNube: true, modificadaEn: Math.max(Date.now(), (capa.modificadaEn ?? 0) + 1) };
+    await this.almacen.reemplazarDatos(id, datos, ficha); // si falla (p. ej. sin espacio), la capa queda como estaba
+    this.versiones.set(id, this.versionDatos(id) + 1);
+    const nueva: CapaProyecto = { ...capa, ...ficha };
+    this._capas = this._capas.map((c) => (c.id === id ? nueva : c));
+    this.avisar();
+    this.programarSync(); // se sube sola en cuanto hay conexión
+    return nueva;
   }
 
   /** Lee los archivos y añade cada capa. Un archivo que falla no impide cargar los demás. */
@@ -267,14 +299,13 @@ export class GestorProyecto {
     return ahora?.modificadaEn === modificadaAntes ? { sincronizadaEn: hora, pendienteNube: false } : { sincronizadaEn: hora };
   }
 
-  /** Da una copia de la capa a cada destinatario (pasa a ser suya). Si aún no está en la nube, la sube antes. */
-  async compartirCon(id: string, correos: string[]): Promise<ResultadoCompartir> {
+  async compartirCon(id: string, correos: string[]): Promise<void> {
     if (!puede('compartir_capas_proyecto')) throw new Error('No tienes permiso para compartir capas');
     if (!this.nube.disponible) throw new NubeNoDisponible();
     const capa = this._capas.find((c) => c.id === id);
     if (!capa) throw new Error('La capa ya no existe');
     if (!capa.sincronizadaEn) await this.sincronizar(id); // para compartirla tiene que estar antes en la nube
-    return this.nube.compartirCon(correos, capa);
+    await this.nube.compartirCon(correos, capa);
   }
 
   /** Capas que están en la nube y no en este dispositivo. */

@@ -13,6 +13,15 @@ const COLOR_BORDE_VERTICE = '#090a0c';
 const COLOR_CAPA_GUARDADA = '#38bdf8';
 const OPACIDAD_CAPA_GUARDADA = 0.35;
 
+/** Lo que hay que guardar de una medición terminada. */
+export interface MedicionParaGuardar {
+  modo: ModoMedicion;
+  /** El resultado en texto (p. ej. «1,25 ha»). */
+  valor: string;
+  /** La medición como elemento GeoJSON (polígono o línea), con su superficie o longitud. */
+  elemento: Feature;
+}
+
 export interface HerramientaMedir {
   /** Abre la barra de medición (por defecto, en modo área) y empieza a recoger puntos del mapa. */
   iniciar(modo?: ModoMedicion): void;
@@ -23,13 +32,19 @@ export interface HerramientaMedir {
 
 /**
  * Herramienta «Medir»: barra superior con Área | Línea, deshacer, guardar y cerrar; y una píldora inferior con el
- * resultado en directo. Cada toque en el mapa añade un vértice. «Guardar» crea una capa del proyecto con la medición.
+ * resultado en directo. Cada toque en el mapa añade un vértice. «Guardar» crea una capa del proyecto con la medición,
+ * salvo que se indique `alGuardar` (escritorio: pregunta si va a una capa nueva o a una existente).
  */
 export function montarMedicion(opts: {
   app: MapaApp;
   proyecto: () => GestorProyecto | null;
-  /** Dónde se coloca la barra de medición. Por defecto flota sobre el mapa (móvil); el escritorio la cuelga de su panel. */
-  anclajeBarra?: HTMLElement;
+  /** true = el resultado va dentro de la barra, en una segunda fila (escritorio). Por defecto es una píldora aparte, abajo (móvil). */
+  valorEnBarra?: boolean;
+  /**
+   * Sustituye al guardado por defecto (una capa nueva «Medición (…)»). Devuelve true si se guardó, y entonces la
+   * medición termina; con false (cancelado) la medición sigue abierta con sus puntos.
+   */
+  alGuardar?: (medicion: MedicionParaGuardar, proyecto: GestorProyecto) => Promise<boolean>;
   /** Se llama al empezar y al terminar la medición, sea cual sea la causa (cerrar, guardar, Escape, cambiar de pestaña…). */
   alCambiar?: (activa: boolean) => void;
 }): HerramientaMedir {
@@ -61,8 +76,14 @@ export function montarMedicion(opts: {
       <span class="medir-valor dato-mono"></span>
       <span class="medir-ayuda">Toca el mapa</span>
     </div>`;
-  (opts.anclajeBarra ?? document.body).append(barra);
-  document.body.append(pildora);
+  document.body.append(barra);
+  if (opts.valorEnBarra) {
+    pildora.classList.add('medir-pildora-integrada');
+    pildora.querySelector('.medir-pildora-caja')!.classList.remove('vidrio');
+    barra.querySelector('.medir-caja')!.append(pildora);
+  } else {
+    document.body.append(pildora);
+  }
 
   const botonesModo = [...barra.querySelectorAll<HTMLButtonElement>('.medir-modo')];
   const botonGuardar = barra.querySelector<HTMLButtonElement>('[data-accion="guardar"]')!;
@@ -114,7 +135,9 @@ export function montarMedicion(opts: {
   };
 
   const alTeclado = (ev: KeyboardEvent): void => {
-    if (ev.key === 'Escape') detener();
+    if (ev.key !== 'Escape') return;
+    if (document.querySelector('.modal-fondo')) return; // Escape cierra primero la ventana abierta (p. ej. el destino al guardar), sin perder los puntos
+    detener();
   };
 
   function detener(): void {
@@ -188,6 +211,17 @@ export function montarMedicion(opts: {
       return;
     }
     botonGuardar.disabled = true;
+    if (opts.alGuardar) {
+      try {
+        if (await opts.alGuardar({ modo, valor: textoMedicion(modo, vertices()), elemento: comoFeature() }, proyecto)) detener();
+      } catch (e) {
+        console.warn('No se pudo guardar la medición', e);
+        mostrarAviso('No se pudo guardar la medición.', 'error');
+      } finally {
+        botonGuardar.disabled = false;
+      }
+      return;
+    }
     try {
       const datos: FeatureCollection = { type: 'FeatureCollection', features: [comoFeature()] };
       const capa = await proyecto.anadir(`Medición (${textoMedicion(modo, vertices())})`, datos);

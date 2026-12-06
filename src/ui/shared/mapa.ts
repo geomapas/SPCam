@@ -145,6 +145,8 @@ interface EntradaProyecto {
   relleno: string;
   opacidad: number;
   cargando: boolean;
+  /** Versión de los elementos con la que se dibujó (GestorProyecto.versionDatos): si cambia, se vuelve a leer la capa. */
+  version: number;
 }
 
 /**
@@ -266,10 +268,17 @@ export function crearMapa(contenedor: HTMLElement): MapaApp {
     for (const c of lista) {
       let e = entradas.get(c.id);
       if (!e) {
-        e = { vector: null, pines: null, color: c.color, relleno: colorRelleno(c), opacidad: opacidadRelleno(c), cargando: false };
+        e = { vector: null, pines: null, color: c.color, relleno: colorRelleno(c), opacidad: opacidadRelleno(c), cargando: false, version: g.versionDatos(c.id) };
         entradas.set(c.id, e);
       }
       restilar(e, c);
+      if (e.version !== g.versionDatos(c.id)) {
+        // Se han añadido elementos a la capa (p. ej. una medición): se descartan los dibujos para releerlos
+        quitarDelMapa(e);
+        e.vector = null;
+        e.pines = null;
+        e.version = g.versionDatos(c.id);
+      }
       if (!c.visible) {
         quitarDelMapa(e);
         continue;
@@ -278,12 +287,14 @@ export function crearMapa(contenedor: HTMLElement): MapaApp {
         if (e.cargando) continue;
         e.cargando = true;
         const entrada = e;
+        const versionLeida = g.versionDatos(c.id);
         void g
           .datos(c.id)
           .then((datos) => {
             entrada.cargando = false;
             const actual = g.capasEnPanel.find((x) => x.id === c.id);
             if (!datos || !actual || entradas.get(c.id) !== entrada) return;
+            entrada.version = versionLeida; // si mientras tanto cambió, la siguiente conciliación la vuelve a leer
             entrada.vector = crearVector(datos, actual);
             entrada.pines = crearPines(datos, actual);
             entrada.color = actual.color;

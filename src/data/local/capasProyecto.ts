@@ -13,6 +13,12 @@ export const almacenProyecto: AlmacenProyecto = {
       await db.capasProyecto.put(capa);
     });
   },
+  async reemplazarDatos(id, datos, ficha) {
+    await db.transaction('rw', db.capasProyecto, db.capasProyectoDatos, async () => {
+      await db.capasProyectoDatos.put({ id, datos });
+      await db.capasProyecto.update(id, ficha);
+    });
+  },
   async actualizar(id, cambios) {
     await db.capasProyecto.update(id, cambios);
   },

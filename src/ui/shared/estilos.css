@@ -433,20 +433,33 @@ body.midiendo #avisos-flotantes { top: calc(var(--alto-cabecera) + 8px + 60px); 
    Barra superior (pestañas · herramientas · Capas | Filtros · ajustes · usuario) y paneles laterales acoplados que estrechan el
    mapa: --g-izq / --g-der = ancho reservado a cada lado (solo con el panel abierto y en la pestaña Mapa). Las hojas, los avisos y
    la medición se centran en la zona libre entre ambos. */
-body.escritorio { --alto-cabecera: var(--g-barra); --g-izq: 0px; --g-der: 0px; }
+body.escritorio {
+  --alto-cabecera: var(--g-barra); --g-izq: 0px; --g-der: 0px;
+  --g-barra-pad-izq: 20px; --g-barra-pad-der: var(--margen);
+  /* Eje del módulo de Herramientas (centro de la barra): el panel de medición cuelga de él y no se mueve al abrir paneles */
+  --g-centro: calc(50% + (var(--g-barra-pad-izq) - var(--g-barra-pad-der)) / 2);
+}
 body.escritorio.vista-mapa.g-izq-abierto { --g-izq: var(--g-panel); }
 body.escritorio.vista-mapa.g-der-abierto { --g-der: var(--g-panel); }
 body.escritorio #mapa { top: var(--g-barra); left: var(--g-izq); right: var(--g-der); }
 body.escritorio .hoja { left: var(--g-izq); right: var(--g-der); }
 body.escritorio .popover-cabecera .popover-fila { max-width: none; }
-/* La barra de medir va arriba y centrada en la zona libre; su valor, abajo; los avisos, bajo la barra y a la derecha */
-body.escritorio .medir-barra { top: calc(var(--g-barra) + 14px); left: calc(var(--g-izq) + var(--margen)); right: calc(var(--g-der) + var(--margen)); }
-body.escritorio .medir-caja { max-width: 400px; }
-body.escritorio .medir-pildora { left: calc(var(--g-izq) + var(--margen)); right: calc(var(--g-der) + var(--margen)); bottom: 24px; }
+/* Panel de medición: justo bajo el módulo de Herramientas, centrado en su eje (no en el mapa libre) y por encima de los paneles laterales.
+   Lleva dentro el valor medido en una segunda fila. Los avisos van bajo la barra, a la derecha. */
+body.escritorio .medir-barra { z-index: 24; top: calc(var(--g-barra) + 14px); left: var(--g-centro); right: auto; width: min(430px, calc(100vw - 2 * var(--margen))); transform: translateX(-50%); }
+body.escritorio .medir-caja { max-width: none; width: 100%; flex-wrap: wrap; }
+.medir-pildora-integrada { position: static; flex: 0 0 100%; display: flex; pointer-events: auto; }
+.medir-pildora-integrada .medir-pildora-caja { width: 100%; padding: 8px 8px 2px; border-radius: 0; box-shadow: none; background: transparent; border-top: 1px solid var(--linea); }
+.medir-pildora-integrada .medir-ayuda { margin-left: auto; }
+/* Ventana «Guardar medición»: las dos opciones de destino ocupan todo el ancho */
+.destino-medicion { display: flex; width: 100%; }
+.destino-medicion .seg-opcion { flex: 1; justify-content: center; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
 body.escritorio #avisos-flotantes { right: calc(var(--g-der) + var(--margen)); top: calc(var(--g-barra) + 64px); }
+/* Midiendo, los avisos bajan por debajo del panel de medición (alto aproximado 95 px) para no taparlo */
+body.escritorio.midiendo #avisos-flotantes { top: calc(var(--g-barra) + 14px + 95px + 12px); }
 
 .g-barra {
-  position: fixed; top: 0; left: 0; right: 0; height: var(--g-barra); z-index: 26; padding: 0 var(--margen) 0 20px;
+  position: fixed; top: 0; left: 0; right: 0; height: var(--g-barra); z-index: 26; padding: 0 var(--g-barra-pad-der) 0 var(--g-barra-pad-izq);
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 24px; background: var(--hoja); border-bottom: 1px solid var(--linea);
 }
 .g-barra-izq { display: flex; align-items: center; gap: 24px; min-width: 0; }
