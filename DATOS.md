@@ -9,7 +9,7 @@ Marcado como **[PENDIENTE]** lo que falta decidir o confirmar con el cliente.
 2. **Versionado:** un formulario publicado no se edita; un cambio crea una versión nueva. Cada registro guarda formulario y versión, así que los datos antiguos siguen siendo interpretables.
 3. **Se guardan CÓDIGOS, no textos** (`PASTIZAL_DEHESA`, `N3`). Las etiquetas viven en los catálogos y se añaden al exportar.
 4. **Datos brutos siempre.** Lo calculado (total, densidad) se guarda también, se recalcula al exportar y, si no coincide, se avisa.
-5. **Nombres de tabla con código de longitud fija, como DEN002** (ej. `SPCATRESPU`, sección 8); las columnas, de momento, con nombres legibles en `snake_case`. A lo largo de este documento se usan los nombres legibles para que se entienda; la equivalencia está en la sección 8.
+5. **Nombres de tabla con código de longitud fija, como DEN002** (ej. `SPCMTRESPU`, sección 8); las columnas, de momento, con nombres legibles en `snake_case`. A lo largo de este documento se usan los nombres legibles para que se entienda; la equivalencia está en la sección 8.
 6. **Vacío = «no aplica»** (`null`), nunca «N/A» ni cadenas vacías.
 7. **Identificadores = UUID creados en el dispositivo** (registro, respuesta, foto, control): crear sin conexión y reintentar no duplica.
 8. **Nada se borra de verdad:** borrar = marcar `eliminado_en`. Se exporta sin los eliminados.
@@ -100,20 +100,20 @@ Dispositivo (IndexedDB) → cola de envío → API → **Azure SQL** (tablas ant
 ## 8. Entregables al cliente y mapeo
 - **Excel** con una hoja por tabla plana + `catalogos` + `diccionario`; CSV equivalente; y los puntos o polígonos como capa GIS (GeoJSON/SHP). Las tablas planas se **generan a partir de la definición** (un nombre de columna por pregunta): `muestreos` (una fila por control), `saltamontes_especies` (una fila por especie y estadio), `otras_especies`, `fotos`.
 - Informática puede consultar directamente `registros` y `respuestas`, con los códigos de pregunta y de opción.
-- **Códigos de tabla (DEN002, propuesta).** La norma fija las tablas como `AA XX T CCCCC` (10 caracteres): sistema (2) + aplicación (2) + `T` de tabla + 5 caracteres libres (ejemplo SIGINTER: `ST IN T FORM`). Para SPCam: `SP` (sistema) + `CA` (aplicación) + `T` + 5 letras. **`SPCA` es provisional: Informática asigna el código real al migrar** y bastará cambiar el prefijo.
+- **Códigos de tabla (DEN002, propuesta).** La norma fija las tablas como `AA XX T CCCCC` (10 caracteres): sistema (2) + aplicación (2) + `T` de tabla + 5 caracteres libres (ejemplo SIGINTER: `ST IN T FORM`). Para SPCam: `SP` (sistema) + `CM` (aplicación: **C**a**M**po, y a la vez Castilla-La **M**ancha) + `T` + 5 letras. **`SPCM` es provisional: Informática asigna el código real al migrar** y bastará cambiar el prefijo.
   | Nombre legible | Código |
   |---|---|
-  | `formularios` | `SPCATFORMU` |
-  | `formulario_versiones` | `SPCATVERSI` |
-  | `bloques` | `SPCATBLOQU` |
-  | `preguntas` | `SPCATPREGU` |
-  | `catalogos` | `SPCATCATAL` |
-  | `catalogo_opciones` | `SPCATOPCIO` |
-  | `formulario_usuarios` | `SPCATFOUSU` |
-  | `registros` | `SPCATREGIS` |
-  | `respuestas` | `SPCATRESPU` |
-  | `fotos` | `SPCATFOTOS` |
-  | `controles` | `SPCATCONTR` |
+  | `formularios` | `SPCMTFORMU` |
+  | `formulario_versiones` | `SPCMTVERSI` |
+  | `bloques` | `SPCMTBLOQU` |
+  | `preguntas` | `SPCMTPREGU` |
+  | `catalogos` | `SPCMTCATAL` |
+  | `catalogo_opciones` | `SPCMTOPCIO` |
+  | `formulario_usuarios` | `SPCMTFOUSU` |
+  | `registros` | `SPCMTREGIS` |
+  | `respuestas` | `SPCMTRESPU` |
+  | `fotos` | `SPCMTFOTOS` |
+  | `controles` | `SPCMTCONTR` |
   Las columnas siguen la norma `T + 5 caracteres` (tipo de dato: `C` código, `D` descripción, `F` fecha, `N` número…); de momento se dejan legibles y el mapeo columna a columna se hará al migrar. Las tablas de usuarios, roles y capas (`db/`) se revisarán aparte.
 - **Mapeo conceptual con SIGINTER:**
   | SPCam | SIGINTER |
