@@ -440,14 +440,14 @@ body.midiendo #avisos-flotantes { top: calc(var(--alto-cabecera) + 8px + 60px); 
 body.escritorio {
   --alto-cabecera: var(--g-barra); --g-izq: 0px; --g-der: 0px;
   --g-barra-pad-izq: 20px; --g-barra-pad-der: var(--margen);
-  /* Eje del módulo de Herramientas (centro de la barra): el panel de medición cuelga de él y no se mueve al abrir paneles */
+  /* Eje central de la barra (el de las pestañas): el panel de medición cuelga de él y no se mueve al abrir los paneles laterales */
   --g-centro: calc(50% + (var(--g-barra-pad-izq) - var(--g-barra-pad-der)) / 2);
 }
 body.escritorio #mapa { top: var(--g-barra); left: var(--g-izq); right: var(--g-der); }
 body.escritorio .hoja { left: var(--g-izq); right: var(--g-der); }
 body.escritorio .popover-cabecera .popover-fila { max-width: none; }
-/* Panel de medición: justo bajo el módulo de Herramientas, centrado en su eje (no en el mapa libre) y por encima de los paneles laterales.
-   Una sola fila: modo (Área | Línea) a la izquierda, valor medido en el centro y acciones a la derecha. Los avisos van bajo la barra, a la derecha. */
+/* Panel de medición: centrado bajo la barra (en el eje de las pestañas), para no chocar con el panel de Filtros de la derecha ni con el de Capas, y por encima de los paneles.
+   Una sola fila: modo (Área | Línea) a la izquierda, valor medido en el centro y acciones a la derecha. Los avisos van bajo la barra. */
 body.escritorio .medir-barra { z-index: 24; top: calc(var(--g-barra) + 14px); left: var(--g-centro); right: auto; width: min(540px, calc(100vw - 2 * var(--margen))); transform: translateX(-50%); }
 body.escritorio .medir-caja { max-width: none; width: 100%; gap: 8px; }
 .medir-pildora-integrada { position: static; flex: 1; min-width: 0; display: flex; justify-content: center; pointer-events: auto; }
@@ -466,7 +466,12 @@ body.escritorio.midiendo #avisos-flotantes { top: calc(var(--g-barra) + 14px + 6
 .g-barra-izq { display: flex; align-items: center; gap: 24px; min-width: 0; }
 .g-barra-centro { display: flex; align-items: center; justify-content: center; }
 .g-barra-der { justify-self: end; display: flex; align-items: center; gap: 8px; }
-.g-barra-der .g-modulo { margin-right: 8px; }
+/* Banner de la derecha: herramientas (solo iconos) · separación sutil · ajustes · usuario */
+.g-grupo { gap: 2px; }
+.g-herr { display: inline-flex; align-items: center; gap: 2px; }
+.g-herr .g-mod-texto { display: none; }
+.g-grupo .g-tab { padding: 0 11px; }
+.g-sep { width: 1px; height: 20px; margin: 0 6px; flex-shrink: 0; background: var(--linea); }
 .g-tab { min-height: 36px; padding: 0 14px; font-size: 12px; }
 .g-tab[aria-pressed="true"] { background: var(--acento); color: var(--acento-sobre); box-shadow: none; }
 .g-tab[aria-pressed="true"] .hud-chip { background: color-mix(in srgb, var(--acento-sobre) 22%, transparent); color: var(--acento-sobre); }

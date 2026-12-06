@@ -17,8 +17,8 @@ interface DefPestana {
 }
 
 const PESTANAS: DefPestana[] = [
+  { id: 'datos', rotulo: 'Datos', icono: iconoBaseDatos(16), permiso: 'ver_pestana_datos' },
   { id: 'mapa', rotulo: 'Mapa', icono: iconoMapaPlegado(16), permiso: 'ver_pestana_mapa' },
-  { id: 'datos', rotulo: 'Base de datos', icono: iconoBaseDatos(16), permiso: 'ver_pestana_datos' },
   { id: 'gestion', rotulo: 'Gestión', icono: iconoGestion(16), permiso: 'ver_pestana_gestion' },
 ];
 
@@ -28,9 +28,9 @@ export interface Escritorio {
   /** Rueda de ajustes de la barra superior y el elemento al que se ancla su menú. */
   botonAjustes: HTMLButtonElement;
   anclajeAjustes: HTMLElement;
-  /** Módulo «Herramientas» del centro de la barra (botón Medir). */
+  /** Herramientas (Medir, Zoom a caja), a la derecha de la barra, en el mismo banner que ajustes y usuario. */
   herramientas: ModuloHerramientas;
-  /** Módulo «Capas | Filtros» de la derecha de la barra (botones y contadores). */
+  /** Módulo «Capas | Filtros» a la izquierda de la barra, junto al logo (botones y contadores). */
   paneles: ModuloPaneles;
   /** Panel lateral izquierdo (Capas) y derecho (Filtros): se abren con sus botones de la barra. */
   panelCapas: PanelLateral;
@@ -41,10 +41,11 @@ export interface Escritorio {
 }
 
 /**
- * Estructura de escritorio del gestor. Barra superior en tres zonas: a la izquierda el logo y las pestañas
- * (Mapa · Base de datos · Gestión); en el centro el módulo de Herramientas; a la derecha el módulo Capas | Filtros,
- * los ajustes y el usuario. Capas y Filtros abren paneles laterales acoplados (izquierda y derecha) que estrechan el mapa;
- * las vistas de datos y gestión lo cubren. Los módulos y los paneles solo se ven en la pestaña Mapa.
+ * Estructura de escritorio del gestor. Barra superior en tres zonas: a la izquierda el logo y el módulo Capas | Filtros;
+ * en el centro las pestañas (Datos · Mapa · Gestión; arranca en Mapa); a la derecha un único banner con las herramientas
+ * (Medir, Zoom a caja; solo iconos), una separación sutil, los ajustes y el usuario. Capas y Filtros abren paneles flotantes
+ * (izquierda y derecha) sobre el mapa; las vistas de datos y gestión lo cubren. Capas, Filtros, las herramientas y los paneles
+ * solo se ven en la pestaña Mapa.
  */
 export function montarEscritorio(): Escritorio {
   document.body.classList.add('escritorio');
@@ -58,14 +59,18 @@ export function montarEscritorio(): Escritorio {
         <span class="logo-texto"><span class="sp">SP</span>Cam</span>
         <span class="logo-sub">Gestor</span>
       </div>
+    </div>
+    <div class="g-barra-centro">
       <nav class="segmentado g-tabs" aria-label="Secciones"></nav>
     </div>
-    <div class="g-barra-centro"></div>
     <div class="g-barra-der">
-      <div class="g-anclaje" id="g-anclaje-ajustes">
-        <button class="btn-icono" id="btn-ajustes" type="button" aria-label="Ajustes" title="Ajustes">${iconoAjustes(18)}</button>
+      <div class="segmentado g-grupo">
+        <span class="g-sep g-modulo" aria-hidden="true"></span>
+        <div class="g-anclaje" id="g-anclaje-ajustes">
+          <button class="seg-opcion g-tab" id="btn-ajustes" type="button" aria-label="Ajustes" title="Ajustes">${iconoAjustes(16)}</button>
+        </div>
+        <button class="btn-usuario g-usuario" id="btn-usuario" type="button">${iconoUsuario(16)}</button>
       </div>
-      <button class="btn-usuario g-usuario" id="btn-usuario" type="button">${iconoUsuario(16)}</button>
     </div>`;
   document.body.prepend(barra);
 
@@ -87,8 +92,11 @@ export function montarEscritorio(): Escritorio {
   const herramientas = crearModuloHerramientas();
   herramientas.elemento.hidden = !puede('usar_herramientas');
   const paneles = crearModuloPaneles();
-  barra.querySelector('.g-barra-centro')!.append(herramientas.elemento);
-  barra.querySelector('.g-barra-der')!.prepend(paneles.elemento);
+  const grupo = barra.querySelector<HTMLElement>('.g-grupo')!;
+  const separador = grupo.querySelector<HTMLElement>('.g-sep')!;
+  separador.hidden = herramientas.elemento.hidden; // sin herramientas no hace falta separar
+  grupo.prepend(herramientas.elemento);
+  barra.querySelector('.g-barra-izq')!.append(paneles.elemento);
   const panelCapas = crearPanelLateral({ lado: 'izq', titulo: 'Capas', icono: iconoCapas(16), boton: paneles.botonCapas, abierto: false });
   const panelFiltros = montarPanelFiltros(paneles.botonFiltros); // abierto por defecto, como antes
   const vistaDatos = montarVistaDatos();
@@ -133,7 +141,8 @@ export function montarEscritorio(): Escritorio {
   }
 
   const deHash = location.hash.slice(1) as Pestana;
-  const inicial = disponibles.find((p) => p.id === deHash) ?? disponibles[0];
+  // Arranca en el mapa salvo que la dirección pida otra sección (o no haya permiso para el mapa)
+  const inicial = disponibles.find((p) => p.id === deHash) ?? disponibles.find((p) => p.id === 'mapa') ?? disponibles[0];
   if (inicial) mostrar(inicial.id);
 
   return {

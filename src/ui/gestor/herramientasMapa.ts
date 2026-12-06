@@ -1,12 +1,12 @@
 import { iconoRegla } from '@/ui/shared/iconos';
 import { crearBotonModulo } from './botonesBarra';
 
-/** Icono «Zoom a caja»: cuatro esquinas de un marco (mismo tamaño y color que los iconos Phosphor de la barra). */
+/** Icono «Zoom a caja»: un recuadro discontinuo (la zona que se dibuja) y una lupa con «+» (el acercamiento). */
 const iconoZoomCaja = (s = 16): string =>
-  `<svg width="${s}" height="${s}" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M88 40H56a16 16 0 0 0-16 16v32M168 40h32a16 16 0 0 1 16 16v32M216 168v32a16 16 0 0 1-16 16h-32M88 216H56a16 16 0 0 1-16-16v-32"/><rect x="104" y="104" width="48" height="48" rx="6"/></svg>`;
+  `<svg width="${s}" height="${s}" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="28" y="28" width="96" height="96" rx="12" stroke-dasharray="20 16"/><circle cx="160" cy="160" r="44"/><path d="M192 192l32 32M160 142v36M142 160h36"/></svg>`;
 
 export interface ModuloHerramientas {
-  /** Contenedor para la barra (solo se ve en la pestaña del mapa). */
+  /** Contenedor para la barra (solo se ve en la pestaña del mapa). Solo iconos: el nombre queda en `title` y `aria-label`. */
   elemento: HTMLElement;
   botonMedir: HTMLButtonElement;
   /** Marca «Medir» como activa o no (relleno de acento, como la pestaña activa). */
@@ -22,7 +22,7 @@ export interface ModuloHerramientas {
  */
 export function crearModuloHerramientas(): ModuloHerramientas {
   const elemento = document.createElement('div');
-  elemento.className = 'segmentado g-modulo';
+  elemento.className = 'g-herr g-modulo'; // sin fondo propio: va dentro del banner de herramientas, ajustes y usuario
   elemento.setAttribute('role', 'group');
   elemento.setAttribute('aria-label', 'Herramientas');
 
