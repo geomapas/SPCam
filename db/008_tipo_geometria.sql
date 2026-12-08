@@ -9,3 +9,6 @@ ALTER TABLE dbo.SPCMTPREGU ADD CONSTRAINT CK_SPCMTPREGU_tipo CHECK (tipo_respues
 
 IF COL_LENGTH(N'dbo.SPCMTFOTOS', N'fila') IS NULL
   ALTER TABLE dbo.SPCMTFOTOS ADD fila int NULL;   -- fila del bloque repetible al que pertenece la foto
+
+IF NOT EXISTS (SELECT 1 FROM dbo.esquema_version WHERE script = N'008_tipo_geometria')
+    INSERT INTO dbo.esquema_version (script) VALUES (N'008_tipo_geometria');

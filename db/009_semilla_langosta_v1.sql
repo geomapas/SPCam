@@ -108,3 +108,6 @@ COMMIT TRANSACTION;
 -- SELECT COUNT(*) FROM dbo.SPCMTBLOQU WHERE id_formulario = N'LANGOSTA_2026';  -- 5
 -- SELECT COUNT(*) FROM dbo.SPCMTPREGU WHERE id_formulario = N'LANGOSTA_2026';  -- 22
 -- SELECT COUNT(*) FROM dbo.SPCMTCATAL;  -- 16
+
+IF NOT EXISTS (SELECT 1 FROM dbo.esquema_version WHERE script = N'009_semilla_langosta_v1')
+    INSERT INTO dbo.esquema_version (script) VALUES (N'009_semilla_langosta_v1');
