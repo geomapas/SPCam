@@ -1,8 +1,10 @@
-# SPCam · Modelo de datos (v2, borrador para revisar)
+# SPCam · Modelo de datos (v2.1, aprobado)
 
 Objetivo: que los datos queden **bien estructurados desde el dispositivo**, que sirvan para **cualquier formulario o campaña** sin cambiar la base de datos, y que se puedan entregar al cliente como **tablas limpias** (las consultas tipo tabla las hace Informática sobre los datos brutos).
 Sustituye a la v1 (fichas fijas con una tabla por ficha, y Firestore). Referencias: el modelo de SIGINTER (formularios, preguntas, opciones, respuestas) y el prototipo `spcam_sistema_de_prospecciones…html` (ficha de saltamontes).
 Marcado como **[PENDIENTE]** lo que falta decidir o confirmar con el cliente.
+
+**Cambios de la v2.1 (8-12-2026):** modelo ya creado en Azure con `db/006`–`009`; nuevo tipo de respuesta `GEOMETRIA`; ficha única `LANGOSTA_2026` (§4b; v2 = Kobo + recuento en 20 m² con densidad calculada; `SALTAMONTES_20M2` retirada el 8-12-2026); detalles reales de columnas (`excluyente`, condición de bloque, `fotos.fila`, `fotos.eliminado_en`); convivencia con las tablas antiguas de `002` y `004` (§7); pendientes actualizados (§9).
 
 ## 1. Principios
 1. **El formulario es un dato:** cada campaña (saltamontes, langosta, mosca del olivo, fitosanitarios…) es un *formulario* con bloques, preguntas y catálogos guardados en tablas. No se escribe a mano en HTML. Sin órdenes de trabajo: el código del formulario identifica la campaña.
@@ -22,14 +24,14 @@ Marcado como **[PENDIENTE]** lo que falta decidir o confirmar con el cliente.
 |---|---|---|
 | `formularios` | tipo de formulario / campaña | `id_formulario` (código, p. ej. `SALTAMONTES_20M2`), `nombre`, `descripcion`, `activo`, `eliminado_en` |
 | `formulario_versiones` | versión publicada | `id_formulario`, `version`, `estado` (`BORRADOR`, `PUBLICADA`, `RETIRADA`), `publicada_en`, `definicion_json` (copia congelada que descarga la app para trabajar sin conexión) |
-| `bloques` | agrupación de preguntas | `id_formulario`, `version`, `codigo`, `titulo`, `orden`, `repetible` (S/N), `min_filas`, `max_filas`, y la condición que lo muestra |
+| `bloques` | agrupación de preguntas | `id_formulario`, `version`, `codigo`, `titulo`, `orden`, `repetible` (S/N), `min_filas`, `max_filas`, y la condición que lo muestra (`condicion_pregunta` + `condicion_valores`, separados por comas) |
 | `preguntas` | pregunta | `id_formulario`, `version`, `bloque`, `codigo`, `texto`, `ayuda`, `tipo_respuesta`, `catalogo`, `obligatoria`, `orden`, `unidad`, `valor_min`, `valor_max`, condición (`pregunta_padre` + `valores_padre`), `calculo` (nombre del cálculo predefinido), `nombre_columna` (para exportar) |
 | `catalogos` | lista de opciones | `codigo`, `nombre` |
-| `catalogo_opciones` | opción | `catalogo`, `codigo`, `etiqueta`, `orden`, `activa` |
+| `catalogo_opciones` | opción | `catalogo`, `codigo`, `etiqueta`, `orden`, `activa`, `excluyente` (S/N: p. ej. `NINGUNA` anula el resto en una selección múltiple) |
 | `formulario_usuarios` | formulario asignado a un técnico | `id_formulario`, `email` (permiso `asignar_formularios`) |
 
-**Tipos de respuesta:** `OPCION` (una de un catálogo), `OPCION_MULTIPLE`, `NUMERO_ENTERO`, `NUMERO_DECIMAL`, `TEXTO`, `FECHA_HORA`, `SI_NO`, `FOTO`, `CALCULADO`.
-**Condiciones:** de momento solo igualdad («si la pregunta padre vale X, o alguna de X, Y»). En preguntas de selección múltiple significa «contiene». Sin umbrales numéricos.
+**Tipos de respuesta:** `OPCION` (una de un catálogo), `OPCION_MULTIPLE`, `NUMERO_ENTERO`, `NUMERO_DECIMAL`, `TEXTO`, `FECHA_HORA`, `SI_NO`, `FOTO`, `CALCULADO`, `GEOMETRIA` (polígono dibujado en el mapa de la app; se guarda como GeoJSON en `valor_texto`).
+**Condiciones:** de momento solo igualdad («si la pregunta padre vale X, o alguna de X, Y»). En preguntas de selección múltiple significa «contiene». Sin umbrales numéricos. Los valores de la condición se guardan separados por comas.
 **Bloque repetible:** el técnico puede repetirlo las veces que necesite; cada repetición es una *fila* (1, 2, 3…).
 
 ## 3. Tablas de datos (las rellena la app)
@@ -37,14 +39,18 @@ Marcado como **[PENDIENTE]** lo que falta decidir o confirmar con el cliente.
 |---|---|---|
 | `registros` | formulario rellenado (un muestreo) | `id_registro` (UUID), `id_formulario`, `version`, `nombre_punto`, `id_control` (vacío si el punto es su propio control), `tecnico_email`, `fecha_hora`, `lat`, `lon`, `altitud_m`, `precision_m`, `estado` (`BORRADOR`, `COMPLETO`, `VALIDADO`), `creado_en`, `modificado_en`, `enviado_en`, `eliminado_en` |
 | `respuestas` | respuesta a una pregunta | `id_respuesta` (UUID), `id_registro`, `pregunta` (código), `fila` (solo en bloques repetibles), `valor_opcion`, `valor_numero`, `valor_texto`, `valor_fecha`, `eliminado_en` |
-| `fotos` | foto | `id_foto` (UUID), `id_registro`, `pregunta` (opcional), `ruta_almacenamiento`, `fecha_hora`, `lat`, `lon`, `orientacion_grados` |
-| `controles` | **polígono de control** (solo existe cuando se fusionan puntos) | `id_control` (UUID), `nombre`, `geometria` (polígono), `creado_por`, `creado_en`, `eliminado_en` |
+| `fotos` | foto | `id_foto` (UUID), `id_registro`, `pregunta` (opcional), `fila` (si la foto es de un bloque repetible), `ruta_almacenamiento`, `fecha_hora`, `lat`, `lon`, `orientacion_grados`, `eliminado_en` |
+| `controles` | **polígono de control** (solo existe cuando se fusionan puntos) | `id_control` (UUID), `nombre`, `geometria` (polígono en GeoJSON, como texto), `creado_por`, `creado_en`, `eliminado_en` |
 
-Una sola columna de valor se usa en cada respuesta, según el tipo de la pregunta. Una `OPCION_MULTIPLE` genera varias filas para la misma pregunta.
+Una sola columna de valor se usa en cada respuesta, según el tipo de la pregunta. Una `OPCION_MULTIPLE` genera varias filas para la misma pregunta. `SI_NO` se guarda como `'SI'`/`'NO'` en `valor_opcion`; `CALCULADO` y los números en `valor_numero`; `GEOMETRIA` (GeoJSON) en `valor_texto`. Las preguntas `FOTO` no generan filas en `respuestas`: sus fotos van a la tabla `fotos`, con el código de la pregunta (y la `fila`, si procede). `registros.tecnico_email`, `formulario_usuarios.email` y `controles.creado_por` apuntan a `dbo.usuarios(email)`.
 Esquema local (IndexedDB) y envío: el mismo contenido, un registro con su lista de respuestas y fotos, que la cola de sincronización envía a la API en una sola operación (todo o nada).
 
-## 4. Ficha de saltamontes — `SALTAMONTES_20M2`, versión 1
+## 4. [RETIRADA] Ficha de saltamontes por recuento — `SALTAMONTES_20M2`, versión 1
+> **Retirada el 8-12-2026 (`db/011`).** La campaña tiene **un solo formulario, `LANGOSTA_2026`** (§4b), que incluye también la información de otros saltamontes y otras especies. Lo aprovechable de esta ficha (presencia sí/no, recuento en 20 m², densidad calculada) pasó a `LANGOSTA_2026` v2; el **hábitat** y la **temperatura** se quitaron por no estar en el formulario de Kobo. Se conserva como referencia.
+
 Datos automáticos del registro (no se preguntan): coordenadas WGS84, altitud (calculada), técnico, fecha y hora. `nombre_punto`: formato `año-cuadrícula-secuencial` (ej. `2026-302-2`) **[PENDIENTE: cómo garantizar que no se repita con varios técnicos sin conexión]**.
+
+Códigos de bloque en la base de datos: `IDENTIFICACION`, `HABITAT`, `PRESENCIA`, `ESPECIES_SALTAMONTES` (repetible), `OTRAS_ESPECIES`, `CAMARA_METEO`. Los tres calculados (`animales_total`, `superficie_m2`, `densidad_ind_m2`) son preguntas de tipo `CALCULADO` dentro de `PRESENCIA`, con los cálculos `SALT_ANIMALES_TOTAL`, `SALT_SUPERFICIE_M2` y `SALT_DENSIDAD`. `estado_vegetacion` y `estado_cultivo` no son obligatorias (solo se piden si se cumple su condición).
 
 **Bloque 1 · Identificación**
 - `cuadricula` — TEXTO, obligatoria.
@@ -81,9 +87,32 @@ Datos automáticos del registro (no se preguntan): coordenadas WGS84, altitud (c
 - `viento` — OPCION. Catálogo `VIENTO`: `CALMA` (< 5 km/h), `BRISA_DEBIL` (5–15 km/h), `MODERADO` (15–30 km/h).
 - `observaciones` — TEXTO.
 
+## 4b. Ficha de la campaña — `LANGOSTA_2026`, versión 2 (la única en uso)
+Procede del formulario de KoboToolbox «LANGOSTA 2026». La v1 lo reproducía tal cual (densidad elegida por clases) y queda **retirada**. La v2 mantiene lo de Kobo, quita lo que no está en él (hábitat y temperatura) y **sustituye la clase de densidad elegida a mano por el recuento de animales en 20 m² con la densidad calculada** (lo que ya tenía la ficha de saltamontes). Decidido el 8-12-2026; el formulario aún no es definitivo y cada cambio será una versión nueva.
+
+Datos automáticos del registro (no se preguntan): ubicación (lat, lon, altitud, precisión), técnico (por el login), fecha y hora. La **UTM** no se guarda: se calcula al exportar desde lat/lon.
+
+**Bloque `IDENTIFICACION`:** `cuadricula` — TEXTO, obligatoria.
+**Bloque `METEO_PASTO`:** `viento` — OPCION (catálogo `BEAUFORT`: `B0`…`B12`, de «0 · Calma» a «12 · Temporal huracanado»); `nubosidad` — NUMERO_ENTERO 0–8 (octas); `estado_pasto` — OPCION (catálogo `VEGETACION`); `foto_pasto` — FOTO.
+**Bloque `PRESENCIA`:** `presencia_saltamontes` — SI_NO, obligatoria (única adición que no está en Kobo: permite registrar un punto sin langosta, con total y densidad 0).
+**Bloque repetible `ESPECIES_LANGOSTA`** (solo si presencia = SÍ; mínimo 1 fila; una fila por especie y estadio):
+- `especie` — OPCION, obligatoria (catálogo `SALTAMONTES_ESPECIE`, con las pistas de identificación en la etiqueta).
+- `especie_otro_foto` — FOTO; solo si `especie = OTRO`.
+- `estadio` — OPCION, obligatoria (catálogo `SALTAMONTES_ESTADIO`).
+- `animales_20m2` — NUMERO_ENTERO ≥ 0, obligatoria.
+- `densidad_fila_ind_m2` — CALCULADO = `animales_20m2` / `superficie_m2` (cálculo `LANG_DENSIDAD_FILA`).
+- `area_afectada` — GEOMETRIA (polígono; **uno por especie**, decidido el 8-12-2026).
+- `observaciones_saltamontes` — TEXTO.
+**Bloque `RESUMEN`** (calculados, se guardan): `animales_total` (suma de las filas, `LANG_ANIMALES_TOTAL`), `superficie_m2` (la fija la app: 20, `LANG_SUPERFICIE_M2`) y `densidad_ind_m2` = `animales_total` / `superficie_m2` (`LANG_DENSIDAD`). Si `presencia_saltamontes = NO`: sin filas, `animales_total = 0` y `densidad_ind_m2 = 0`.
+**Bloque `OTRAS_ESPECIES`:** igual que el bloque 4 de la ficha retirada (`grupos_otras_especies` y una pregunta por grupo con los catálogos `ESPECIES_*`), más `mantodeos_foto` (FOTO, visible si el grupo MANTODEOS está marcado) y `observaciones_mantodeos_ensiferos` (TEXTO).
+**Bloque `OBSERVACIONES`:** `observaciones_generales` — TEXTO.
+Obligatorias (las del asterisco de Kobo, más la presencia): cuadrícula, especie, estado y animales.
+
+**Clase de densidad de Kobo:** ya no se pregunta; se **calcula al exportar** aplicando el catálogo `DENSIDAD_CLASE` (`< 0,5`, `≥ 0,5 y < 2`, `≥ 2 y < 4`, `≥ 4 y < 6`, `≥ 6 y < 8`, `≥ 8`) a la densidad de la fila (o, en un polígono de control, a la densidad por especie de §6, que equivale a la «media de los transectos» de Kobo). Los controles y polígonos de §6 aplican a esta ficha.
+
 ## 5. Validación (en la app, antes de dejar guardar como «completo»)
 - Obligatorios según el formulario y condiciones cumplidas. Un `BORRADOR` puede estar incompleto; solo los `COMPLETO` y `VALIDADO` se exportan por defecto.
-- Coordenadas válidas; temperatura −10 a 55 °C; animales entero ≥ 0.
+- Coordenadas válidas; temperatura −10 a 55 °C; animales entero ≥ 0; nubosidad entera 0–8; una respuesta `GEOMETRIA` debe ser un polígono GeoJSON válido.
 - Si `presencia_saltamontes = NO`: sin filas de especies y total = 0.
 - Pasar de `COMPLETO` a `VALIDADO` lo hace el gestor. El técnico y el gestor pueden editar una ficha; una vez `VALIDADO`, el técnico ya no puede modificarla hasta que el gestor la reabra. El gestor siempre puede modificar.
 
@@ -95,10 +124,10 @@ Datos automáticos del registro (no se preguntan): coordenadas WGS84, altitud (c
 - **Quién crea los polígonos [EN PAUSA]:** (1) el gestor a mano, (2) gestor o técnico, o (3) herramienta de escritorio con buffer que detecta vecinos y propone polígonos que se aceptan. El modelo de datos es el mismo en los tres casos.
 
 ## 7. Dónde se guarda
-Dispositivo (IndexedDB) → cola de envío → API → **Azure SQL** (tablas anteriores) y **Blob Storage** (fotos `fotos/{id_registro}/{id_foto}.jpg`, tracks `tracks/{id_track}.gpx`, capas `capas/…`). Fotos en cola aparte; al subir, se actualiza la ruta. Conflictos: gana la última edición con la hora del servidor. Las tablas definitivas se crean con scripts nuevos en `db/` (las de `004_muestreos.sql`, provisionales, se sustituyen).
+Dispositivo (IndexedDB) → cola de envío → API → **Azure SQL** (tablas anteriores) y **Blob Storage** (fotos `fotos/{id_registro}/{id_foto}.jpg`, tracks `tracks/{id_track}.gpx`, capas `capas/…`). Fotos en cola aparte; al subir, se actualiza la ruta. Conflictos: gana la última edición con la hora del servidor. Las tablas definitivas se crean con `db/006_formularios.sql` y las fichas se cargan con `db/007` (saltamontes; retirada después con `011`), `008` (tipo `GEOMETRIA`) y `009` (langosta v1), ejecutados en Azure el 8-12-2026; `db/012` publica `LANGOSTA_2026` v2 y retira la v1. Las tablas antiguas de `002_formularios.sql` (`formularios`, `formulario_versiones`, `formulario_asignaciones`) y las de `004_muestreos.sql` quedan **sin usar**: se retirarán con un script nuevo cuando el código deje de leerlas (no se editan los scripts ya aplicados). `db/definiciones/*.json` guarda cada definición como referencia; la fuente de verdad es SQL.
 
 ## 8. Entregables al cliente y mapeo
-- **Excel** con una hoja por tabla plana + `catalogos` + `diccionario`; CSV equivalente; y los puntos o polígonos como capa GIS (GeoJSON/SHP). Las tablas planas se **generan a partir de la definición** (un nombre de columna por pregunta): `muestreos` (una fila por control), `saltamontes_especies` (una fila por especie y estadio), `otras_especies`, `fotos`.
+- **Excel** con una hoja por tabla plana + `catalogos` + `diccionario`; CSV equivalente; y los puntos o polígonos como capa GIS (GeoJSON/SHP). Las tablas planas se **generan a partir de la definición** (un nombre de columna por pregunta): `muestreos` (una fila por control), `langosta_especies` (una fila por especie y estadio, con animales, densidad calculada, clase de densidad calculada y el área afectada como capa GIS), `otras_especies`, `fotos`.
 - Informática puede consultar directamente `registros` y `respuestas`, con los códigos de pregunta y de opción.
 - **Códigos de tabla (DEN002, propuesta).** La norma fija las tablas como `AA XX T CCCCC` (10 caracteres): sistema (2) + aplicación (2) + `T` de tabla + 5 caracteres libres (ejemplo SIGINTER: `ST IN T FORM`). Para SPCam: `SP` (sistema) + `CM` (aplicación: **C**a**M**po, y a la vez Castilla-La **M**ancha) + `T` + 5 letras. **`SPCM` es provisional: Informática asigna el código real al migrar** y bastará cambiar el prefijo.
   | Nombre legible | Código |
@@ -136,4 +165,7 @@ Dispositivo (IndexedDB) → cola de envío → API → **Azure SQL** (tablas ant
 - Decidido: sin vínculo con SIGPAC (la capa de Recintos es solo carga de prueba).
 - Comportamiento y nivel de daño: fuera de la ficha salvo que se indique lo contrario.
 - Datos meteorológicos de días anteriores (temperaturas máx/mín): se obtendrán más adelante desde una API, probablemente al construir modelos de predicción; no se añade ninguna columna por ahora (`registros` y `respuestas` ya admiten datos nuevos sin cambiar la base de datos).
+- Beaufort en `LANGOSTA_2026`: hoy de 0 a 12; recortar si en campo solo usan unos niveles, o copiar las opciones exactas de Kobo (mientras no haya registros reales se corrige la v1; con datos, v2).
+- Hábitat y temperatura (estaban en la ficha retirada, no en Kobo): volver a añadirlos solo si se piden.
+- Retirada de las tablas antiguas de `002` y `004` cuando el código esté migrado al modelo `SPCMT…`.
 - Política de formularios para otras campañas (langosta, mosca del olivo, fitosanitarios): cuándo se definen y quién los redacta.
