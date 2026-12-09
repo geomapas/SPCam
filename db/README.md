@@ -9,3 +9,7 @@ Orden de ejecución: `000` → `001` → `002` → `003` → `004` → `005` →
 - `900` crea el usuario de la Function (identidad administrada) con `db_datareader` + `db_datawriter`. Hay que ejecutarlo conectado con una cuenta **Entra** que sea administradora del servidor.
 
 Cómo ejecutar en el portal: SQL databases → tu base de datos → **Query editor (preview)** → iniciar sesión con Entra ID → pegar el script → **Run**. Si pide permitir tu IP, acepta.
+
+## pruebas/
+Scripts de **comprobación**, no de esquema: no se numeran, no se registran en `esquema_version` y terminan en `ROLLBACK` (no dejan datos).
+- `probar_guardado_registro.sql`: ejecuta dos veces el lote SQL de `PUT /api/registros/{id}` con un registro de prueba de `LANGOSTA_2026` v2. Se regenera si cambia `LOTE_GUARDAR_REGISTRO` (`api/src/domain/registros.ts`).

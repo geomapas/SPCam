@@ -9,7 +9,31 @@ Modelo de programación v4. Cada fichero de `src/functions/` registra un endpoin
 | `GET /api/capas` | Capas del proyecto del usuario (propias y compartidas con él) | permiso `ver_capas_proyecto` |
 | `GET /api/capas/{id}` | Ficha y geometrías (GeoJSON) de una capa | `ver_capas_proyecto` (solo propias) |
 | `PUT /api/capas/{id}` | Crea o actualiza una capa propia (`nombre`, `color`, `opacidad`, `datos`; máx. 20 MB) | `sincronizar_capas_proyecto` |
+| `GET /api/formularios` | Formularios asignados al usuario (`SPCMTFOUSU`) con la definición de su última versión PUBLICADA: `{ formularios: [{ id_formulario, nombre, descripcion, version, publicada_en, definicion }] }` | Usuario dado de alta (lo limita la asignación) |
+| `PUT /api/registros/{id}` | Crea o actualiza un registro COMPLETO (respuestas y fotos) **en una sola operación, todo o nada**; idempotente por UUID. Ver «Contrato de `PUT /api/registros/{id}`» | Usuario dado de alta + formulario asignado (o registro propio) |
 | `POST /api/capas/{id}/compartir` | Da una COPIA de una capa propia a cada usuario dado de alta: `{ "correos": [...] }`. La copia es del destinatario y no depende de la original | `compartir_capas_proyecto` |
+
+## Contrato de `PUT /api/registros/{id}`
+`{id}` = UUID del registro creado en el dispositivo. Cuerpo JSON (máx. 40 MB):
+
+    {
+      "id_formulario": "LANGOSTA_2026", "version": 2,
+      "nombre_punto": "2026-302-2",
+      "fecha_hora": "2026-12-08T10:15:00Z",
+      "lat": 39.45, "lon": -3.05, "altitud_m": 640, "precision_m": 4.5,
+      "estado": "COMPLETO",                       // BORRADOR | COMPLETO (VALIDADO solo lo envía un gestor)
+      "respuestas": [ { "id": "<uuid>", "pregunta": "animales_20m2", "fila": 1, "valor": 12 } ],
+      "fotos": [ { "id": "<uuid>", "pregunta": "foto_pasto", "fila": null, "datos_base64": "<JPEG>",
+                   "fecha_hora": "...", "lat": 39.45, "lon": -3.05, "orientacion_grados": 90 } ]
+    }
+
+- `valor` según el tipo de la pregunta: opción → código; `OPCION_MULTIPLE` → **una respuesta por opción**; `SI_NO` → `"SI"`/`"NO"`; números → número; `TEXTO` → texto; `FECHA_HORA` → ISO; `GEOMETRIA` → polígono GeoJSON (Polygon/MultiPolygon, o un Feature con él; se guarda solo la geometría). Un `valor` vacío (`null`, `""`) se ignora (= no aplica). Las preguntas `FOTO` no llevan respuesta: sus fotos van en `fotos`.
+- `fila`: obligatoria (≥ 1) en preguntas de un bloque repetible; debe faltar en las demás.
+- Fotos: JPEG en base64, ≤ 6 MB y ≤ 30 por registro (la app debe comprimirlas). Sin `datos_base64`, la foto debe estar ya en la nube (sirve para editar un registro sin reenviar fotos).
+- Se valida todo contra la definición congelada de esa versión (tipos, catálogos, rangos, filas, opciones excluyentes, geometría). No se comprueba que estén todas las obligatorias: eso lo hace la app antes de pasar a COMPLETO.
+- Reenviar el mismo `{id}` actualiza el registro; lo que ya no viene se marca con `eliminado_en` (no se borra). Un técnico no puede tocar registros ajenos ni `VALIDADO`; el gestor sí.
+- Respuesta 200: `{ id, modificado, respuestas, fotos }` (`modificado` = hora del servidor). Errores genéricos: 400 `peticion_no_valida`, 403 `prohibido`, 404 `no_encontrada`, 500 `error_interno`; el motivo concreto queda en el registro del servidor.
+- Orden interno: validar → permisos → subir fotos (`fotos/{id_registro}/{id_foto}.jpg`) → una transacción SQL. Si algo falla antes del SQL no queda nada en la base de datos.
 
 ## Cómo se protege un endpoint
 Se envuelve el manejador con `protegida(permiso, manejador)` (`src/auth/sesion.ts`): valida el token de Entra

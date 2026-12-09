@@ -1,5 +1,5 @@
 import { DefaultAzureCredential } from '@azure/identity';
-import { ConnectionPool, type config as ConfigMssql } from 'mssql';
+import { ConnectionPool, MAX, NVarChar, type config as ConfigMssql } from 'mssql';
 import { config } from '../config';
 
 // En Azure usa la identidad administrada de la Function (sin contraseñas); en local, la sesión de «az login».
@@ -56,13 +56,21 @@ async function obtenerPool(): Promise<ConnectionPool> {
   return actual.pool;
 }
 
-export type ParametroSql = string | number | boolean | null;
+/** Texto largo (p. ej. un JSON de decenas de KB): se envía como NVARCHAR(MAX) para que SQL no lo recorte. */
+export class TextoLargo {
+  constructor(readonly valor: string) {}
+}
+
+export type ParametroSql = string | number | boolean | null | TextoLargo;
 
 /** Consulta parametrizada (nunca se concatenan valores en el texto SQL). */
 export async function consultar<T>(texto: string, parametros: Record<string, ParametroSql> = {}): Promise<T[]> {
   const pool = await obtenerPool();
   const peticion = pool.request();
-  for (const [nombre, valor] of Object.entries(parametros)) peticion.input(nombre, valor);
+  for (const [nombre, valor] of Object.entries(parametros)) {
+    if (valor instanceof TextoLargo) peticion.input(nombre, NVarChar(MAX), valor.valor);
+    else peticion.input(nombre, valor);
+  }
   const resultado = await peticion.query<T>(texto);
   return resultado.recordset ?? [];
 }

@@ -1,6 +1,6 @@
 {
   "name": "spcam-api",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "private": true,
   "description": "API de SPCam (Azure Functions, modelo de programación v4)",
   "main": "dist/functions/*.js",
