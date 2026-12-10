@@ -13,6 +13,7 @@ import { montarPanelCapas } from '@/ui/shared/panelCapas';
 import { montarPanelUsuario } from '@/ui/shared/panelUsuario';
 import { montarSelectorBase } from '@/ui/shared/selectorBase';
 import { montarSincronizacionAuto } from '@/ui/shared/sincronizacion';
+import { montarPanelFichas } from './panelFichas';
 import { montarPanelTrack } from './panelTrack';
 
 const { botonUsuario, botonUbicacion, botonTrack } = montarCabecera({ conTrack: true });
@@ -20,9 +21,7 @@ const dock = montarDock();
 montarPanelAjustes({ boton: dock.botonAjustes });
 let medicion: HerramientaMedir | null = null; // se crea cuando existe el mapa
 montarPanelHerramientas({ boton: dock.botonHerramientas, alPulsar: { medir: () => medicion?.iniciar() } });
-dock.botonControl.addEventListener('click', () =>
-  mostrarAviso('La ficha de muestreo llega en el siguiente paso: formularios.'),
-);
+montarPanelFichas({ boton: dock.botonControl });
 montarPanelUsuario({
   boton: botonUsuario,
   motivoBloqueo: () =>

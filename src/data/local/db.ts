@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import type { FeatureCollection } from 'geojson';
 import type { CapaProyecto } from '@/domain/capas/proyecto';
+import type { FormularioLocal, RegistroLocal } from '@/domain/formularios/tipos';
 import type { TrackRecord } from '@/domain/types';
 
 export interface Preferencia {
@@ -16,12 +17,15 @@ export interface Preferencia {
  *  v1: tracks
  *  v2: preferencias (mapa base, capas activas…)
  *  v3: capasProyecto (fichas) y capasProyectoDatos (geometrías, aparte para no cargarlas todas al arrancar)
+ *  v4: formularios (definiciones descargadas, una fila por versión) y registros (fichas de muestreo rellenadas en el dispositivo)
  */
 class GeoCampoDB extends Dexie {
   tracks!: Table<TrackRecord, string>;
   preferencias!: Table<Preferencia, string>;
   capasProyecto!: Table<CapaProyecto, string>;
   capasProyectoDatos!: Table<{ id: string; datos: FeatureCollection }, string>;
+  formularios!: Table<FormularioLocal, string>;
+  registros!: Table<RegistroLocal, string>;
 
   constructor() {
     super('geocampo') // nombre interno histórico: NO cambiarlo (se perderían los datos de los móviles);
@@ -37,6 +41,14 @@ class GeoCampoDB extends Dexie {
       preferencias: 'clave',
       capasProyecto: 'id, creada',
       capasProyectoDatos: 'id',
+    });
+    this.version(4).stores({
+      tracks: 'id, status, startedAt',
+      preferencias: 'clave',
+      capasProyecto: 'id, creada',
+      capasProyectoDatos: 'id',
+      formularios: 'clave, id_formulario',
+      registros: 'id, id_formulario, estado, modificado',
     });
   }
 }

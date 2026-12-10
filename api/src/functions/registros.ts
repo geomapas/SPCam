@@ -21,13 +21,13 @@ async function cuerpoJson(p: HttpRequest, max: number): Promise<unknown | undefi
 /**
  * PUT /api/registros/{id} — crea o actualiza un registro COMPLETO (respuestas y fotos) en una sola operación:
  * o se guarda todo o no se guarda nada. El id es el UUID creado en el dispositivo, así que reintentar no duplica.
- * Sin permiso concreto: lo limita la asignación del formulario (y, al editar, que el registro sea del usuario).
+ * Exige el permiso «rellenar_formularios» (db/013); además, el formulario debe estar asignado (y, al editar, el registro ser del usuario).
  */
 app.http('registrosGuardar', {
   methods: ['PUT'],
   authLevel: 'anonymous',
   route: 'registros/{id}',
-  handler: protegida(null, async (p, c, u) => {
+  handler: protegida('rellenar_formularios', async (p, c, u) => {
     const id = p.params['id']?.toLowerCase();
     if (!esUuid(id)) return fallo(400, 'peticion_no_valida');
     const cuerpo = await cuerpoJson(p, MAX_BYTES_REGISTRO);

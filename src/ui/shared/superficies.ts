@@ -169,8 +169,10 @@ export function crearHoja(opts: {
   boton: HTMLElement;
   titulo: string;
   alAbrir?: () => void;
+  /** Se llama al cerrarse, sea cual sea el motivo (X, arrastre, fondo, Escape u otra superficie que se abre). */
+  alCerrar?: () => void;
 }): Superficie & { cuerpo: HTMLElement } {
-  const { boton, titulo, alAbrir } = opts;
+  const { boton, titulo, alAbrir, alCerrar } = opts;
   const fondo = document.createElement('div');
   fondo.className = 'hoja-fondo';
   const raiz = document.createElement('section');
@@ -220,11 +222,13 @@ export function crearHoja(opts: {
       alAbrir?.();
     },
     cerrar() {
+      const estabaAbierta = abierta;
       abierta = false;
       fondo.classList.remove('abierta');
       raiz.classList.remove('abierta');
       panel.style.transform = '';
       boton.setAttribute('aria-expanded', 'false');
+      if (estabaAbierta) alCerrar?.();
     },
     alternar() {
       if (abierta) api.cerrar();

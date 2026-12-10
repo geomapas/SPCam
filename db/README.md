@@ -1,6 +1,6 @@
 # db/ · Scripts SQL de SPCam (Azure SQL Database)
 
-Orden de ejecución: `000` → `001` → `002` → `003` → `004` → `005` → `010` → `900`.
+Orden de ejecución: `000` → `001` → `002` → `003` → `004` → `005` → `006`–`009` → `010` → `011` → `012` → `013` → `900`.
 
 - Todos son **idempotentes**: se pueden repetir sin romper nada. Cada uno se registra en `esquema_version`.
 - **Un script ya aplicado no se edita.** Un cambio nuevo = script nuevo con el número siguiente (igual que el esquema Dexie).

@@ -19,3 +19,13 @@ export const LIMITE_PINES_ICONO = 3000;
 
 /** Transparencia del relleno de las geometrías de las capas del proyecto (igual que GEOmapas). */
 export const OPACIDAD_RELLENO = 0.25;
+
+/** Fichas de muestreo (formularios). */
+export const FORMULARIOS = {
+  /** Superficie del transecto en m². La fija el código de la app (no el técnico) y se guarda en cada muestreo. */
+  superficieTransectoM2: 20,
+  /** Retraso del guardado automático del borrador tras la última edición (ms). */
+  autoguardadoMs: 400,
+  /** Mínimo entre descargas automáticas de formularios (ms). */
+  descargaMinEntreVueltasMs: 60_000,
+} as const;

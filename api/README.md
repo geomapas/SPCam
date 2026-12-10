@@ -9,8 +9,8 @@ Modelo de programación v4. Cada fichero de `src/functions/` registra un endpoin
 | `GET /api/capas` | Capas del proyecto del usuario (propias y compartidas con él) | permiso `ver_capas_proyecto` |
 | `GET /api/capas/{id}` | Ficha y geometrías (GeoJSON) de una capa | `ver_capas_proyecto` (solo propias) |
 | `PUT /api/capas/{id}` | Crea o actualiza una capa propia (`nombre`, `color`, `opacidad`, `datos`; máx. 20 MB) | `sincronizar_capas_proyecto` |
-| `GET /api/formularios` | Formularios asignados al usuario (`SPCMTFOUSU`) con la definición de su última versión PUBLICADA: `{ formularios: [{ id_formulario, nombre, descripcion, version, publicada_en, definicion }] }` | Usuario dado de alta (lo limita la asignación) |
-| `PUT /api/registros/{id}` | Crea o actualiza un registro COMPLETO (respuestas y fotos) **en una sola operación, todo o nada**; idempotente por UUID. Ver «Contrato de `PUT /api/registros/{id}`» | Usuario dado de alta + formulario asignado (o registro propio) |
+| `GET /api/formularios` | Formularios asignados al usuario (`SPCMTFOUSU`) con la definición de su última versión PUBLICADA: `{ formularios: [{ id_formulario, nombre, descripcion, version, publicada_en, definicion }] }` | permiso `rellenar_formularios` + formulario asignado |
+| `PUT /api/registros/{id}` | Crea o actualiza un registro COMPLETO (respuestas y fotos) **en una sola operación, todo o nada**; idempotente por UUID. Ver «Contrato de `PUT /api/registros/{id}`» | permiso `rellenar_formularios` + formulario asignado (o registro propio) |
 | `POST /api/capas/{id}/compartir` | Da una COPIA de una capa propia a cada usuario dado de alta: `{ "correos": [...] }`. La copia es del destinatario y no depende de la original | `compartir_capas_proyecto` |
 
 ## Contrato de `PUT /api/registros/{id}`

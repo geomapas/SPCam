@@ -1,0 +1,80 @@
+import { bloqueVisible, preguntaVisible, valorVacio, type Indice } from './motor';
+import type { PreguntaDef, RegistroLocal, Valor } from './tipos';
+
+/** Cuerpo de PUT /api/registros/{id} (contrato en api/README.md). Las fotos y las áreas llegan en 3(b)-2 y 3(c). */
+export interface CuerpoRegistro {
+  id_formulario: string;
+  version: number;
+  nombre_punto: string | null;
+  fecha_hora: string;
+  lat: number | null;
+  lon: number | null;
+  altitud_m: number | null;
+  precision_m: number | null;
+  estado: string;
+  respuestas: Array<{ id: string; pregunta: string; fila: number | null; valor: string | number }>;
+  fotos: never[];
+}
+
+const hex = (b: Uint8Array): string => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+
+/**
+ * UUID derivado de (registro, pregunta, fila, opción): al reenviar el registro cada respuesta conserva el mismo id, así el
+ * servidor la actualiza en vez de borrar y crear de nuevo. Formato UUID v4 (versión y variante fijadas).
+ */
+export async function uuidDeterminista(semilla: string): Promise<string> {
+  const h = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(semilla))).slice(0, 16);
+  h[6] = ((h[6] ?? 0) & 0x0f) | 0x40;
+  h[8] = ((h[8] ?? 0) & 0x3f) | 0x80;
+  const s = hex(h);
+  return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`;
+}
+
+type Valores = Array<string | number>;
+
+/** Convierte el valor guardado en la lista de valores que viajan (una por opción en las de selección múltiple). */
+function valoresAEnviar(p: PreguntaDef, v: Valor | undefined): Valores {
+  switch (p.tipo_respuesta) {
+    case 'OPCION_MULTIPLE':
+      return Array.isArray(v) ? v : [];
+    case 'FOTO':
+    case 'GEOMETRIA':
+      return []; // pendientes de 3(b)-2 y 3(c)
+    default:
+      if (valorVacio(v) || Array.isArray(v)) return [];
+      return [v as string | number];
+  }
+}
+
+/** Respuestas visibles de la ficha, con id estable, listas para el servidor. Las preguntas ocultas no se envían. */
+export async function construirEnvio(ind: Indice, reg: RegistroLocal): Promise<CuerpoRegistro> {
+  const respuestas: CuerpoRegistro['respuestas'] = [];
+  for (const b of ind.bloques) {
+    if (!bloqueVisible(ind, reg, b.codigo)) continue;
+    const filas = b.repetible ? (reg.filas[b.codigo] ?? []) : [undefined];
+    for (const [i, fila] of filas.entries()) {
+      for (const p of b.preguntas) {
+        if (!preguntaVisible(ind, reg, p.codigo, fila)) continue;
+        const bruto = fila ? fila.valores[p.codigo] : reg.valores[p.codigo];
+        for (const valor of valoresAEnviar(p, bruto)) {
+          const n = fila ? i + 1 : null;
+          const id = await uuidDeterminista(`${reg.id}|${p.codigo}|${n ?? ''}|${p.tipo_respuesta === 'OPCION_MULTIPLE' ? valor : ''}`);
+          respuestas.push({ id, pregunta: p.codigo, fila: n, valor });
+        }
+      }
+    }
+  }
+  return {
+    id_formulario: reg.id_formulario,
+    version: reg.version,
+    nombre_punto: reg.nombre_punto,
+    fecha_hora: new Date(reg.fecha_hora).toISOString(),
+    lat: reg.lat,
+    lon: reg.lon,
+    altitud_m: reg.altitud_m,
+    precision_m: reg.precision_m,
+    estado: reg.estado,
+    respuestas,
+    fotos: [],
+  };
+}

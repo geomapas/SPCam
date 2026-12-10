@@ -1,0 +1,192 @@
+import { FORMULARIOS } from '@/config';
+import { crearGestorFormularios, type FormularioLocal, type GestorFormularios, type RegistroLocal } from '@/domain/formularios';
+import { puede } from '@/domain/permisos';
+import { mostrarAviso } from '@/ui/shared/aviso';
+import { iconoMas, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
+import { abrirModal } from '@/ui/shared/modal';
+import { crearHoja } from '@/ui/shared/superficies';
+import { montarEditorFicha } from './editorFicha';
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (clase) e.className = clase;
+  if (texto !== undefined) e.textContent = texto;
+  return e;
+}
+
+const fechaCorta = (t: number) =>
+  new Date(t).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+/**
+ * «Fichas de muestreo»: lista de las fichas guardadas en el dispositivo, botón para crear una nueva
+ * (de los formularios asignados, ya descargados) y para actualizar los formularios desde la nube.
+ */
+export function montarPanelFichas(opts: { boton: HTMLElement; gestor?: GestorFormularios }): void {
+  const { boton } = opts;
+  const gestor = opts.gestor ?? crearGestorFormularios();
+  const aviso = el('button'); // la hoja necesita un botón propio; el del dock lo gestionamos aquí (hay que comprobar el permiso)
+  aviso.hidden = true;
+  const editor = montarEditorFicha({ gestor });
+  let descargando = false;
+  let ultimaDescarga = 0;
+  let estadoDescarga = '';
+  let formularios: FormularioLocal[] = [];
+  let registros: RegistroLocal[] = [];
+
+  const hoja = crearHoja({ boton: aviso, titulo: 'Fichas de muestreo', alAbrir: () => void refrescar() });
+  const raiz = el('div', 'fichas-lista');
+  hoja.cuerpo.append(raiz);
+
+  editor.alCerrar(() => {
+    hoja.abrir();
+    void refrescar();
+  });
+
+  async function refrescar(): Promise<void> {
+    [formularios, registros] = await Promise.all([gestor.formulariosDisponibles(), gestor.listarRegistros()]);
+    pintar();
+  }
+
+  async function descargar(manual: boolean): Promise<void> {
+    if (descargando || !puede('rellenar_formularios')) return;
+    if (!gestor.nubeDisponible) {
+      if (manual) mostrarAviso('Sin conexión con la nube: se usan los formularios ya descargados.', 'error');
+      return;
+    }
+    if (!manual && Date.now() - ultimaDescarga < FORMULARIOS.descargaMinEntreVueltasMs) return;
+    descargando = true;
+    estadoDescarga = 'Actualizando formularios…';
+    pintar();
+    try {
+      const r = await gestor.descargar();
+      ultimaDescarga = Date.now();
+      estadoDescarga = `Formularios actualizados · ${r.total} asignado${r.total === 1 ? '' : 's'}`;
+      if (r.nuevas > 0) mostrarAviso(r.nuevas === 1 ? 'Formulario nuevo descargado.' : `${r.nuevas} formularios nuevos descargados.`);
+      else if (manual) mostrarAviso('Los formularios ya están al día.');
+    } catch (e) {
+      estadoDescarga = 'No se pudieron actualizar los formularios';
+      if (manual) mostrarAviso(e instanceof Error ? e.message : 'No se pudieron actualizar los formularios.', 'error');
+    } finally {
+      descargando = false;
+      await refrescar();
+    }
+  }
+
+  async function abrirFicha(r: RegistroLocal): Promise<void> {
+    const todos = await gestor.listarFormularios();
+    const f = todos.find((x) => x.id_formulario === r.id_formulario && x.version === r.version);
+    if (!f) {
+      mostrarAviso('Falta la versión del formulario con la que se hizo esta ficha. Actualiza los formularios con conexión.', 'error');
+      return;
+    }
+    editor.abrir(r, f);
+  }
+
+  async function nuevaFicha(f: FormularioLocal): Promise<void> {
+    const r = await gestor.nuevoRegistro(f);
+    editor.abrir(r, f);
+  }
+
+  function confirmarBorrar(r: RegistroLocal): void {
+    const v = abrirModal({
+      etiqueta: 'Ficha de muestreo',
+      titulo: '¿Borrar esta ficha?',
+      contenido: el('p', 'nota', 'Se borrará del dispositivo. No se puede deshacer.'),
+      botones: [
+        { texto: 'Cancelar' },
+        {
+          texto: 'Borrar',
+          clase: 'coral',
+          alPulsar: async () => {
+            await gestor.borrarRegistro(r.id);
+            v.cerrar();
+            await refrescar();
+          },
+        },
+      ],
+    });
+  }
+
+  function pintar(): void {
+    const nombreDe = (r: RegistroLocal) => formularios.find((f) => f.id_formulario === r.id_formulario)?.nombre ?? r.id_formulario;
+    raiz.replaceChildren();
+
+    const cab = el('div', 'seccion-cab');
+    cab.append(el('h3', 'etiqueta-sec', 'Nueva ficha'));
+    const act = el('button', 'btn btn-suave btn-mini');
+    act.type = 'button';
+    act.disabled = descargando;
+    act.insertAdjacentHTML('beforeend', iconoSync(14));
+    act.append(el('span', undefined, 'Actualizar formularios'));
+    act.addEventListener('click', () => void descargar(true));
+    cab.append(act);
+    raiz.append(cab);
+
+    if (formularios.length === 0) {
+      raiz.append(
+        el(
+          'p',
+          'vacio',
+          descargando
+            ? 'Descargando formularios…'
+            : 'No hay formularios descargados. Conéctate y pulsa «Actualizar formularios». Si no aparece ninguno, no tienes formularios asignados.',
+        ),
+      );
+    }
+    for (const f of formularios) {
+      const b = el('button', 'btn btn-acento btn-bloque');
+      b.type = 'button';
+      b.insertAdjacentHTML('beforeend', iconoMas(14));
+      b.append(el('span', undefined, f.nombre));
+      b.addEventListener('click', () => void nuevaFicha(f));
+      raiz.append(b);
+    }
+    if (estadoDescarga) raiz.append(el('p', 'nota', estadoDescarga));
+
+    const cab2 = el('div', 'seccion-cab');
+    cab2.append(el('h3', 'etiqueta-sec', 'Fichas en este dispositivo'));
+    raiz.append(cab2);
+    if (registros.length === 0) {
+      raiz.append(el('p', 'vacio', 'Aún no hay fichas. Crea una con el botón de arriba.'));
+      return;
+    }
+    const lista = el('div', 'lista-div');
+    for (const r of registros) {
+      const fila = el('div', 'fila');
+      const abrir = el('button', 'ficha-item');
+      abrir.type = 'button';
+      const linea1 = el('div', 'fila-nombre', r.nombre_punto || nombreDe(r));
+      const linea2 = el('div', 'fila-sub', `${r.nombre_punto ? nombreDe(r) + ' · ' : ''}${fechaCorta(r.modificado)}`);
+      abrir.append(linea1, linea2);
+      abrir.addEventListener('click', () => void abrirFicha(r));
+      const der = el('div', 'fila-der');
+      der.append(el('span', `chip-estado ${r.estado === 'COMPLETO' ? 'completo' : 'borrador'}`, r.estado === 'COMPLETO' ? 'Completa' : 'Borrador'));
+      const borrar = el('button', 'btn-icono peligro');
+      borrar.type = 'button';
+      borrar.title = 'Borrar la ficha';
+      borrar.setAttribute('aria-label', 'Borrar la ficha');
+      borrar.innerHTML = iconoPapelera(16);
+      borrar.addEventListener('click', () => confirmarBorrar(r));
+      der.append(borrar);
+      fila.append(abrir, der);
+      lista.append(fila);
+    }
+    raiz.append(lista);
+  }
+
+  boton.addEventListener('click', () => {
+    if (!puede('rellenar_formularios')) {
+      mostrarAviso('No tienes permiso para rellenar fichas.', 'error');
+      return;
+    }
+    hoja.alternar();
+  });
+
+  // Descarga automática: al arrancar, al recuperar la conexión y al volver a la app (con un mínimo entre vueltas).
+  const auto = () => void descargar(false);
+  window.addEventListener('online', auto);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') auto();
+  });
+  window.setTimeout(auto, 2000);
+}
