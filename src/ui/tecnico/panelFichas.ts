@@ -1,5 +1,5 @@
 import { FORMULARIOS } from '@/config';
-import { crearGestorFormularios, type FormularioLocal, type GestorFormularios, type RegistroLocal } from '@/domain/formularios';
+import { crearGestorFormularios, idControl, type FormularioLocal, type GestorFormularios, type RegistroLocal } from '@/domain/formularios';
 import { puede } from '@/domain/permisos';
 import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoMas, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
@@ -155,8 +155,9 @@ export function montarPanelFichas(opts: { boton: HTMLElement; gestor?: GestorFor
       const fila = el('div', 'fila');
       const abrir = el('button', 'ficha-item');
       abrir.type = 'button';
-      const linea1 = el('div', 'fila-nombre', r.nombre_punto || nombreDe(r));
-      const linea2 = el('div', 'fila-sub', `${r.nombre_punto ? nombreDe(r) + ' · ' : ''}${fechaCorta(r.modificado)}`);
+      const cuadricula = typeof r.valores['cuadricula'] === 'string' && r.valores['cuadricula'] ? ` · cuadrícula ${r.valores['cuadricula']}` : '';
+      const linea1 = el('div', 'fila-nombre', `${r.nombre_punto || idControl(r)}${cuadricula}`);
+      const linea2 = el('div', 'fila-sub', `${nombreDe(r)} · ${fechaCorta(r.modificado)}`);
       abrir.append(linea1, linea2);
       abrir.addEventListener('click', () => void abrirFicha(r));
       const der = el('div', 'fila-der');

@@ -176,3 +176,11 @@ export function validar(ind: Indice, reg: RegistroLocal): Problema[] {
   }
   return salida;
 }
+
+/** Identificador legible del control, automático: fecha de creación + 4 caracteres del id (p. ej. 20261210-3F9A). Provisional hasta decidir el esquema definitivo. */
+export function idControl(reg: Pick<RegistroLocal, 'id' | 'creado'>): string {
+  const d = new Date(reg.creado);
+  const dos = (n: number) => String(n).padStart(2, '0');
+  const fecha = `${d.getFullYear()}${dos(d.getMonth() + 1)}${dos(d.getDate())}`;
+  return `${fecha}-${reg.id.replace(/-/g, '').slice(0, 4).toUpperCase()}`;
+}

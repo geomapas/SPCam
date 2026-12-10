@@ -8,6 +8,6 @@ export function crearGestorFormularios(): GestorFormularios {
 }
 
 export { GestorFormularios } from './gestor';
-export { indexar, valorVacio, validar, recalcular, bloqueVisible, preguntaVisible, opcionesDe, filaVacia, nuevoUid } from './motor';
+export { indexar, valorVacio, validar, recalcular, bloqueVisible, preguntaVisible, opcionesDe, filaVacia, nuevoUid, idControl } from './motor';
 export type { Indice } from './motor';
 export type * from './tipos';

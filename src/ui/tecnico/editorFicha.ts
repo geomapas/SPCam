@@ -2,6 +2,7 @@ import { FORMULARIOS } from '@/config';
 import {
   bloqueVisible,
   filaVacia,
+  idControl,
   indexar,
   opcionesDe,
   preguntaVisible,
@@ -9,6 +10,7 @@ import {
   type BloqueDef,
   type FilaLocal,
   type FormularioLocal,
+  type PreguntaDef,
   type GestorFormularios,
   type Indice,
   type Problema,
@@ -16,6 +18,7 @@ import {
   type Valor,
 } from '@/domain/formularios';
 import { puede } from '@/domain/permisos';
+import { usuarioActual } from '@/domain/sesion';
 import { miUbicacion } from '@/domain/ubicacion';
 import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoMas, iconoMira, iconoPapelera } from '@/ui/shared/iconos';
@@ -161,47 +164,43 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios }): EditorFi
   }
 
   // ── Pintado ──
-  function pintarUbicacion(): HTMLElement {
+  /** «Datos de inicio»: informativo y compacto (id automático, fecha y hora, técnico, coordenadas). */
+  function pintarInicio(): HTMLElement {
     const r = reg as RegistroLocal;
-    const caja = el('div', 'ficha-ubicacion');
-    const izq = el('div');
-    izq.append(el('div', 'campo-etiqueta', 'Ubicación *'));
-    const texto = ubicando
+    const sec = el('section', 'ficha-bloque');
+    const cab = el('div', 'seccion-cab');
+    cab.append(el('h3', 'etiqueta-sec', 'Datos de inicio'));
+    sec.append(cab);
+    const e = errorDe(claveDe('', undefined, 'ubicacion'));
+    const caja = el('div', `ficha-inicio${e ? ' con-error' : ''}`);
+    const celda = (rotulo: string, valor: string, clase = 'inicio-valor') => {
+      const c = el('div', 'inicio-celda');
+      c.append(el('div', 'inicio-rotulo', rotulo), el('div', clase, valor));
+      return c;
+    };
+    const fecha = new Date(r.fecha_hora).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    caja.append(celda('Id del control', idControl(r), 'inicio-valor dato-mono'), celda('Fecha y hora', fecha));
+    const coord = ubicando
       ? 'Buscando ubicación…'
       : r.lat !== null && r.lon !== null
         ? `${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}${r.precision_m !== null ? ` · ±${Math.round(r.precision_m)} m` : ''}`
         : 'Sin ubicación';
-    izq.append(el('div', 'dato-mono', texto));
+    const filaCoord = celda('Coordenadas *', coord, 'inicio-valor dato-mono');
+    filaCoord.classList.add('inicio-ancha');
     const b = el('button', 'btn btn-suave btn-mini');
     b.type = 'button';
     b.disabled = ubicando || !puede('ver_mi_ubicacion');
     b.insertAdjacentHTML('beforeend', iconoMira(14));
     b.append(el('span', undefined, r.lat === null ? 'Obtener' : 'Actualizar'));
     b.addEventListener('click', () => void ubicar());
-    caja.append(izq, b);
-    const e = errorDe(claveDe('', undefined, 'ubicacion'));
-    const envoltorio = el('div', `ficha-campo${e ? ' con-error' : ''}`);
-    envoltorio.append(caja);
-    if (e) envoltorio.append(el('div', 'ficha-error', e));
-    return envoltorio;
-  }
-
-  function pintarPunto(): HTMLElement {
-    const r = reg as RegistroLocal;
-    const caja = el('div', 'ficha-campo');
-    caja.append(el('div', 'campo-etiqueta', 'Nombre del punto (opcional)'));
-    const input = el('input', 'campo-texto');
-    input.type = 'text';
-    input.placeholder = 'p. ej. 2026-302-2';
-    input.maxLength = 100;
-    input.dataset['foco'] = '__punto';
-    input.value = r.nombre_punto ?? '';
-    input.addEventListener('input', () => {
-      r.nombre_punto = input.value.trim() === '' ? null : input.value;
-      programarGuardado();
-    });
-    caja.append(input);
-    return caja;
+    filaCoord.append(b);
+    caja.append(filaCoord);
+    const tec = celda('Técnico controlador', usuarioActual().nombre);
+    tec.classList.add('inicio-ancha');
+    caja.append(tec);
+    sec.append(caja);
+    if (e) sec.append(el('div', 'ficha-error', e));
+    return sec;
   }
 
   function pintarPregunta(b: BloqueDef, fila: FilaLocal | undefined, codigo: string): HTMLElement | null {
@@ -254,15 +253,100 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios }): EditorFi
     });
   }
 
+  interface Agrupacion {
+    /** Preguntas OPCION_MULTIPLE de las que cuelgan otras del mismo bloque → se pintan como interruptores. */
+    maestras: Set<string>;
+    /** Preguntas que se pintan dentro de un grupo (dependientes y notas compartidas). */
+    ocultas: Set<string>;
+  }
+  function agrupar(b: BloqueDef): Agrupacion {
+    const maestras = new Set<string>();
+    const ocultas = new Set<string>();
+    for (const m of b.preguntas) {
+      if (m.tipo_respuesta !== 'OPCION_MULTIPLE') continue;
+      const deps = b.preguntas.filter((p) => p.condicion?.pregunta === m.codigo);
+      if (deps.length === 0) continue;
+      maestras.add(m.codigo);
+      for (const d of deps) ocultas.add(d.codigo);
+      for (const e of notasCompartidas(b, m)) ocultas.add(e.codigo);
+    }
+    return { maestras, ocultas };
+  }
+  /** Observaciones sin condición cuyo código nombra al grupo (p. ej. observaciones_mantodeos_ensiferos). */
+  function notasCompartidas(b: BloqueDef, m: PreguntaDef): PreguntaDef[] {
+    if (!ind) return [];
+    const codigos = opcionesDe(ind, m).filter((o) => !o.excluyente).map((o) => o.codigo.toLowerCase());
+    return b.preguntas.filter(
+      (p) => !p.condicion && p.tipo_respuesta === 'TEXTO' && codigos.some((c) => c.length >= 4 && p.codigo.toLowerCase().includes(c)),
+    );
+  }
+
+  /** Cada opción es un interruptor; al activarla se despliegan, justo debajo y sombreadas, sus preguntas. */
+  function pintarGrupos(b: BloqueDef, m: PreguntaDef, g: Agrupacion): HTMLElement {
+    const r = reg as RegistroLocal;
+    void g;
+    const opciones = opcionesDe(ind as Indice, m).filter((o) => !o.excluyente);
+    const marcadas = new Set(Array.isArray(r.valores[m.codigo]) ? (r.valores[m.codigo] as string[]) : []);
+    const notas = notasCompartidas(b, m);
+    const caja = el('div', 'ficha-grupos');
+    caja.setAttribute('role', 'group');
+    caja.setAttribute('aria-label', m.texto);
+    for (const op of opciones) {
+      const activo = marcadas.has(op.codigo);
+      const unidad = el('div', 'ficha-grupo');
+      const cab = el('label', 'casilla-fila ficha-grupo-cab');
+      const caja2 = el('span', 'interruptor');
+      const input = el('input');
+      input.type = 'checkbox';
+      input.checked = activo;
+      input.dataset['foco'] = `${b.codigo}||${m.codigo}:${op.codigo}`;
+      input.setAttribute('aria-label', op.etiqueta);
+      input.addEventListener('change', () => {
+        const nuevas = new Set(marcadas);
+        if (input.checked) nuevas.add(op.codigo);
+        else nuevas.delete(op.codigo);
+        r.valores[m.codigo] = opciones.filter((x) => nuevas.has(x.codigo)).map((x) => x.codigo);
+        cambio(true);
+      });
+      caja2.append(input, el('span', 'interruptor-pista'));
+      cab.append(el('span', undefined, op.etiqueta), caja2);
+      unidad.append(cab);
+      if (activo) {
+        const panel = el('div', 'ficha-fila');
+        for (const d of b.preguntas.filter((p) => p.condicion?.pregunta === m.codigo && p.condicion.valores.includes(op.codigo))) {
+          const c = pintarPregunta(b, undefined, d.codigo);
+          if (c) panel.append(c);
+        }
+        // Nota compartida por varios grupos: va en el último grupo activo de los que nombra.
+        for (const n of notas) {
+          const suyos = opciones.filter((x) => marcadas.has(x.codigo) && n.codigo.toLowerCase().includes(x.codigo.toLowerCase()));
+          if (suyos[suyos.length - 1]?.codigo === op.codigo) {
+            const c = pintarPregunta(b, undefined, n.codigo);
+            if (c) panel.append(c);
+          }
+        }
+        if (panel.childElementCount > 0) unidad.append(panel);
+      }
+      caja.append(unidad);
+    }
+    return caja;
+  }
+
   function pintarBloque(b: BloqueDef): HTMLElement | null {
     if (!reg || !ind || !bloqueVisible(ind, reg, b.codigo)) return null;
+    if (b.preguntas.every((p) => p.tipo_respuesta === 'CALCULADO')) return null; // solo cálculos (p. ej. el resumen): no se muestra
     const sec = el('section', 'ficha-bloque');
     const cab = el('div', 'seccion-cab');
     cab.append(el('h3', 'etiqueta-sec', b.titulo));
     if (b.repetible) cab.append(el('span', 'chip-mono', String((reg.filas[b.codigo] ?? []).length)));
     sec.append(cab);
     if (!b.repetible) {
-      for (const p of b.preguntas) sec.append(pintarPregunta(b, undefined, p.codigo) ?? '');
+      const g = agrupar(b);
+      for (const p of b.preguntas) {
+        if (g.ocultas.has(p.codigo)) continue; // se pintan dentro de su grupo
+        if (g.maestras.has(p.codigo)) sec.append(pintarGrupos(b, p, g));
+        else sec.append(pintarPregunta(b, undefined, p.codigo) ?? '');
+      }
       return sec;
     }
     const filas = reg.filas[b.codigo] ?? [];
@@ -306,7 +390,7 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios }): EditorFi
     const seleccion = document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement
       ? document.activeElement.selectionStart
       : null;
-    contenido.replaceChildren(pintarUbicacion(), pintarPunto());
+    contenido.replaceChildren(pintarInicio());
     for (const b of ind.bloques) {
       const s = pintarBloque(b);
       if (s) contenido.append(s);

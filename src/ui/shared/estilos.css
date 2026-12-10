@@ -626,3 +626,17 @@ body:not(.vista-mapa) .g-modulo { display: none; }
   .opcion-cap:hover:not([aria-pressed="true"]) { background: var(--hover); }
   .selector-btn:hover { border-color: var(--acento-tinta); }
 }
+
+/* Datos de inicio (informativo y compacto) y grupos con interruptor */
+.ficha-inicio { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 10px 12px; border-radius: var(--r-xl); background: var(--tarjeta); border: 1px solid var(--linea); }
+.ficha-inicio.con-error { border-color: var(--coral); }
+.inicio-celda { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.inicio-ancha { grid-column: 1 / -1; }
+.inicio-rotulo { font-size: 11px; line-height: 14px; color: var(--suave); }
+.inicio-valor { font-size: 13px; line-height: 18px; color: var(--texto); overflow-wrap: anywhere; }
+.inicio-ancha:has(.btn) { row-gap: 0; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; }
+.inicio-ancha:has(.btn) .inicio-rotulo { flex-basis: 100%; }
+.inicio-ancha .btn { min-height: var(--tap); padding: 4px 12px; }
+.ficha-grupos { display: flex; flex-direction: column; gap: 4px; }
+.ficha-grupo { display: flex; flex-direction: column; gap: 8px; }
+.ficha-grupo-cab { justify-content: space-between; font-weight: 500; }
