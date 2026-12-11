@@ -20,6 +20,7 @@ const permisos = [
   'android.permission.FOREGROUND_SERVICE',
   'android.permission.FOREGROUND_SERVICE_LOCATION',
   'android.permission.POST_NOTIFICATIONS',
+  'android.permission.CAMERA', // cámara dentro de la app (fotos con sello y rumbo)
 ];
 let anadidos = [];
 for (const p of permisos) {
@@ -27,6 +28,10 @@ for (const p of permisos) {
     manifest = manifest.replace('</manifest>', `    <uses-permission android:name="${p}" />\n</manifest>`);
     anadidos.push(p);
   }
+}
+
+if (!manifest.includes('android.hardware.camera')) {
+  manifest = manifest.replace('</manifest>', '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>');
 }
 
 // 1b) Enlace spcam://auth: así vuelve el control a la app al terminar el login con Microsoft (Entra).

@@ -21,9 +21,9 @@ export interface RespuestaHttp {
 export async function http(
   metodo: 'GET' | 'POST' | 'PUT',
   url: string,
-  opciones: { cabeceras?: Record<string, string>; formulario?: Record<string, string>; json?: unknown } = {},
+  opciones: { cabeceras?: Record<string, string>; formulario?: Record<string, string>; json?: unknown; lecturaMs?: number } = {},
 ): Promise<RespuestaHttp> {
-  const { cabeceras = {}, formulario, json } = opciones;
+  const { cabeceras = {}, formulario, json, lecturaMs = 20000 } = opciones;
   const conTipo = formulario
     ? { ...cabeceras, 'Content-Type': 'application/x-www-form-urlencoded' }
     : json !== undefined
@@ -38,7 +38,7 @@ export async function http(
         data: formulario ?? json,
         responseType: 'json',
         connectTimeout: 15000,
-        readTimeout: 20000,
+        readTimeout: lecturaMs,
       });
       return { status: r.status, datos: r.data };
     }

@@ -10,6 +10,7 @@ import {
   type BloqueDef,
   type FilaLocal,
   type FormularioLocal,
+  type FotoLocal,
   type PreguntaDef,
   type GestorFormularios,
   type Indice,
@@ -24,6 +25,11 @@ import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoMas, iconoMira, iconoPapelera } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
 import { crearHoja } from '@/ui/shared/superficies';
+import { procesarImagen } from '@/data/camara/imagen';
+import { cargarMinimapa } from '@/data/camara/sello';
+import { FOTOS } from '@/config';
+import { MAPAS_BASE } from '@/domain/capas/catalogo';
+import { abrirCamara } from './camaraFicha';
 import { crearCampo, formatearCalculado } from './camposFicha';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto?: string): HTMLElementTagNameMap[K] {
@@ -79,12 +85,28 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios }): EditorFi
   let alCompletar: (r: RegistroLocal) => void = () => undefined;
   let alCerrarFicha: (r: RegistroLocal | null) => void = () => undefined;
   let ultima: RegistroLocal | null = null;
+  let fotosReg: FotoLocal[] = [];
+  const urls = new Map<string, string>();
+  const urlDe = (f: FotoLocal): string => {
+    let u = urls.get(f.id);
+    if (!u) {
+      u = URL.createObjectURL(f.blob);
+      urls.set(f.id, u);
+    }
+    return u;
+  };
+  function soltarFotos(): void {
+    for (const u of urls.values()) URL.revokeObjectURL(u);
+    urls.clear();
+    fotosReg = [];
+  }
 
   const hoja = crearHoja({
     boton: aviso,
     titulo: 'Ficha de muestreo',
     alCerrar: () => {
       void guardarYa();
+      soltarFotos();
       alCerrarFicha(ultima);
     },
   });
@@ -210,6 +232,76 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios }): EditorFi
     return sec;
   }
 
+  async function anadirFotos(codigo: string, filaUid: string | null, archivos: File[]): Promise<void> {
+    const r = reg;
+    if (!r) return;
+    try {
+      for (const a of archivos) {
+        const blob = await procesarImagen(a);
+        const f = await gestor.anadirFoto(r, codigo, filaUid, blob);
+        if (reg !== r) return; // se cerró la ficha mientras se procesaba: la foto ya está guardada
+        fotosReg.push(f);
+      }
+    } catch (e) {
+      mostrarAviso(e instanceof Error ? e.message : 'No se pudo guardar la foto.', 'error');
+    }
+    if (reg === r) {
+      programarGuardado();
+      pintar();
+    }
+  }
+  /** Foto con la cámara de la app: se imprime el sello (id, fecha y hora, coordenadas, minimapa y rumbo) y se guarda. */
+  async function hacerFoto(codigo: string, filaUid: string | null): Promise<void> {
+    const r = reg;
+    if (!r || !ind) return;
+    const tomada = await abrirCamara();
+    if (!tomada || reg !== r) {
+      pintar();
+      return;
+    }
+    try {
+      const fecha = new Date();
+      // Dónde se hizo la foto: posición actual si llega enseguida; si no, la de la ficha.
+      let lat = r.lat;
+      let lon = r.lon;
+      if (puede('ver_mi_ubicacion')) {
+        const p = await Promise.race([miUbicacion().catch(() => null), new Promise<null>((ok) => setTimeout(() => ok(null), 2500))]);
+        if (p) {
+          lat = p.lat;
+          lon = p.lon;
+        }
+      }
+      const fuente = MAPAS_BASE.find((m) => m.id === 'ortofoto')?.fuente;
+      const minimapa =
+        FOTOS.sello.activo && FOTOS.sello.minimapa && lat !== null && lon !== null && fuente?.tipo === 'wms'
+          ? await cargarMinimapa(lat, lon, fuente)
+          : null;
+      const cuadricula = r.valores['cuadricula'];
+      const blob = await procesarImagen(tomada.imagen, {
+        datos: { idControl: idControl(r), cuadricula: typeof cuadricula === 'string' && cuadricula ? cuadricula : null, fecha, lat, lon, azimut: tomada.azimut },
+        minimapa,
+      });
+      minimapa?.close();
+      const f = await gestor.anadirFoto(r, codigo, filaUid, blob, { lat, lon, azimut: tomada.azimut, fecha: fecha.getTime() });
+      if (reg === r) fotosReg.push(f);
+    } catch (e) {
+      mostrarAviso(e instanceof Error ? e.message : 'No se pudo guardar la foto.', 'error');
+    }
+    if (reg === r) {
+      programarGuardado();
+      pintar();
+    }
+  }
+  function quitarFoto(f: FotoLocal): void {
+    fotosReg = fotosReg.filter((x) => x.id !== f.id);
+    const u = urls.get(f.id);
+    if (u) URL.revokeObjectURL(u);
+    urls.delete(f.id);
+    void gestor.quitarFotos([f.id]);
+    programarGuardado();
+    pintar();
+  }
+
   function pintarPregunta(b: BloqueDef, fila: FilaLocal | undefined, codigo: string): HTMLElement | null {
     if (!reg || !ind) return null;
     const e = ind.preguntas.get(codigo);
@@ -222,6 +314,17 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios }): EditorFi
       clave,
       error: errorDe(clave),
       alCambiar: (v, tecleo) => poner(b, fila, codigo, v, tecleo),
+      fotos:
+        e.pregunta.tipo_respuesta === 'FOTO'
+          ? {
+              lista: fotosReg.filter((f) => f.pregunta === codigo && f.filaUid === (fila?.uid ?? null)),
+              total: fotosReg.length,
+              urlDe,
+              anadir: (archivos) => anadirFotos(codigo, fila?.uid ?? null, archivos),
+              hacerFoto: () => hacerFoto(codigo, fila?.uid ?? null),
+              quitar: quitarFoto,
+            }
+          : undefined,
     });
     // Los calculados se localizan por «bloque|fila|pregunta» para actualizarlos sin repintar.
     const calc = campo.querySelector<HTMLElement>('[data-calc]');
@@ -251,7 +354,17 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios }): EditorFi
           texto: 'Quitar',
           clase: 'coral',
           alPulsar: () => {
-            reg?.filas[b.codigo]?.splice(i, 1);
+            const quitada = reg?.filas[b.codigo]?.splice(i, 1)[0];
+            if (quitada) {
+              const suyas = fotosReg.filter((f) => f.filaUid === quitada.uid);
+              fotosReg = fotosReg.filter((f) => f.filaUid !== quitada.uid);
+              for (const f of suyas) {
+                const u = urls.get(f.id);
+                if (u) URL.revokeObjectURL(u);
+                urls.delete(f.id);
+              }
+              void gestor.quitarFotos(suyas.map((f) => f.id));
+            }
             ventana.cerrar();
             cambio(true);
           },
@@ -484,12 +597,19 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios }): EditorFi
       ind = indexar(formularioLocal.definicion);
       problemas = [];
       mostrarErrores = false;
+      soltarFotos();
       gestor.recalcularFicha(reg, ind);
       if (titulo) titulo.textContent = formulario.nombre;
       botonCompletar.hidden = false;
       marcarGuardado(registro.estado === 'COMPLETO' ? 'Completa' : 'Guardado en el dispositivo');
       pintar();
       hoja.abrir();
+      void gestor.listarFotos(registro.id).then((l) => {
+        if (reg === registro) {
+          fotosReg = l;
+          pintar();
+        }
+      });
       if (registro.lat === null && puede('ver_mi_ubicacion')) void ubicar();
     },
   };

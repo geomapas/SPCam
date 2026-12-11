@@ -1,5 +1,7 @@
 import { opcionesDe, type Indice, type PreguntaDef, type Valor } from '@/domain/formularios';
-import { iconoCheck, iconoInfo } from '@/ui/shared/iconos';
+import { FOTOS } from '@/config';
+import type { FotoLocal } from '@/domain/formularios';
+import { iconoCamara, iconoCheck, iconoImagen, iconoInfo, iconoPapelera } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
 
 /** Campos de una ficha de muestreo: un componente por tipo de respuesta (ver DISENO.md, «Formularios de campaña»). */
@@ -27,6 +29,18 @@ export interface OpcionesCampo {
   error?: string;
   /** `tecleo` = el usuario está escribiendo: no hace falta repintar si no cambia lo que se ve. */
   alCambiar(v: Valor, tecleo: boolean): void;
+  /** Solo en preguntas FOTO: las fotos de esta pregunta (y fila) y cómo añadirlas o quitarlas. */
+  fotos?: {
+    lista: FotoLocal[];
+    /** Total de fotos de la ficha (el máximo es por ficha, no por pregunta). */
+    total: number;
+    urlDe(f: FotoLocal): string;
+    /** Fotos de la galería (sin sello). */
+    anadir(archivos: File[]): Promise<void>;
+    /** Abre la cámara de la app (foto con sello). */
+    hacerFoto(): Promise<void>;
+    quitar(f: FotoLocal): void;
+  };
 }
 
 /** Observaciones y notas largas van en un área de texto; el resto del texto, en una línea. */
@@ -166,6 +180,91 @@ function nota(texto: string): HTMLElement {
 }
 
 /** Un campo de la ficha: etiqueta + control según el tipo + ayuda y error. */
+/** Miniaturas de las fotos de la pregunta + «Hacer foto» (cámara) y «Galería». Se comprimen y se guardan en el dispositivo. */
+function campoFotos(o: OpcionesCampo): HTMLElement {
+  const caja = el('div', 'fotos');
+  const f = o.fotos;
+  if (!f) return caja;
+  if (f.lista.length > 0) {
+    const rejilla = el('div', 'fotos-rejilla');
+    for (const foto of f.lista) {
+      const celda = el('div', 'foto-celda');
+      const ver = el('button', 'foto-mini');
+      ver.type = 'button';
+      ver.setAttribute('aria-label', 'Ver la foto');
+      const img = el('img');
+      img.src = f.urlDe(foto);
+      img.alt = '';
+      ver.append(img);
+      ver.addEventListener('click', () => {
+        const grande = el('img', 'foto-grande');
+        grande.src = f.urlDe(foto);
+        grande.alt = 'Foto de la ficha';
+        abrirModal({ etiqueta: o.pregunta.texto, titulo: 'Foto', contenido: grande });
+      });
+      const quitar = el('button', 'btn-icono peligro foto-quitar');
+      quitar.type = 'button';
+      quitar.title = 'Quitar la foto';
+      quitar.setAttribute('aria-label', 'Quitar la foto');
+      quitar.innerHTML = iconoPapelera(14);
+      quitar.addEventListener('click', () => {
+        const v = abrirModal({
+          etiqueta: o.pregunta.texto,
+          titulo: '¿Quitar la foto?',
+          contenido: el('p', 'nota', 'Se borrará del dispositivo.'),
+          botones: [
+            { texto: 'Cancelar' },
+            {
+              texto: 'Quitar',
+              clase: 'coral',
+              alPulsar: () => {
+                v.cerrar();
+                f.quitar(foto);
+              },
+            },
+          ],
+        });
+      });
+      celda.append(ver, quitar);
+      rejilla.append(celda);
+    }
+    caja.append(rejilla);
+  }
+  const llena = f.total >= FOTOS.maxPorRegistro;
+  const acciones = el('div', 'fotos-acciones');
+  const bCam = el('button', 'btn btn-suave btn-mini');
+  bCam.type = 'button';
+  bCam.disabled = llena;
+  bCam.insertAdjacentHTML('beforeend', iconoCamara(16));
+  bCam.append(el('span', undefined, 'Hacer foto'));
+  bCam.addEventListener('click', () => {
+    bCam.disabled = true;
+    void f.hacerFoto();
+  });
+  const bGal = el('button', 'btn btn-suave btn-mini');
+  bGal.type = 'button';
+  bGal.disabled = llena;
+  bGal.insertAdjacentHTML('beforeend', iconoImagen(16));
+  bGal.append(el('span', undefined, 'Galería'));
+  const iGal = el('input');
+  iGal.type = 'file';
+  iGal.accept = 'image/*';
+  iGal.multiple = true;
+  iGal.hidden = true;
+  iGal.addEventListener('change', () => {
+    const archivos = [...(iGal.files ?? [])];
+    iGal.value = '';
+    if (archivos.length === 0) return;
+    bGal.disabled = true;
+    void f.anadir(archivos);
+  });
+  bGal.addEventListener('click', () => iGal.click());
+  acciones.append(bCam, bGal, iGal);
+  caja.append(acciones);
+  if (llena) caja.append(nota(`Máximo ${FOTOS.maxPorRegistro} fotos por ficha.`));
+  return caja;
+}
+
 export function crearCampo(o: OpcionesCampo): HTMLElement {
   const p = o.pregunta;
   const caja = el('div', `ficha-campo${o.error ? ' con-error' : ''}`);
@@ -198,7 +297,7 @@ export function crearCampo(o: OpcionesCampo): HTMLElement {
       break;
     }
     case 'FOTO':
-      caja.append(nota('La cámara llega en el siguiente paso (3b-2).'));
+      caja.append(campoFotos(o));
       break;
     case 'GEOMETRIA':
       caja.append(nota('Dibujar el área en el mapa llega en el paso 3c.'));

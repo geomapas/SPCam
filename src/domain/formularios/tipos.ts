@@ -93,6 +93,26 @@ export interface RegistroLocal {
   modificado: number;
   /** true = tiene cambios que aún no están en la nube. */
   pendienteNube: boolean;
+  /** ms desde epoch del último envío correcto (la ficha ya estaba en la nube con esos datos). */
+  enviado_en?: number | null;
+  /** Texto genérico del último fallo que no merece reintento automático (el servidor la rechazó). Se borra al editar la ficha. */
+  error_envio?: string | null;
+}
+
+/** Foto de una ficha, guardada en el dispositivo hasta que se envía (JPEG ya comprimido). */
+export interface FotoLocal {
+  /** UUID creado en el dispositivo: es también el id de la foto en el servidor. */
+  id: string;
+  registro: string;
+  pregunta: string;
+  /** Fila del bloque repetible a la que pertenece (uid de `FilaLocal`); null si la pregunta no es de un bloque repetible. */
+  filaUid: string | null;
+  fecha_hora: number;
+  lat: number | null;
+  lon: number | null;
+  /** Rumbo (0–360°, 0 = norte) hacia el que apuntaba la cámara; null si no se pudo medir. */
+  azimut?: number | null;
+  blob: Blob;
 }
 
 /** Formulario descargado de la nube y guardado en el dispositivo (una versión). */

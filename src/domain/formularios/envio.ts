@@ -1,7 +1,13 @@
 import { bloqueVisible, preguntaVisible, valorVacio, type Indice } from './motor';
-import type { PreguntaDef, RegistroLocal, Valor } from './tipos';
+import type { FotoLocal, PreguntaDef, RegistroLocal, Valor } from './tipos';
 
-/** Cuerpo de PUT /api/registros/{id} (contrato en api/README.md). Las fotos y las áreas llegan en 3(b)-2 y 3(c). */
+/** Foto lista para enviar: la foto local con su contenido en base64. */
+export interface FotoParaEnviar {
+  foto: FotoLocal;
+  datos_base64: string;
+}
+
+/** Cuerpo de PUT /api/registros/{id} (contrato en api/README.md). Las áreas (GEOMETRIA) llegan en 3(c). */
 export interface CuerpoRegistro {
   id_formulario: string;
   version: number;
@@ -13,7 +19,16 @@ export interface CuerpoRegistro {
   precision_m: number | null;
   estado: string;
   respuestas: Array<{ id: string; pregunta: string; fila: number | null; valor: string | number }>;
-  fotos: never[];
+  fotos: Array<{
+    id: string;
+    pregunta: string;
+    fila: number | null;
+    fecha_hora: string;
+    lat: number | null;
+    lon: number | null;
+    orientacion_grados: number | null;
+    datos_base64: string;
+  }>;
 }
 
 const hex = (b: Uint8Array): string => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
@@ -37,9 +52,9 @@ function valoresAEnviar(p: PreguntaDef, v: Valor | undefined): Valores {
   switch (p.tipo_respuesta) {
     case 'OPCION_MULTIPLE':
       return Array.isArray(v) ? v : [];
-    case 'FOTO':
+    case 'FOTO': // va en «fotos»
     case 'GEOMETRIA':
-      return []; // pendientes de 3(b)-2 y 3(c)
+      return []; // pendiente de 3(c)
     default:
       if (valorVacio(v) || Array.isArray(v)) return [];
       return [v as string | number];
@@ -47,14 +62,31 @@ function valoresAEnviar(p: PreguntaDef, v: Valor | undefined): Valores {
 }
 
 /** Respuestas visibles de la ficha, con id estable, listas para el servidor. Las preguntas ocultas no se envían. */
-export async function construirEnvio(ind: Indice, reg: RegistroLocal): Promise<CuerpoRegistro> {
+export async function construirEnvio(ind: Indice, reg: RegistroLocal, fotos: FotoParaEnviar[] = []): Promise<CuerpoRegistro> {
   const respuestas: CuerpoRegistro['respuestas'] = [];
+  const fotosEnviar: CuerpoRegistro['fotos'] = [];
   for (const b of ind.bloques) {
     if (!bloqueVisible(ind, reg, b.codigo)) continue;
     const filas = b.repetible ? (reg.filas[b.codigo] ?? []) : [undefined];
     for (const [i, fila] of filas.entries()) {
       for (const p of b.preguntas) {
         if (!preguntaVisible(ind, reg, p.codigo, fila)) continue;
+        if (p.tipo_respuesta === 'FOTO') {
+          // Solo viajan las fotos de preguntas y filas que siguen visibles (las de filas quitadas ya se borraron al quitarlas).
+          for (const f of fotos.filter((x) => x.foto.pregunta === p.codigo && x.foto.filaUid === (fila?.uid ?? null))) {
+            fotosEnviar.push({
+              id: f.foto.id,
+              pregunta: p.codigo,
+              fila: fila ? i + 1 : null,
+              fecha_hora: new Date(f.foto.fecha_hora).toISOString(),
+              lat: f.foto.lat,
+              lon: f.foto.lon,
+              orientacion_grados: f.foto.azimut === null || f.foto.azimut === undefined ? null : Math.round(f.foto.azimut) % 360,
+              datos_base64: f.datos_base64,
+            });
+          }
+          continue;
+        }
         const bruto = fila ? fila.valores[p.codigo] : reg.valores[p.codigo];
         for (const valor of valoresAEnviar(p, bruto)) {
           const n = fila ? i + 1 : null;
@@ -75,6 +107,6 @@ export async function construirEnvio(ind: Indice, reg: RegistroLocal): Promise<C
     precision_m: reg.precision_m,
     estado: reg.estado,
     respuestas,
-    fotos: [],
+    fotos: fotosEnviar,
   };
 }

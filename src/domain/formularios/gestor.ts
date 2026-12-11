@@ -1,5 +1,7 @@
+import { FOTOS } from '@/config';
+import { construirEnvio, type CuerpoRegistro, type FotoParaEnviar } from './envio';
 import { crearRegistroVacio, indexar, nuevoUid, recalcular, type Indice } from './motor';
-import type { DefinicionFormulario, FormularioLocal, FormularioNube, RegistroLocal } from './tipos';
+import type { DefinicionFormulario, FormularioLocal, FormularioNube, FotoLocal, RegistroLocal } from './tipos';
 
 /** Lo que el gestor necesita del dispositivo (implementado en data/local/formularios.ts). */
 export interface AlmacenFormularios {
@@ -10,7 +12,41 @@ export interface AlmacenFormularios {
   listarRegistros(): Promise<RegistroLocal[]>;
   leerRegistro(id: string): Promise<RegistroLocal | undefined>;
   guardarRegistro(r: RegistroLocal): Promise<void>;
+  /** Borra el registro y sus fotos. */
   borrarRegistro(id: string): Promise<void>;
+  listarFotos(registro: string): Promise<FotoLocal[]>;
+  guardarFoto(f: FotoLocal): Promise<void>;
+  borrarFotos(ids: string[]): Promise<void>;
+  /** Contenido de la foto en base64 (sin el prefijo `data:`). */
+  base64DeFoto(f: FotoLocal): Promise<string>;
+}
+
+/** Fallo al enviar una ficha. `reintentable` = merece volver a intentarlo solo (sin cobertura, servidor caído). */
+export class ErrorEnvio extends Error {
+  constructor(
+    mensaje: string,
+    readonly reintentable: boolean,
+  ) {
+    super(mensaje);
+    this.name = 'ErrorEnvio';
+  }
+}
+
+/** Adónde se envían las fichas (implementado en data/api/registrosApi.ts). */
+export interface DestinoRegistros {
+  readonly disponible: boolean;
+  /** Lanza ErrorEnvio si no se pudo. */
+  enviar(id: string, cuerpo: CuerpoRegistro): Promise<void>;
+}
+
+export interface ResultadoEnvio {
+  enviadas: number;
+  /** Rechazadas por el servidor (no se reintentan solas). */
+  rechazadas: number;
+  /** Se paró por falta de conexión o de servidor: quedan pendientes. */
+  sinConexion: boolean;
+  /** Último mensaje de fallo (genérico), si lo hubo. */
+  mensaje: string | null;
 }
 
 /** Lo que el gestor necesita de la nube (implementado en data/api/formulariosApi.ts). */
@@ -31,6 +67,7 @@ export class GestorFormularios {
   constructor(
     private readonly almacen: AlmacenFormularios,
     private readonly origen: OrigenFormularios,
+    private readonly destino: DestinoRegistros,
   ) {}
 
   private readonly oyentes = new Set<() => void>();
@@ -115,6 +152,7 @@ export class GestorFormularios {
     recalcular(ind, r);
     r.modificado = Date.now();
     r.pendienteNube = true;
+    r.error_envio = null; // una ficha tocada merece un nuevo intento
     if (opciones.esEdicion && r.estado === 'COMPLETO') r.estado = 'BORRADOR';
     await this.almacen.guardarRegistro(r);
     this.avisar();
@@ -123,6 +161,103 @@ export class GestorFormularios {
   /** Recalcula los campos calculados y las filas mínimas de la ficha (sin guardar). */
   recalcularFicha(r: RegistroLocal, ind: Indice): void {
     recalcular(ind, r);
+  }
+
+  // ── Fotos ──
+  listarFotos(registro: string): Promise<FotoLocal[]> {
+    return this.almacen.listarFotos(registro);
+  }
+
+  /** Guarda una foto (JPEG ya comprimido) de una pregunta/fila de la ficha. Lanza Error si se supera el máximo por ficha. */
+  async anadirFoto(
+    r: RegistroLocal,
+    pregunta: string,
+    filaUid: string | null,
+    blob: Blob,
+    toma: { lat: number | null; lon: number | null; azimut: number | null; fecha: number } | null = null,
+  ): Promise<FotoLocal> {
+    const previas = await this.almacen.listarFotos(r.id);
+    if (previas.length >= FOTOS.maxPorRegistro) throw new Error(`Máximo ${FOTOS.maxPorRegistro} fotos por ficha.`);
+    if (previas.reduce((n, f) => n + f.blob.size, 0) + blob.size > FOTOS.maxBytesFicha) {
+      throw new Error('Las fotos de esta ficha pesan demasiado para enviarlas juntas. Quita alguna.');
+    }
+    const f: FotoLocal = {
+      id: nuevoUid(),
+      registro: r.id,
+      pregunta,
+      filaUid,
+      fecha_hora: toma?.fecha ?? Date.now(),
+      lat: toma ? toma.lat : r.lat,
+      lon: toma ? toma.lon : r.lon,
+      azimut: toma?.azimut ?? null,
+      blob,
+    };
+    await this.almacen.guardarFoto(f);
+    return f;
+  }
+
+  quitarFotos(ids: string[]): Promise<void> {
+    return ids.length > 0 ? this.almacen.borrarFotos(ids) : Promise.resolve();
+  }
+
+  // ── Envío a la nube ──
+  /** Fichas completas con cambios sin enviar. */
+  async pendientesDeEnvio(): Promise<RegistroLocal[]> {
+    return (await this.almacen.listarRegistros()).filter((r) => r.estado === 'COMPLETO' && r.pendienteNube);
+  }
+
+  private enviando: Promise<ResultadoEnvio> | null = null;
+
+  /**
+   * Envía a la nube las fichas COMPLETAS pendientes (respuestas y fotos de cada una, todo o nada). Las rechazadas por el servidor
+   * no se reintentan solas (salvo `forzar`). Si se edita una ficha mientras se envía, sigue pendiente. Una sola ronda a la vez.
+   */
+  enviarPendientes(opciones: { forzar?: boolean } = {}): Promise<ResultadoEnvio> {
+    if (this.enviando) return this.enviando;
+    const tarea = this.rondaDeEnvio(opciones.forzar === true).finally(() => {
+      this.enviando = null;
+      this.avisar();
+    });
+    this.enviando = tarea;
+    return tarea;
+  }
+
+  private async rondaDeEnvio(forzar: boolean): Promise<ResultadoEnvio> {
+    const res: ResultadoEnvio = { enviadas: 0, rechazadas: 0, sinConexion: false, mensaje: null };
+    if (!this.destino.disponible) return res;
+    const formularios = await this.almacen.listarFormularios();
+    const pendientes = (await this.pendientesDeEnvio()).filter((r) => forzar || !r.error_envio).reverse(); // las más antiguas primero
+    for (const r of pendientes) {
+      const f = formularios.find((x) => x.id_formulario === r.id_formulario && x.version === r.version);
+      if (!f) {
+        res.rechazadas++;
+        res.mensaje = 'Falta la definición del formulario de una ficha.';
+        continue;
+      }
+      const instantanea = r.modificado;
+      try {
+        const fotos: FotoParaEnviar[] = [];
+        for (const foto of await this.almacen.listarFotos(r.id)) fotos.push({ foto, datos_base64: await this.almacen.base64DeFoto(foto) });
+        await this.destino.enviar(r.id, await construirEnvio(indexar(f.definicion as DefinicionFormulario), r, fotos));
+      } catch (e) {
+        const mensaje = e instanceof ErrorEnvio ? e.message : 'No se pudo enviar la ficha.';
+        res.mensaje = mensaje;
+        if (e instanceof ErrorEnvio && e.reintentable) {
+          res.sinConexion = true;
+          break; // sin conexión para una, sin conexión para todas
+        }
+        const actual = await this.almacen.leerRegistro(r.id);
+        if (actual && actual.modificado === instantanea) await this.almacen.guardarRegistro({ ...actual, error_envio: mensaje });
+        res.rechazadas++;
+        continue;
+      }
+      const actual = await this.almacen.leerRegistro(r.id);
+      if (actual && actual.modificado === instantanea) {
+        await this.almacen.guardarRegistro({ ...actual, pendienteNube: false, enviado_en: Date.now(), error_envio: null });
+      } // si se editó mientras se enviaba, queda pendiente y se enviará la versión nueva
+      res.enviadas++;
+    }
+    return res;
   }
 
   async borrarRegistro(id: string): Promise<void> {

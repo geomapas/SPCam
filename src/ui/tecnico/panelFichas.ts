@@ -30,6 +30,8 @@ export function montarPanelFichas(opts: { boton: HTMLElement; mapa: L.Map; gesto
   aviso.hidden = true;
   const editor = montarEditorFicha({ gestor });
   let descargando = false;
+  let enviando = false;
+  let ultimoEnvio = 0;
   let ultimaDescarga = 0;
   let estadoDescarga = '';
   let formularios: FormularioLocal[] = [];
@@ -66,6 +68,7 @@ export function montarPanelFichas(opts: { boton: HTMLElement; mapa: L.Map; gesto
   editor.alCompletar((r) => {
     hoja.cerrar();
     irA(r);
+    void enviar('tras-completar');
   });
   gestor.suscribir(() => void refrescar());
   void refrescar();
@@ -97,6 +100,33 @@ export function montarPanelFichas(opts: { boton: HTMLElement; mapa: L.Map; gesto
       if (manual) mostrarAviso(e instanceof Error ? e.message : 'No se pudieron actualizar los formularios.', 'error');
     } finally {
       descargando = false;
+      await refrescar();
+    }
+  }
+
+  /**
+   * Envía a la nube las fichas completas pendientes. `manual` y «tras completar» no esperan al mínimo entre vueltas.
+   * Los avisos son breves y genéricos; el detalle no sale de la app.
+   */
+  async function enviar(modo: 'auto' | 'tras-completar' | 'manual'): Promise<void> {
+    if (enviando || !puede('rellenar_formularios') || !gestor.nubeDisponible) return;
+    if (modo === 'auto' && Date.now() - ultimoEnvio < FORMULARIOS.envioMinEntreVueltasMs) return;
+    if ((await gestor.pendientesDeEnvio()).length === 0) {
+      if (modo === 'manual') mostrarAviso('No hay fichas pendientes de enviar.');
+      return;
+    }
+    enviando = true;
+    pintar();
+    try {
+      const r = await gestor.enviarPendientes({ forzar: modo === 'manual' });
+      ultimoEnvio = Date.now();
+      if (r.enviadas > 0) mostrarAviso(r.enviadas === 1 ? 'Ficha enviada a la nube.' : `${r.enviadas} fichas enviadas a la nube.`);
+      if (r.rechazadas > 0) mostrarAviso('El servidor no aceptó alguna ficha. Revísala y vuelve a completarla.', 'error');
+      else if (r.sinConexion && modo !== 'auto') mostrarAviso(r.mensaje ?? 'Sin conexión: se enviará cuando haya cobertura.', 'error');
+    } catch {
+      mostrarAviso('No se pudieron enviar las fichas.', 'error');
+    } finally {
+      enviando = false;
       await refrescar();
     }
   }
@@ -135,6 +165,14 @@ export function montarPanelFichas(opts: { boton: HTMLElement; mapa: L.Map; gesto
         },
       ],
     });
+  }
+
+  /** Clase y texto del chip de estado de una ficha. */
+  function chipDe(r: RegistroLocal): [string, string] {
+    if (r.estado !== 'COMPLETO') return ['borrador', 'Borrador'];
+    if (!r.pendienteNube) return ['enviada', 'Enviada'];
+    if (r.error_envio) return ['rechazada', 'No aceptada'];
+    return ['pendiente', 'Sin enviar'];
   }
 
   function pintar(): void {
@@ -176,6 +214,19 @@ export function montarPanelFichas(opts: { boton: HTMLElement; mapa: L.Map; gesto
     const cab2 = el('div', 'seccion-cab');
     cab2.append(el('h3', 'etiqueta-sec', 'Fichas en este dispositivo'));
     raiz.append(cab2);
+    const pendientes = registros.filter((r) => r.estado === 'COMPLETO' && r.pendienteNube).length;
+    if (gestor.nubeDisponible && (pendientes > 0 || enviando)) {
+      const barra = el('div', 'fichas-envio');
+      barra.append(el('span', 'nota', enviando ? 'Enviando fichas…' : `${pendientes} ficha${pendientes === 1 ? '' : 's'} sin enviar`));
+      const bEnviar = el('button', 'btn btn-suave btn-mini');
+      bEnviar.type = 'button';
+      bEnviar.disabled = enviando;
+      bEnviar.insertAdjacentHTML('beforeend', iconoSync(14));
+      bEnviar.append(el('span', undefined, 'Enviar ahora'));
+      bEnviar.addEventListener('click', () => void enviar('manual'));
+      barra.append(bEnviar);
+      raiz.append(barra);
+    }
     if (registros.length === 0) {
       raiz.append(el('p', 'vacio', 'Aún no hay fichas. Crea una con el botón de arriba.'));
       return;
@@ -191,7 +242,8 @@ export function montarPanelFichas(opts: { boton: HTMLElement; mapa: L.Map; gesto
       abrir.append(linea1, linea2);
       abrir.addEventListener('click', () => void abrirFicha(r));
       const der = el('div', 'fila-der');
-      der.append(el('span', `chip-estado ${r.estado === 'COMPLETO' ? 'completo' : 'borrador'}`, r.estado === 'COMPLETO' ? 'Completa' : 'Borrador'));
+      const [claseChip, textoChip] = chipDe(r);
+      der.append(el('span', `chip-estado ${claseChip}`, textoChip));
       const borrar = el('button', 'btn-icono peligro');
       borrar.type = 'button';
       borrar.title = 'Borrar la ficha';
@@ -213,8 +265,10 @@ export function montarPanelFichas(opts: { boton: HTMLElement; mapa: L.Map; gesto
     hoja.alternar();
   });
 
-  // Descarga automática: al arrancar, al recuperar la conexión y al volver a la app (con un mínimo entre vueltas).
-  const auto = () => void descargar(false);
+  // Descarga y envío automáticos: al arrancar, al recuperar la conexión y al volver a la app (con un mínimo entre vueltas).
+  const auto = () => {
+    void descargar(false).then(() => enviar('auto'));
+  };
   window.addEventListener('online', auto);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') auto();

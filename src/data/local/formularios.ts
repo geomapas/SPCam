@@ -22,6 +22,24 @@ export const almacenFormularios: AlmacenFormularios = {
     await db.registros.put(r);
   },
   async borrarRegistro(id) {
-    await db.registros.delete(id);
+    await db.transaction('rw', db.registros, db.fotos, async () => {
+      await db.fotos.where('registro').equals(id).delete();
+      await db.registros.delete(id);
+    });
   },
+
+  listarFotos: (registro) => db.fotos.where('registro').equals(registro).toArray(),
+  async guardarFoto(f) {
+    await db.fotos.put(f);
+  },
+  async borrarFotos(ids) {
+    await db.fotos.bulkDelete(ids);
+  },
+  base64DeFoto: (f) =>
+    new Promise((ok, mal) => {
+      const lector = new FileReader();
+      lector.onload = () => ok(String(lector.result).replace(/^data:[^,]*,/, ''));
+      lector.onerror = () => mal(new Error('No se pudo leer la foto.'));
+      lector.readAsDataURL(f.blob);
+    }),
 };

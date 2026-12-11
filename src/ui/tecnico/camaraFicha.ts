@@ -1,0 +1,153 @@
+import { iniciarBrujula, puntoCardinal } from '@/data/camara/brujula';
+import { iconoCerrar } from '@/ui/shared/iconos';
+
+export interface FotoTomada {
+  /** Imagen tal como la entrega la cámara (sin sello ni compresión). */
+  imagen: Blob;
+  /** Rumbo de la cámara en el momento del disparo; null si no se pudo medir (cámara del sistema, sin sensor). */
+  azimut: number | null;
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (clase) e.className = clase;
+  if (texto !== undefined) e.textContent = texto;
+  return e;
+}
+
+/**
+ * Cámara a pantalla completa dentro de la app: vista previa, rumbo en directo y disparador. Se hace una foto y se cierra.
+ * Así se conoce el rumbo exacto del momento del disparo (con la cámara del sistema no hay forma de saberlo).
+ * Si la cámara no está disponible o no hay permiso, ofrece la cámara del sistema (sin rumbo). Devuelve null si se cancela.
+ */
+export function abrirCamara(): Promise<FotoTomada | null> {
+  return new Promise((resolver) => {
+    const brujula = iniciarBrujula();
+    let flujo: MediaStream | null = null;
+    let relojRumbo = 0;
+    let cerrada = false;
+
+    const raiz = el('div', 'camara');
+    raiz.setAttribute('role', 'dialog');
+    raiz.setAttribute('aria-label', 'Cámara');
+    const video = el('video', 'camara-video');
+    video.setAttribute('playsinline', '');
+    video.muted = true;
+    video.autoplay = true;
+    const cab = el('div', 'camara-cab');
+    const cerrarBtn = el('button', 'camara-cerrar');
+    cerrarBtn.type = 'button';
+    cerrarBtn.setAttribute('aria-label', 'Cerrar la cámara');
+    cerrarBtn.innerHTML = iconoCerrar(20);
+    const rumboTxt = el('span', 'camara-rumbo dato-mono', 'Rumbo —');
+    cab.append(cerrarBtn, rumboTxt);
+    const pie = el('div', 'camara-pie');
+    const disparador = el('button', 'camara-disparador');
+    disparador.type = 'button';
+    disparador.setAttribute('aria-label', 'Hacer la foto');
+    disparador.disabled = true;
+    pie.append(disparador);
+    const mensaje = el('div', 'camara-mensaje');
+    mensaje.hidden = true;
+    raiz.append(video, cab, pie, mensaje);
+    document.body.append(raiz);
+
+    function terminar(r: FotoTomada | null): void {
+      if (cerrada) return;
+      cerrada = true;
+      window.clearInterval(relojRumbo);
+      brujula.parar();
+      flujo?.getTracks().forEach((t) => t.stop());
+      raiz.remove();
+      resolver(r);
+    }
+    cerrarBtn.addEventListener('click', () => terminar(null));
+    document.addEventListener(
+      'keydown',
+      function esc(e) {
+        if (cerrada) document.removeEventListener('keydown', esc);
+        else if (e.key === 'Escape') terminar(null);
+      },
+    );
+
+    /** Sin cámara propia: se ofrece la del sistema (la foto sale sin flecha de rumbo). */
+    function alternativa(texto: string): void {
+      video.hidden = true;
+      disparador.hidden = true;
+      mensaje.hidden = false;
+      mensaje.replaceChildren(el('p', undefined, texto));
+      const b = el('button', 'btn btn-acento');
+      b.type = 'button';
+      b.textContent = 'Usar la cámara del sistema';
+      const input = el('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.setAttribute('capture', 'environment');
+      input.hidden = true;
+      input.addEventListener('change', () => {
+        const f = input.files?.[0];
+        terminar(f ? { imagen: f, azimut: null } : null);
+      });
+      b.addEventListener('click', () => input.click());
+      mensaje.append(b, input);
+    }
+
+    async function arrancar(): Promise<void> {
+      if (!navigator.mediaDevices?.getUserMedia) return alternativa('Este dispositivo no permite usar la cámara dentro de la app.');
+      try {
+        flujo = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 4032 }, height: { ideal: 3024 } },
+          audio: false,
+        });
+      } catch {
+        return alternativa('No se pudo abrir la cámara. Comprueba que has dado permiso de cámara a la app.');
+      }
+      if (cerrada) {
+        flujo.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      video.srcObject = flujo;
+      await video.play().catch(() => undefined);
+      disparador.disabled = false;
+    }
+
+    disparador.addEventListener('click', () => {
+      if (!flujo) return;
+      const azimut = brujula.rumbo(); // se lee en el instante del disparo
+      disparador.disabled = true;
+      void capturar(flujo, video).then(
+        (imagen) => terminar({ imagen, azimut }),
+        () => {
+          disparador.disabled = false;
+          alternativa('No se pudo hacer la foto con la cámara de la app.');
+        },
+      );
+    });
+
+    relojRumbo = window.setInterval(() => {
+      const r = brujula.rumbo();
+      rumboTxt.textContent = r === null ? 'Rumbo —' : `Rumbo ${Math.round(r)}° ${puntoCardinal(r)}`;
+    }, 200);
+    void arrancar();
+  });
+}
+
+/** Foto a máxima resolución (ImageCapture si el WebView la tiene) o, si no, un fotograma de la vista previa. */
+async function capturar(flujo: MediaStream, video: HTMLVideoElement): Promise<Blob> {
+  const pista = flujo.getVideoTracks()[0];
+  const IC = (globalThis as unknown as { ImageCapture?: new (t: MediaStreamTrack) => { takePhoto(): Promise<Blob> } }).ImageCapture;
+  if (pista && IC) {
+    try {
+      return await new IC(pista).takePhoto();
+    } catch {
+      /* se usa el fotograma */
+    }
+  }
+  const lienzo = document.createElement('canvas');
+  lienzo.width = video.videoWidth;
+  lienzo.height = video.videoHeight;
+  lienzo.getContext('2d')?.drawImage(video, 0, 0);
+  const blob = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, 'image/jpeg', 0.92));
+  if (!blob) throw new Error('sin imagen');
+  return blob;
+}

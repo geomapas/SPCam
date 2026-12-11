@@ -640,3 +640,32 @@ body:not(.vista-mapa) .g-modulo { display: none; }
 .ficha-grupos { display: flex; flex-direction: column; gap: 4px; }
 .ficha-grupo { display: flex; flex-direction: column; gap: 8px; }
 .ficha-grupo-cab { justify-content: space-between; font-weight: 500; }
+
+/* Fotos de la ficha y estados de envío */
+.fotos { display: flex; flex-direction: column; gap: 8px; }
+.fotos-rejilla { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.foto-celda { position: relative; aspect-ratio: 1; border-radius: var(--r-xl); overflow: hidden; background: var(--hoja); border: 1px solid var(--linea); }
+.foto-mini { display: block; width: 100%; height: 100%; padding: 0; }
+.foto-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.foto-quitar { position: absolute; top: 4px; right: 4px; width: var(--tap); height: var(--tap); background: color-mix(in srgb, var(--tarjeta) 85%, transparent); border-radius: 999px; }
+.fotos-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.fotos-acciones .btn { min-height: var(--tap); padding: 4px 14px; }
+.foto-grande { display: block; width: 100%; max-height: 70vh; object-fit: contain; border-radius: var(--r-xl); }
+.fichas-envio { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fichas-envio .btn { min-height: var(--tap); padding: 4px 12px; }
+.chip-estado.pendiente { background: color-mix(in srgb, var(--acento-tinta) 15%, transparent); color: var(--acento-tinta); }
+.chip-estado.enviada { background: var(--acento); color: var(--acento-sobre); }
+.chip-estado.rechazada { background: color-mix(in srgb, var(--coral) 15%, transparent); color: var(--coral); }
+
+/* Cámara de la app (fotos con sello) */
+.camara { position: fixed; inset: 0; z-index: 58; background: #000; color: #fff; display: flex; flex-direction: column; }
+.camara-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.camara-cab { position: relative; display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 12px; }
+.camara-cerrar { width: var(--tap); height: var(--tap); display: grid; place-items: center; border-radius: 999px; background: rgba(0, 0, 0, 0.45); color: #fff; }
+.camara-rumbo { color: #fff; padding: 8px 14px; border-radius: 999px; background: rgba(0, 0, 0, 0.45); font-size: 14px; }
+.camara-pie { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 28px); }
+.camara-disparador { width: 76px; height: 76px; border-radius: 999px; background: #fff; border: 5px solid rgba(255, 255, 255, 0.45); background-clip: padding-box; }
+.camara-disparador:disabled { opacity: 0.5; }
+.camara-mensaje { position: relative; margin: auto 24px; padding: 20px; border-radius: var(--r-2xl); background: rgba(0, 0, 0, 0.6); display: flex; flex-direction: column; gap: 16px; align-items: center; text-align: center; font-size: 14px; }
+.camara-mensaje .btn { min-height: var(--tap); }
+@media (hover: hover) { .camara-cerrar:hover { background: rgba(0, 0, 0, 0.65); } }

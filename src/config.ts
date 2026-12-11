@@ -28,6 +28,33 @@ export const FORMULARIOS = {
   autoguardadoMs: 400,
   /** Zoom mínimo al ir al punto de una ficha. */
   zoomAlAbrir: 17,
+  /** Mínimo entre envíos automáticos de fichas (al volver la red o la app). Tras completar una ficha se envía enseguida. */
+  envioMinEntreVueltasMs: 30_000,
   /** Mínimo entre descargas automáticas de formularios (ms). */
   descargaMinEntreVueltasMs: 60_000,
+} as const;
+
+/** Fotos de las fichas. La API admite JPEG de hasta 6 MB y 30 por registro, y un cuerpo de hasta 40 MB (las fotos viajan en base64, +33 %). */
+export const FOTOS = {
+  /** Lado mayor máximo, en píxeles (una cámara de 12 MP, 4000×3000, queda en 2560×1920). */
+  maxLado: 2560,
+  /** Calidad JPEG de partida. */
+  calidad: 0.85,
+  /** Se recomprime (menos calidad y, si hace falta, menos píxeles) hasta quedar por debajo de este tamaño, en bytes. */
+  maxBytes: 1_500_000,
+  maxPorRegistro: 30,
+  /** Suma máxima de las fotos de una ficha, en bytes (para que el envío, con base64, quepa en los 40 MB de la API). */
+  maxBytesFicha: 28_000_000,
+  /** Sello impreso en las fotos hechas con la cámara de la app (más adelante, configurable por el usuario). */
+  sello: {
+    activo: true,
+    /** Líneas de texto, de arriba abajo: id (del control), cuadricula, fechaHora, coordenadas. */
+    campos: ['id', 'cuadricula', 'fechaHora', 'coordenadas'] as readonly string[],
+    /** Minimapa a la izquierda con el punto y la flecha del rumbo. */
+    minimapa: true,
+    /** Lado del minimapa sobre el terreno, en metros. */
+    minimapaMetros: 250,
+    /** Segundos máximos para bajar el fondo del minimapa (sin conexión se dibuja sin fondo). */
+    minimapaEsperaMs: 6000,
+  },
 } as const;
