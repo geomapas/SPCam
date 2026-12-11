@@ -313,6 +313,8 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios }): EditorFi
       valor: fila ? fila.valores[codigo] : reg.valores[codigo],
       clave,
       error: errorDe(clave),
+      // Bloque «Fotos» (una sola pregunta de foto, fuera de filas): el título del bloque ya lo dice.
+      sinEtiqueta: !fila && b.preguntas.length === 1 && e.pregunta.tipo_respuesta === 'FOTO',
       alCambiar: (v, tecleo) => poner(b, fila, codigo, v, tecleo),
       fotos:
         e.pregunta.tipo_respuesta === 'FOTO'

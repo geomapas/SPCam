@@ -90,6 +90,8 @@ Códigos de bloque en la base de datos: `IDENTIFICACION`, `HABITAT`, `PRESENCIA`
 ## 4b. Ficha de la campaña — `LANGOSTA_2026`, versión 2 (la única en uso)
 Procede del formulario de KoboToolbox «LANGOSTA 2026». La v1 lo reproducía tal cual (densidad elegida por clases) y queda **retirada**. La v2 mantiene lo de Kobo, quita lo que no está en él (hábitat y temperatura) y **sustituye la clase de densidad elegida a mano por el recuento de animales en 20 m² con la densidad calculada** (lo que ya tenía la ficha de saltamontes). Decidido el 8-12-2026; el formulario aún no es definitivo y cada cambio será una versión nueva.
 
+**v4 (`db/015`, 11-12-2026): un único cajón de fotos.** Desaparecen las preguntas de foto sueltas (`foto_pasto`, `especie_otro_foto`, `mantodeos_foto`) y se añade el bloque `FOTOS` («Fotos», justo antes de `OBSERVACIONES`) con una sola pregunta `fotos` (FOTO, opcional, sin fila). Los registros hechos con la v3 conservan sus fotos con los códigos de pregunta antiguos; el exportador (aún por hacer) deberá tratar ambos casos.
+
 Datos automáticos del registro (no se preguntan): ubicación (lat, lon, altitud, precisión), técnico (por el login), fecha y hora. La **UTM** no se guarda: se calcula al exportar desde lat/lon.
 
 **Bloque `IDENTIFICACION`:** `cuadricula` — TEXTO, obligatoria.

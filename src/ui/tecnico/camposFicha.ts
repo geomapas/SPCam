@@ -27,6 +27,8 @@ export interface OpcionesCampo {
   /** Identifica el campo (bloque|fila|pregunta): sirve para devolverle el foco y para actualizar los calculados. */
   clave: string;
   error?: string;
+  /** El título de la sección ya dice lo que es el campo (p. ej. el bloque «Fotos»): no se repite la etiqueta. */
+  sinEtiqueta?: boolean;
   /** `tecleo` = el usuario está escribiendo: no hace falta repintar si no cambia lo que se ve. */
   alCambiar(v: Valor, tecleo: boolean): void;
   /** Solo en preguntas FOTO: las fotos de esta pregunta (y fila) y cómo añadirlas o quitarlas. */
@@ -232,19 +234,19 @@ function campoFotos(o: OpcionesCampo): HTMLElement {
   }
   const llena = f.total >= FOTOS.maxPorRegistro;
   const acciones = el('div', 'fotos-acciones');
-  const bCam = el('button', 'btn btn-suave btn-mini');
+  const bCam = el('button', 'btn btn-foto');
   bCam.type = 'button';
   bCam.disabled = llena;
-  bCam.insertAdjacentHTML('beforeend', iconoCamara(16));
+  bCam.insertAdjacentHTML('beforeend', iconoCamara(20));
   bCam.append(el('span', undefined, 'Hacer foto'));
   bCam.addEventListener('click', () => {
     bCam.disabled = true;
     void f.hacerFoto();
   });
-  const bGal = el('button', 'btn btn-suave btn-mini');
+  const bGal = el('button', 'btn btn-foto');
   bGal.type = 'button';
   bGal.disabled = llena;
-  bGal.insertAdjacentHTML('beforeend', iconoImagen(16));
+  bGal.insertAdjacentHTML('beforeend', iconoImagen(20));
   bGal.append(el('span', undefined, 'Galería'));
   const iGal = el('input');
   iGal.type = 'file';
@@ -269,7 +271,7 @@ export function crearCampo(o: OpcionesCampo): HTMLElement {
   const p = o.pregunta;
   const caja = el('div', `ficha-campo${o.error ? ' con-error' : ''}`);
   caja.dataset['clave'] = o.clave;
-  caja.append(el('div', 'campo-etiqueta', etiqueta(p)));
+  if (!o.sinEtiqueta) caja.append(el('div', 'campo-etiqueta', etiqueta(p)));
   if (p.ayuda) caja.append(el('div', 'nota', p.ayuda));
 
   switch (p.tipo_respuesta) {
