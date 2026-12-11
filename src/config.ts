@@ -26,6 +26,8 @@ export const FORMULARIOS = {
   superficieTransectoM2: 20,
   /** Retraso del guardado automático del borrador tras la última edición (ms). */
   autoguardadoMs: 400,
+  /** Zoom mínimo al ir al punto de una ficha. */
+  zoomAlAbrir: 17,
   /** Mínimo entre descargas automáticas de formularios (ms). */
   descargaMinEntreVueltasMs: 60_000,
 } as const;

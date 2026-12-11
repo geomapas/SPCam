@@ -33,6 +33,16 @@ export class GestorFormularios {
     private readonly origen: OrigenFormularios,
   ) {}
 
+  private readonly oyentes = new Set<() => void>();
+  /** Avisa cuando cambian las fichas guardadas (para refrescar listas y pinpoints). Devuelve la función para dejar de escuchar. */
+  suscribir(f: () => void): () => void {
+    this.oyentes.add(f);
+    return () => this.oyentes.delete(f);
+  }
+  private avisar(): void {
+    for (const f of this.oyentes) f();
+  }
+
   get nubeDisponible(): boolean {
     return this.origen.disponible;
   }
@@ -85,6 +95,7 @@ export class GestorFormularios {
   async nuevoRegistro(formulario: FormularioLocal): Promise<RegistroLocal> {
     const r = crearRegistroVacio(formulario.definicion as DefinicionFormulario, nuevoUid(), Date.now());
     await this.almacen.guardarRegistro(r);
+    this.avisar();
     return r;
   }
 
@@ -106,6 +117,7 @@ export class GestorFormularios {
     r.pendienteNube = true;
     if (opciones.esEdicion && r.estado === 'COMPLETO') r.estado = 'BORRADOR';
     await this.almacen.guardarRegistro(r);
+    this.avisar();
   }
 
   /** Recalcula los campos calculados y las filas mínimas de la ficha (sin guardar). */
@@ -113,7 +125,8 @@ export class GestorFormularios {
     recalcular(ind, r);
   }
 
-  borrarRegistro(id: string): Promise<void> {
-    return this.almacen.borrarRegistro(id);
+  async borrarRegistro(id: string): Promise<void> {
+    await this.almacen.borrarRegistro(id);
+    this.avisar();
   }
 }

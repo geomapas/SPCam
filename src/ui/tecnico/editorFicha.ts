@@ -33,6 +33,12 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto
   return e;
 }
 
+/** Cómo se llama cada fila de un bloque repetible (por defecto «Fila»). */
+const ROTULOS_FILA: Record<string, { uno: string; anadir: string; quitar: string }> = {
+  ESPECIES_LANGOSTA: { uno: 'Especie', anadir: 'Añadir especie', quitar: 'Quitar la especie' },
+};
+const rotuloFila = (bloque: string) => ROTULOS_FILA[bloque] ?? { uno: 'Fila', anadir: 'Añadir fila', quitar: 'Quitar la fila' };
+
 const claveDe = (bloque: string, filaUid: string | undefined, pregunta: string) => `${bloque}|${filaUid ?? ''}|${pregunta}`;
 
 /** Lo que se ve de la ficha: bloques, filas y preguntas visibles. Si cambia, hay que repintar. */
@@ -52,9 +58,9 @@ export interface EditorFicha {
   /** Abre una ficha para rellenarla. */
   abrir(registro: RegistroLocal, formulario: FormularioLocal): void;
   /** Se llama al completar una ficha (para refrescar la lista). */
-  alCompletar(f: () => void): void;
+  alCompletar(f: (r: RegistroLocal) => void): void;
   /** Se llama al cerrarse la ficha (por cualquier motivo, tras pedir el guardado). */
-  alCerrar(f: () => void): void;
+  alCerrar(f: (r: RegistroLocal | null) => void): void;
 }
 
 /** Hoja a pantalla casi completa con la ficha. Una sola, que se reutiliza. Se autoguarda: cerrar nunca pierde lo escrito. */
@@ -70,15 +76,16 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios }): EditorFi
   let mostrarErrores = false;
   let temporizador: number | null = null;
   let guardando: Promise<void> = Promise.resolve();
-  let alCompletar: () => void = () => undefined;
-  let alCerrarFicha: () => void = () => undefined;
+  let alCompletar: (r: RegistroLocal) => void = () => undefined;
+  let alCerrarFicha: (r: RegistroLocal | null) => void = () => undefined;
+  let ultima: RegistroLocal | null = null;
 
   const hoja = crearHoja({
     boton: aviso,
     titulo: 'Ficha de muestreo',
     alCerrar: () => {
       void guardarYa();
-      alCerrarFicha();
+      alCerrarFicha(ultima);
     },
   });
   const raiz = hoja.cuerpo.closest('.hoja');
@@ -236,8 +243,8 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios }): EditorFi
   function confirmarQuitarFila(b: BloqueDef, i: number): void {
     const ventana = abrirModal({
       etiqueta: b.titulo,
-      titulo: `¿Quitar la fila ${i + 1}?`,
-      contenido: el('p', 'nota', 'Se borrarán los datos de esa fila.'),
+      titulo: `¿${rotuloFila(b.codigo).quitar} ${i + 1}?`,
+      contenido: el('p', 'nota', 'Se borrarán los datos introducidos en ella.'),
       botones: [
         { texto: 'Cancelar' },
         {
@@ -306,6 +313,11 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios }): EditorFi
         if (input.checked) nuevas.add(op.codigo);
         else nuevas.delete(op.codigo);
         r.valores[m.codigo] = opciones.filter((x) => nuevas.has(x.codigo)).map((x) => x.codigo);
+        // Las observaciones compartidas se borran cuando ya no queda activo ninguno de los grupos a los que pertenecen.
+        for (const n of notas) {
+          const quedan = opciones.some((x) => nuevas.has(x.codigo) && n.codigo.toLowerCase().includes(x.codigo.toLowerCase()));
+          if (!quedan) r.valores[n.codigo] = null;
+        }
         cambio(true);
       });
       caja2.append(input, el('span', 'interruptor-pista'));
@@ -355,10 +367,10 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios }): EditorFi
       const tarjeta = el('div', 'ficha-fila');
       const cabFila = el('div', 'ficha-fila-cab');
       const rotulo = el('div', 'ficha-fila-titulo');
-      rotulo.append(el('span', 'chip-mono', `Fila ${i + 1}`), el('span', 'fila-sub', resumenFila(b, fila)));
+      rotulo.append(el('span', 'chip-mono', `${rotuloFila(b.codigo).uno} ${i + 1}`), el('span', 'fila-sub', resumenFila(b, fila)));
       const quitar = el('button', 'btn-icono peligro');
       quitar.type = 'button';
-      quitar.title = `Quitar la fila ${i + 1}`;
+      quitar.title = `${rotuloFila(b.codigo).quitar} ${i + 1}`;
       quitar.setAttribute('aria-label', quitar.title);
       quitar.innerHTML = iconoPapelera(16);
       quitar.addEventListener('click', () => confirmarQuitarFila(b, i));
@@ -373,7 +385,7 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios }): EditorFi
     anadir.type = 'button';
     anadir.disabled = !puedeAnadir;
     anadir.insertAdjacentHTML('beforeend', iconoMas(14));
-    anadir.append(el('span', undefined, 'Añadir fila'));
+    anadir.append(el('span', undefined, rotuloFila(b.codigo).anadir));
     anadir.addEventListener('click', () => {
       if (!reg || !ind) return;
       (reg.filas[b.codigo] ??= []).push(filaVacia(ind, b));
@@ -452,7 +464,7 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios }): EditorFi
         mostrarAviso('Ficha completada y guardada en el dispositivo.');
         reg = null; // evita que el cierre vuelva a guardarla como edición
         hoja.cerrar();
-        alCompletar();
+        alCompletar(r);
       },
       () => mostrarAviso('No se pudo guardar la ficha.', 'error'),
     );
@@ -467,6 +479,7 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios }): EditorFi
     },
     abrir(registro, formularioLocal) {
       reg = registro;
+      ultima = registro;
       formulario = formularioLocal;
       ind = indexar(formularioLocal.definicion);
       problemas = [];

@@ -21,7 +21,6 @@ const dock = montarDock();
 montarPanelAjustes({ boton: dock.botonAjustes });
 let medicion: HerramientaMedir | null = null; // se crea cuando existe el mapa
 montarPanelHerramientas({ boton: dock.botonHerramientas, alPulsar: { medir: () => medicion?.iniciar() } });
-montarPanelFichas({ boton: dock.botonControl });
 montarPanelUsuario({
   boton: botonUsuario,
   motivoBloqueo: () =>
@@ -31,6 +30,7 @@ montarPanelUsuario({
 const app = crearMapa(document.getElementById('mapa')!);
 if (botonUbicacion) montarBotonUbicacion({ boton: botonUbicacion, app });
 const mapa = app.map;
+montarPanelFichas({ boton: dock.botonControl, mapa });
 let proyectoActual: GestorProyecto | null = null;
 medicion = montarMedicion({ app, proyecto: () => proyectoActual });
 const trazaEnCurso = new Traza(mapa); // coral: el recorrido que se está grabando

@@ -1,9 +1,11 @@
+import L from 'leaflet';
 import { FORMULARIOS } from '@/config';
 import { crearGestorFormularios, idControl, type FormularioLocal, type GestorFormularios, type RegistroLocal } from '@/domain/formularios';
 import { puede } from '@/domain/permisos';
 import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoMas, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
+import { iconoPin } from '@/ui/shared/mapa';
 import { crearHoja } from '@/ui/shared/superficies';
 import { montarEditorFicha } from './editorFicha';
 
@@ -21,8 +23,8 @@ const fechaCorta = (t: number) =>
  * «Fichas de muestreo»: lista de las fichas guardadas en el dispositivo, botón para crear una nueva
  * (de los formularios asignados, ya descargados) y para actualizar los formularios desde la nube.
  */
-export function montarPanelFichas(opts: { boton: HTMLElement; gestor?: GestorFormularios }): void {
-  const { boton } = opts;
+export function montarPanelFichas(opts: { boton: HTMLElement; mapa: L.Map; gestor?: GestorFormularios }): void {
+  const { boton, mapa } = opts;
   const gestor = opts.gestor ?? crearGestorFormularios();
   const aviso = el('button'); // la hoja necesita un botón propio; el del dock lo gestionamos aquí (hay que comprobar el permiso)
   aviso.hidden = true;
@@ -37,13 +39,40 @@ export function montarPanelFichas(opts: { boton: HTMLElement; gestor?: GestorFor
   const raiz = el('div', 'fichas-lista');
   hoja.cuerpo.append(raiz);
 
-  editor.alCerrar(() => {
+  // Pinpoints: una chincheta por cada ficha con posición (ámbar = borrador, verde = completa). Al pulsarla se abre la ficha.
+  const pines = L.layerGroup().addTo(mapa);
+  function pintarPines(): void {
+    pines.clearLayers();
+    for (const r of registros) {
+      if (r.lat === null || r.lon === null) continue;
+      const color = r.estado === 'COMPLETO' ? 'var(--acento)' : 'var(--ambar)';
+      L.marker([r.lat, r.lon], { icon: iconoPin(color), title: idControl(r), keyboard: false })
+        .on('click', () => void abrirFicha(r))
+        .addTo(pines);
+    }
+  }
+  /** Acerca el mapa al punto de la ficha (sin alejarlo si ya está más cerca). */
+  function irA(r: RegistroLocal): void {
+    if (r.lat === null || r.lon === null) return;
+    mapa.setView([r.lat, r.lon], Math.max(mapa.getZoom(), FORMULARIOS.zoomAlAbrir));
+  }
+
+  // Al cerrar la ficha sin completarla se vuelve a la lista; al completarla se cierra todo y se ve la chincheta en el mapa.
+  editor.alCerrar((r) => {
+    if (r) irA(r);
     hoja.abrir();
     void refrescar();
   });
+  editor.alCompletar((r) => {
+    hoja.cerrar();
+    irA(r);
+  });
+  gestor.suscribir(() => void refrescar());
+  void refrescar();
 
   async function refrescar(): Promise<void> {
     [formularios, registros] = await Promise.all([gestor.formulariosDisponibles(), gestor.listarRegistros()]);
+    pintarPines();
     pintar();
   }
 
@@ -79,6 +108,7 @@ export function montarPanelFichas(opts: { boton: HTMLElement; gestor?: GestorFor
       mostrarAviso('Falta la versión del formulario con la que se hizo esta ficha. Actualiza los formularios con conexión.', 'error');
       return;
     }
+    irA(r);
     editor.abrir(r, f);
   }
 

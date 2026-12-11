@@ -158,7 +158,12 @@ export function validar(ind: Indice, reg: RegistroLocal): Problema[] {
     if (!bloqueVisible(ind, reg, b.codigo)) continue;
     if (!b.repetible) {
       for (const p of b.preguntas) {
-        if (preguntaVisible(ind, reg, p.codigo)) salida.push(...problemasDe(p, reg.valores[p.codigo], { bloque: b.codigo }));
+        if (!preguntaVisible(ind, reg, p.codigo)) continue;
+        salida.push(...problemasDe(p, reg.valores[p.codigo], { bloque: b.codigo }));
+        // Un grupo activado (pregunta de opción múltiple que depende de otra) exige marcar al menos una opción.
+        if (p.tipo_respuesta === 'OPCION_MULTIPLE' && p.condicion && valorVacio(reg.valores[p.codigo])) {
+          salida.push({ bloque: b.codigo, pregunta: p.codigo, mensaje: 'Marca al menos una especie' });
+        }
       }
       continue;
     }

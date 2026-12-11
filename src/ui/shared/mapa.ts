@@ -52,7 +52,7 @@ const estiloCapa = (color: string, relleno: string, opacidad: number) => (f?: Fe
     : { color, weight: 2, opacity: 0.95, fillColor: relleno, fillOpacity: opacidad };
 
 /** Chincheta de GEOmapas (misma forma), con el color de la capa. */
-const iconoPin = (color: string) =>
+export const iconoPin = (color: string) =>
   L.divIcon({
     html: `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="30" viewBox="0 0 22 30"><path d="M11 0C4.925 0 0 4.925 0 11c0 7.333 11 19 11 19s11-11.667 11-19C22 4.925 17.075 0 11 0z" fill="${color}" stroke="white" stroke-width="1.5"/><circle cx="11" cy="11" r="4.5" fill="white" opacity="0.85"/></svg>`,
     className: '',
