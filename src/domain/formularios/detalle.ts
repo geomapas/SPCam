@@ -124,3 +124,44 @@ export function etiquetaRegistro(r: { id: string; fecha_hora: string; nombre_pun
   const dos = (n: number): string => String(n).padStart(2, '0');
   return `${d.getFullYear()}${dos(d.getMonth() + 1)}${dos(d.getDate())}-${r.id.replace(/-/g, '').slice(0, 4).toUpperCase()}`;
 }
+
+/** Una especie observada, para la minitabla de la pestaña Datos. */
+export interface FilaEspecie {
+  grupo: string;
+  especie: string;
+  estadio: string;
+  individuos: string;
+  densidad: string;
+}
+
+/**
+ * Las especies observadas en un registro: las de saltamontes/langosta (con estadio, individuos y densidad) y las de los demás
+ * grupos (solo se marca que están: sin cifras, van con «—»).
+ */
+export function especiesObservadas(bloques: BloqueDetalle[]): FilaEspecie[] {
+  const filas: FilaEspecie[] = [];
+  const valor = (campos: CampoDetalle[], codigo: string): string => campos.find((c) => c.codigo === codigo)?.valor ?? '—';
+  for (const b of bloques) {
+    if (b.codigo === 'ESPECIES_LANGOSTA') {
+      for (const f of b.filas) {
+        filas.push({
+          grupo: 'Saltamontes',
+          especie: valor(f.campos, 'especie'),
+          estadio: valor(f.campos, 'estadio'),
+          individuos: valor(f.campos, 'animales_20m2'),
+          densidad: valor(f.campos, 'densidad_fila_ind_m2'),
+        });
+      }
+    } else if (b.codigo === 'OTRAS_ESPECIES') {
+      for (const f of b.filas) {
+        for (const c of f.campos) {
+          if (!c.items || c.codigo === 'grupos_otras_especies') continue;
+          const t = c.texto.replace(/^Especies de /i, '');
+          const grupo = t.charAt(0).toUpperCase() + t.slice(1);
+          for (const it of c.items) filas.push({ grupo, especie: it, estadio: '—', individuos: '—', densidad: '—' });
+        }
+      }
+    }
+  }
+  return filas;
+}

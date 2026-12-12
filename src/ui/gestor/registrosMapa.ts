@@ -45,7 +45,12 @@ interface Filtros {
  * los filtros con la lista y, al elegir uno (en el mapa o en la lista), su ficha con las respuestas, las fotos y las áreas
  * dibujadas por especie (que también se pintan en el mapa).
  */
-export function montarRegistrosMapa(opts: { app: MapaApp; panel: PanelLateral; detalle: PanelLateral; fijarFiltrosActivos: (n: number) => void }): void {
+export function montarRegistrosMapa(opts: {
+  app: MapaApp;
+  panel: PanelLateral;
+  detalle: PanelLateral;
+  fijarFiltrosActivos: (n: number) => void;
+}): { abrirRegistro(id: string): void } {
   const { app, panel, detalle } = opts;
   const mapa = app.map;
 
@@ -349,6 +354,7 @@ export function montarRegistrosMapa(opts: { app: MapaApp; panel: PanelLateral; d
       registros = r.registros;
       truncado = r.truncado;
       ultimaCarga = new Date();
+      if (seleccion && !registros.some((r) => r.id === seleccion!.id)) volver(); // el que se miraba ya no existe (borrado)
       pintarPines(visibles());
       if (primeraVez || manual) {
         // Al abrir, el mapa se acerca a los registros; al actualizar a mano, solo si no se está mirando uno
@@ -367,4 +373,7 @@ export function montarRegistrosMapa(opts: { app: MapaApp; panel: PanelLateral; d
 
   pintarPanel();
   void cargar(false);
+  // Cambios hechos en la pestaña Datos (borrar, validar…): se recarga la lista y las chinchetas
+  window.addEventListener('spcam:registros-cambiados', () => void cargar(false));
+  return { abrirRegistro: (id) => void seleccionar(id) };
 }

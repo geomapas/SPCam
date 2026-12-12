@@ -613,3 +613,29 @@ export async function borrarRegistro(id: string, usuario: UsuarioActual, log: (m
   log(`Registro borrado: ${id} por ${usuario.email}`);
   return { tipo: 'ok' };
 }
+
+/**
+ * Cambia el estado de varios registros a la vez (solo el gestor): COMPLETO → VALIDADO (validar) o VALIDADO → COMPLETO (reabrir).
+ * Los que no están en el estado de partida (p. ej. un borrador) o están borrados se ignoran. Devuelve cuántos cambió.
+ */
+export async function cambiarEstado(
+  ids: string[],
+  estado: 'VALIDADO' | 'COMPLETO',
+  usuario: UsuarioActual,
+  log: (mensaje: string) => void,
+): Promise<{ tipo: 'ok'; actualizados: number } | { tipo: 'prohibido' }> {
+  if (!esGestor(usuario)) {
+    log(`Cambio de estado denegado: ${usuario.email} no es gestor`);
+    return { tipo: 'prohibido' };
+  }
+  const desde = estado === 'VALIDADO' ? 'COMPLETO' : 'VALIDADO';
+  const filas = await consultar<{ n: number }>(
+    `UPDATE dbo.SPCMTREGIS SET estado = @hasta, modificado_en = SYSUTCDATETIME()
+     WHERE eliminado_en IS NULL AND estado = @desde AND id_registro IN (SELECT CAST([value] AS uniqueidentifier) FROM OPENJSON(@ids));
+     SELECT @@ROWCOUNT AS n;`,
+    { ids: JSON.stringify(ids), desde, hasta: estado },
+  );
+  const n = filas[0]?.n ?? 0;
+  log(`Estado ${desde} → ${estado}: ${n} registros por ${usuario.email}`);
+  return { tipo: 'ok', actualizados: n };
+}

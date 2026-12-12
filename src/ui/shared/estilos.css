@@ -737,3 +737,35 @@ button.fila { width: 100%; text-align: left; }
 /* Ficha web: valor + botón «Ver» del área */
 .det-valor-fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .det-ver { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; }
+
+/* Pestaña Datos: tabla de controles */
+.datos-tarjeta { display: flex; flex-direction: column; gap: 12px; }
+.datos-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.datos-barra .campo-texto { width: auto; min-width: 150px; }
+.datos-buscar { flex: 1 1 220px; }
+.datos-acciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.datos-contador { margin-right: auto; }
+.datos-acciones .btn { display: inline-flex; align-items: center; gap: 6px; }
+.datos-tabla-marco { overflow-x: auto; border: 1px solid var(--linea); border-radius: var(--r-xl); }
+.datos-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+.datos-tabla th, .datos-tabla td { padding: 8px 12px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--linea); }
+.datos-tabla tbody tr:last-child td { border-bottom: 0; }
+.datos-tabla th { position: sticky; top: 0; background: var(--tarjeta); font-size: 11px; font-weight: 600; color: var(--suave); }
+.datos-tabla .num { text-align: right; font-variant-numeric: tabular-nums; }
+.datos-orden { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.datos-fila-acciones { display: flex; gap: 2px; justify-content: flex-end; }
+@media (hover: hover) { .datos-tabla tbody tr:hover { background: var(--tarjeta); } .datos-orden:hover { color: var(--texto); } }
+
+/* Datos: grupos observados y minitabla de especies */
+.datos-observado { display: flex; align-items: center; gap: 6px; }
+.datos-flecha { width: 28px; height: 28px; }
+.datos-flecha svg { transition: transform .15s; }
+.datos-flecha[aria-expanded="true"] svg { transform: rotate(90deg); }
+.datos-detalle > td { padding: 0 !important; background: var(--tarjeta); }
+.datos-mini { padding: 8px 12px 12px 48px; }
+.datos-mini-tabla { background: var(--hoja); border: 1px solid var(--linea); border-radius: var(--r-xl); overflow: hidden; width: auto; min-width: 60%; }
+.datos-mini-tabla th { position: static; }
+.datos-mini-tabla tbody tr:last-child td { border-bottom: 0; }
+.datos-mini-tabla th, .datos-mini-tabla td { white-space: normal; }
+.datos-observado span { white-space: normal; max-width: 200px; }
+.g-pagina.datos-pagina { max-width: min(1440px, 100%); }

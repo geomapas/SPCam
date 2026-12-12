@@ -125,6 +125,7 @@ export function montarEscritorio(): Escritorio {
       for (const el of els) el.hidden = clave !== id;
     }
     for (const [clave, b] of botones) b.setAttribute('aria-pressed', String(clave === id));
+    window.dispatchEvent(new CustomEvent('spcam:pestana', { detail: id })); // las vistas que cargan datos lo usan para cargar al abrirse
     try {
       history.replaceState(null, '', `#${id}`);
     } catch {

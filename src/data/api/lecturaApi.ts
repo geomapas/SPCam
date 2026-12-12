@@ -19,6 +19,8 @@ export interface ResumenRegistro {
   fotos: number;
   animales_total: number | null;
   densidad_ind_m2: number | null;
+  /** Grupos observados (códigos): SALTAMONTES, AVES, REPTILES… */
+  grupos: string[];
 }
 
 export interface FotoNube {
@@ -59,6 +61,27 @@ export async function listarRegistros(): Promise<{ registros: ResumenRegistro[];
     return await apiLlamar<{ registros: ResumenRegistro[]; truncado: boolean }>('GET', '/registros', undefined, 60_000);
   } catch (e) {
     throw traducir(e, 'los registros');
+  }
+}
+
+/** Valida (COMPLETO → VALIDADO) o reabre (VALIDADO → COMPLETO) varios registros. Devuelve cuántos cambió. Solo el gestor. */
+export async function cambiarEstadoRegistros(ids: string[], estado: 'VALIDADO' | 'COMPLETO'): Promise<number> {
+  try {
+    return (await apiLlamar<{ actualizados: number }>('POST', '/registros/estado', { ids, estado }, 60_000)).actualizados;
+  } catch (e) {
+    if (e instanceof SinAcceso) throw new Error('Solo un gestor puede validar registros.');
+    if (e instanceof ErrorRed) throw new Error('Sin conexión con el servidor.');
+    throw new Error('No se pudo cambiar el estado.');
+  }
+}
+
+/** Borra un registro de la nube (borrado lógico). Lo puede hacer el gestor o el técnico que lo creó. */
+export async function borrarRegistroNube(id: string): Promise<void> {
+  try {
+    await apiLlamar<unknown>('DELETE', `/registros/${id}`, undefined, 60_000);
+  } catch (e) {
+    if (e instanceof ErrorApi && e.status === 404) return; // ya no estaba
+    throw new Error('No se pudo borrar el registro.');
   }
 }
 

@@ -90,3 +90,9 @@ Las fichas se pintan a partir de la definición descargada del formulario (bloqu
 - Borrar una ficha enviada en la app anota un borrado pendiente (tabla local `borrados`) y se comunica a la nube con `DELETE /api/registros/{id}`.
 - Ficha web: sin «Centrar en el mapa»; cada área afectada lleva un botón «Ver» que la resalta en el mapa (pulsar otra vez la suelta). Se ocultan los bloques RESUMEN y PRESENCIA; «Otras especies» sale como un bloque por grupo (cajetín gris) y las observaciones en su cajetín, sin etiqueta repetida.
 - App del técnico: abrir una ficha y cerrarla sin tocar nada no la guarda (una ficha completa no vuelve a borrador).
+
+## Web del gestor: pestaña Datos
+- Tabla con una fila por control (punto, fecha, técnico, estado, grupos observados con flecha que despliega la minitabla de especies, individuos, densidad, fotos, enviada), ordenable por columna, con búsqueda, filtros de estado, técnico y fechas.
+- Acciones por fila: abrir en el mapa, validar / reabrir y borrar (con confirmación). Sobre lo filtrado: «Validar los N filtrados» (solo pasan las Completas) y «Exportar CSV» (separador «;», coma decimal y BOM para Excel).
+- Se comunica con el mapa por eventos de ventana: `spcam:abrir-registro` y `spcam:registros-cambiados`.
+- Pendiente (fase 2): editar valores desde la web.

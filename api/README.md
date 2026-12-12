@@ -15,6 +15,7 @@ Modelo de programación v4. Cada fichero de `src/functions/` registra un endpoin
 | `GET /api/registros/{id}/fotos/{idFoto}` | El JPEG de una foto (por la API, no por enlace directo a Storage; la ruta sale de la base de datos). 404 si la foto no es de ese registro o no se puede ver | `ver_pestana_mapa` |
 | `PUT /api/registros/{id}` | Crea o actualiza un registro COMPLETO (respuestas y fotos) **en una sola operación, todo o nada**; idempotente por UUID. Ver «Contrato de `PUT /api/registros/{id}`» | permiso `rellenar_formularios` + formulario asignado (o registro propio) |
 | `DELETE /api/registros/{id}` | Borra un registro (borrado lógico: `eliminado_en` en registro, respuestas y fotos; los archivos de Storage se conservan). Idempotente: ya borrado → 204; no existe o es de otro → 404 | permiso `rellenar_formularios`; gestor, o el técnico dueño (un técnico no borra uno VALIDADO) |
+| `POST /api/registros/estado` | Valida (COMPLETO → VALIDADO) o reabre (VALIDADO → COMPLETO) varios registros. Cuerpo `{ ids: [uuid…] (máx. 5000), estado }` → `{ actualizados }`. Se ignoran los que no están en el estado de partida | permiso `ver_pestana_datos` y rol gestor |
 | `POST /api/capas/{id}/compartir` | Da una COPIA de una capa propia a cada usuario dado de alta: `{ "correos": [...] }`. La copia es del destinatario y no depende de la original | `compartir_capas_proyecto` |
 
 ## Contrato de `PUT /api/registros/{id}`

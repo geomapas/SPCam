@@ -1,7 +1,7 @@
 import { app, type HttpRequest, type HttpResponseInit } from '@azure/functions';
 import { protegida } from '../auth/sesion';
 import { archivoDeFoto, detalleRegistro, listarRegistros } from '../domain/lectura';
-import { borrarRegistro, esUuid, guardarRegistro, MAX_BYTES_REGISTRO } from '../domain/registros';
+import { borrarRegistro, cambiarEstado, esUuid, guardarRegistro, MAX_BYTES_REGISTRO } from '../domain/registros';
 
 const SIN_CACHE = { 'Cache-Control': 'no-store' };
 const fallo = (status: number, error: string): HttpResponseInit => ({ status, headers: SIN_CACHE, jsonBody: { error } });
@@ -117,5 +117,27 @@ app.http('registrosBorrar', {
       case 'no_encontrada':
         return fallo(404, 'no_encontrada');
     }
+  }),
+});
+
+/**
+ * POST /api/registros/estado — valida o reabre varios registros a la vez (solo el gestor).
+ * Cuerpo: { ids: [uuid, …] (máx. 5000), estado: 'VALIDADO' | 'COMPLETO' }. Respuesta: { actualizados }.
+ * Exige «ver_pestana_datos» (la pestaña desde la que se hace) y además ser gestor.
+ */
+app.http('registrosEstado', {
+  methods: ['POST'],
+  authLevel: 'anonymous',
+  route: 'registros/estado',
+  handler: protegida('ver_pestana_datos', async (p, c, u) => {
+    const cuerpo = await cuerpoJson(p, 400_000);
+    const o = cuerpo && typeof cuerpo === 'object' ? (cuerpo as Record<string, unknown>) : null;
+    const ids = o?.['ids'];
+    const estado = o?.['estado'];
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > 5000 || !ids.every(esUuid)) return fallo(400, 'peticion_no_valida');
+    if (estado !== 'VALIDADO' && estado !== 'COMPLETO') return fallo(400, 'peticion_no_valida');
+    const r = await cambiarEstado(ids.map((i) => i.toLowerCase()), estado, u, (m) => c.warn(m));
+    if (r.tipo === 'prohibido') return fallo(403, 'prohibido');
+    return { status: 200, headers: SIN_CACHE, jsonBody: { actualizados: r.actualizados } };
   }),
 });

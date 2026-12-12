@@ -25,6 +25,8 @@ export interface ResumenRegistro {
   fotos: number;
   animales_total: number | null;
   densidad_ind_m2: number | null;
+  /** Grupos observados (códigos): SALTAMONTES si hay especies de saltamontes/langosta y los grupos marcados en «otras especies». */
+  grupos: string[];
 }
 
 interface FilaResumen {
@@ -41,6 +43,8 @@ interface FilaResumen {
   fotos: number;
   animales_total: number | null;
   densidad_ind_m2: number | null;
+  hay_saltamontes: number | null;
+  otros_grupos: string | null;
 }
 
 /** Registros visibles (sin los eliminados), los más recientes primero, hasta MAX_LISTA. */
@@ -50,7 +54,10 @@ export async function listarRegistros(u: UsuarioActual): Promise<{ registros: Re
             r.lat, r.lon, r.estado, r.enviado_en,
             (SELECT COUNT(*) FROM dbo.SPCMTFOTOS f WHERE f.id_registro = r.id_registro AND f.eliminado_en IS NULL) AS fotos,
             (SELECT TOP 1 x.valor_numero FROM dbo.SPCMTRESPU x WHERE x.id_registro = r.id_registro AND x.pregunta = N'animales_total' AND x.eliminado_en IS NULL) AS animales_total,
-            (SELECT TOP 1 x.valor_numero FROM dbo.SPCMTRESPU x WHERE x.id_registro = r.id_registro AND x.pregunta = N'densidad_ind_m2' AND x.eliminado_en IS NULL) AS densidad_ind_m2
+            (SELECT TOP 1 x.valor_numero FROM dbo.SPCMTRESPU x WHERE x.id_registro = r.id_registro AND x.pregunta = N'densidad_ind_m2' AND x.eliminado_en IS NULL) AS densidad_ind_m2,
+            (SELECT TOP 1 1 FROM dbo.SPCMTRESPU x WHERE x.id_registro = r.id_registro AND x.pregunta = N'especie' AND x.eliminado_en IS NULL) AS hay_saltamontes,
+            (SELECT STRING_AGG(CAST(x.valor_opcion AS nvarchar(max)), N',') FROM dbo.SPCMTRESPU x WHERE x.id_registro = r.id_registro
+                AND x.pregunta = N'grupos_otras_especies' AND x.eliminado_en IS NULL AND x.valor_opcion IS NOT NULL AND x.valor_opcion <> N'NINGUNA') AS otros_grupos
        FROM dbo.SPCMTREGIS r
       WHERE r.eliminado_en IS NULL AND (@todos = 1 OR r.tecnico_email = @email)
       ORDER BY r.fecha_hora DESC`,
@@ -73,6 +80,7 @@ export async function listarRegistros(u: UsuarioActual): Promise<{ registros: Re
       fotos: f.fotos,
       animales_total: f.animales_total,
       densidad_ind_m2: f.densidad_ind_m2,
+      grupos: [...(f.hay_saltamontes ? ['SALTAMONTES'] : []), ...(f.otros_grupos ? f.otros_grupos.split(',') : [])],
     })),
   };
 }
@@ -95,7 +103,7 @@ export interface FotoLeida {
   orientacion_grados: number | null;
 }
 export interface DetalleRegistro {
-  registro: Omit<ResumenRegistro, 'fotos' | 'animales_total' | 'densidad_ind_m2'> & { altitud_m: number | null; precision_m: number | null; modificado_en: string };
+  registro: Omit<ResumenRegistro, 'fotos' | 'animales_total' | 'densidad_ind_m2' | 'grupos'> & { altitud_m: number | null; precision_m: number | null; modificado_en: string };
   respuestas: RespuestaLeida[];
   fotos: FotoLeida[];
   /** Definición congelada de la versión con la que se hizo el registro: etiquetas de preguntas y de opciones. */
