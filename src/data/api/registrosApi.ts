@@ -6,6 +6,17 @@ import { apiLlamar, ErrorApi, ErrorRed, SinAcceso, SinSesion } from './cliente';
 /** Envío de una ficha completa (respuestas y fotos) a la API: PUT /api/registros/{id}. Idempotente por UUID. */
 export const registrosApi: DestinoRegistros = {
   disponible: loginConfigurado,
+  async borrar(id: string) {
+    try {
+      await apiLlamar('DELETE', `/registros/${id}`);
+    } catch (e) {
+      if (e instanceof ErrorRed) throw new ErrorEnvio('Sin conexión con el servidor.', true);
+      if (e instanceof SinSesion) throw new ErrorEnvio('La sesión ha caducado. Cierra sesión y vuelve a entrar.', true);
+      if (e instanceof ErrorApi && e.status === 404) return; // ya no existe en la nube: hecho
+      if (e instanceof ErrorApi && (e.status >= 500 || e.status === 429 || e.status === 408)) throw new ErrorEnvio('El servidor no respondió bien.', true);
+      throw new ErrorEnvio('El servidor no permitió borrar la ficha.', false);
+    }
+  },
   async enviar(id: string, cuerpo: CuerpoRegistro) {
     try {
       // Con fotos el cuerpo es grande y la base gratuita puede tardar en despertar: se espera hasta 2 minutos la respuesta.

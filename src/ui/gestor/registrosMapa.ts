@@ -45,10 +45,9 @@ interface Filtros {
  * los filtros con la lista y, al elegir uno (en el mapa o en la lista), su ficha con las respuestas, las fotos y las áreas
  * dibujadas por especie (que también se pintan en el mapa).
  */
-export function montarRegistrosMapa(opts: { app: MapaApp; panel: PanelLateral; fijarFiltrosActivos: (n: number) => void }): void {
-  const { app, panel } = opts;
+export function montarRegistrosMapa(opts: { app: MapaApp; panel: PanelLateral; detalle: PanelLateral; fijarFiltrosActivos: (n: number) => void }): void {
+  const { app, panel, detalle } = opts;
   const mapa = app.map;
-  const tituloPanel = panel.elemento.querySelector<HTMLElement>('.g-panel-titulo-texto')!;
 
   const pines = L.layerGroup().addTo(mapa);
   const areas = L.layerGroup().addTo(mapa);
@@ -95,7 +94,7 @@ export function montarRegistrosMapa(opts: { app: MapaApp; panel: PanelLateral; f
   }
   /** Encuadra sin que el panel abierto (a la derecha) tape lo encuadrado. */
   function encajar(caja: L.LatLngBounds, maxZoom: number, margen: number): void {
-    const derecha = panel.abierta ? PANEL_ANCHO + margen : margen;
+    const derecha = panel.abierta || detalle.abierta ? PANEL_ANCHO + margen : margen;
     mapa.fitBounds(caja, { paddingTopLeft: [margen, margen], paddingBottomRight: [derecha, margen], maxZoom, animate: false });
   }
   function pintarAreas(d: DetalleNube | null): void {
@@ -126,7 +125,7 @@ export function montarRegistrosMapa(opts: { app: MapaApp; panel: PanelLateral; f
   function centrar(r: ResumenRegistro | DetalleNube['registro']): void {
     if (r.lat === null || r.lon === null) return;
     mapa.setView([r.lat, r.lon], Math.max(mapa.getZoom(), FORMULARIOS.zoomAlAbrir), { animate: false });
-    if (panel.abierta) mapa.panBy([PANEL_ANCHO / 2, 0], { animate: false }); // el punto queda en el centro de lo que se ve, no tapado por el panel
+    if (panel.abierta || detalle.abierta) mapa.panBy([PANEL_ANCHO / 2, 0], { animate: false }); // el punto queda en el centro de lo que se ve, no tapado por el panel
   }
 
   // ── Panel ──
@@ -135,7 +134,12 @@ export function montarRegistrosMapa(opts: { app: MapaApp; panel: PanelLateral; f
     seleccion?.vista?.liberar();
     seleccion = null;
     areas.clearLayers();
+    detalle.cuerpo.replaceChildren();
   }
+  // La X de la ficha la cierra y deja el mapa limpio (sin las áreas de ese registro)
+  detalle.alCambiar((abierto) => {
+    if (!abierto && seleccion) limpiarSeleccion();
+  });
 
   async function seleccionar(id: string): Promise<void> {
     const mia = ++numeroPeticion;
@@ -143,8 +147,8 @@ export function montarRegistrosMapa(opts: { app: MapaApp; panel: PanelLateral; f
     const resumen = registros.find((r) => r.id === id);
     seleccion = { id, detalle: null, error: null, vista: null };
     if (resumen) centrar(resumen);
-    panel.abrir();
-    pintarPanel();
+    detalle.abrir();
+    pintarDetalle();
     try {
       const d = await detalleRegistro(id);
       if (mia !== numeroPeticion || !seleccion) return;
@@ -156,19 +160,21 @@ export function montarRegistrosMapa(opts: { app: MapaApp; panel: PanelLateral; f
       if (mia !== numeroPeticion || !seleccion) return;
       seleccion.error = e instanceof Error ? e.message : 'No se pudo cargar el registro.';
     }
-    pintarPanel();
+    pintarDetalle();
   }
 
   function volver(): void {
     limpiarSeleccion();
-    pintarPanel();
+    detalle.cerrar();
   }
 
   function pintarDetalle(): void {
-    tituloPanel.textContent = 'Registro';
-    const s = seleccion!;
+    const s = seleccion;
+    detalle.cuerpo.replaceChildren();
+    if (!s) return;
     if (s.vista) {
-      panel.cuerpo.append(s.vista.elemento);
+      detalle.cuerpo.append(s.vista.elemento);
+      detalle.cuerpo.scrollTop = 0;
       return;
     }
     const cab = el('div', 'det-cab');
@@ -176,19 +182,18 @@ export function montarRegistrosMapa(opts: { app: MapaApp; panel: PanelLateral; f
     atras.type = 'button';
     atras.addEventListener('click', volver);
     cab.append(atras);
-    panel.cuerpo.append(cab);
+    detalle.cuerpo.append(cab);
     if (s.error) {
       const reintentar = el('button', 'btn btn-suave', 'Reintentar');
       reintentar.type = 'button';
       reintentar.addEventListener('click', () => void seleccionar(s.id));
-      panel.cuerpo.append(el('p', 'nota', s.error), reintentar);
+      detalle.cuerpo.append(el('p', 'nota', s.error), reintentar);
     } else {
-      panel.cuerpo.append(el('p', 'nota', 'Cargando el registro…'));
+      detalle.cuerpo.append(el('p', 'nota', 'Cargando el registro…'));
     }
   }
 
   function pintarLista(): void {
-    tituloPanel.textContent = 'Filtros';
     const cab = el('div', 'seccion-cab');
     cab.append(el('h3', 'etiqueta-sec', 'Registros'));
     const act = el('button', 'btn btn-suave btn-mini');
@@ -298,9 +303,8 @@ export function montarRegistrosMapa(opts: { app: MapaApp; panel: PanelLateral; f
   function pintarPanel(): void {
     const scroll = panel.cuerpo.scrollTop;
     panel.cuerpo.replaceChildren();
-    if (seleccion) pintarDetalle();
-    else pintarLista();
-    panel.cuerpo.scrollTop = seleccion ? 0 : scroll;
+    pintarLista();
+    panel.cuerpo.scrollTop = scroll;
   }
 
   function aplicarFiltros(): void {

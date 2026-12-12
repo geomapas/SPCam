@@ -379,7 +379,15 @@ export function crearMapa(contenedor: HTMLElement): MapaApp {
         const datos = await proyecto.datos(id);
         if (datos) b = L.geoJSON(datos).getBounds();
       }
-      if (b?.isValid()) map.fitBounds(b, { padding: [30, 30], maxZoom: 19 });
+      if (b?.isValid()) {
+        map.fitBounds(b, { padding: [30, 30], maxZoom: 19 });
+        // Marco discontinuo un par de segundos (sin parpadeo) para que se vea de cuál se trata
+        const marco = L.rectangle(b.pad(0.08), {
+          color: getComputedStyle(document.documentElement).getPropertyValue('--acento').trim() || '#16a34a',
+          weight: 3, dashArray: '8 6', fill: false, interactive: false,
+        }).addTo(map);
+        window.setTimeout(() => marco.remove(), 2500);
+      }
     },
   };
 }

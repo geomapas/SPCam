@@ -119,7 +119,7 @@ export function montarPanelFichas(opts: {
   async function enviar(modo: 'auto' | 'tras-completar' | 'manual'): Promise<void> {
     if (enviando || !puede('rellenar_formularios') || !gestor.nubeDisponible) return;
     if (modo === 'auto' && Date.now() - ultimoEnvio < FORMULARIOS.envioMinEntreVueltasMs) return;
-    if ((await gestor.pendientesDeEnvio()).length === 0) {
+    if ((await gestor.pendientesDeEnvio()).length === 0 && (await gestor.pendientesDeBorrado()).length === 0) {
       if (modo === 'manual') mostrarAviso('No hay fichas pendientes de enviar.');
       return;
     }
@@ -159,7 +159,9 @@ export function montarPanelFichas(opts: {
     const v = abrirModal({
       etiqueta: 'Ficha de muestreo',
       titulo: '¿Borrar esta ficha?',
-      contenido: el('p', 'nota', 'Se borrará del dispositivo. No se puede deshacer.'),
+      contenido: el('p', 'nota', r.estado === 'COMPLETO' || r.enviado_en
+          ? 'Se borrará del dispositivo y de la nube (dejará de verse en la web). No se puede deshacer.'
+          : 'Se borrará del dispositivo. No se puede deshacer.'),
       botones: [
         { texto: 'Cancelar' },
         {

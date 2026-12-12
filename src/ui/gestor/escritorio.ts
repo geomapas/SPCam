@@ -1,5 +1,5 @@
 import { puede, type Permiso } from '@/domain/permisos';
-import { iconoAjustes, iconoBaseDatos, iconoCapas, iconoGestion, iconoLogo, iconoMapaPlegado, iconoUsuario } from '@/ui/shared/iconos';
+import { iconoAjustes, iconoBaseDatos, iconoCapas, iconoFicha, iconoGestion, iconoLogo, iconoMapaPlegado, iconoUsuario } from '@/ui/shared/iconos';
 import { crearModuloPaneles, type ModuloPaneles } from './botonesBarra';
 import { crearModuloHerramientas, type ModuloHerramientas } from './herramientasMapa';
 import { crearPanelLateral, type PanelLateral } from './panelLateral';
@@ -35,6 +35,8 @@ export interface Escritorio {
   /** Panel lateral izquierdo (Capas) y derecho (Filtros): se abren con sus botones de la barra. */
   panelCapas: PanelLateral;
   panelFiltros: PanelLateral;
+  /** Ficha de un registro: ventana flotante propia, a la derecha, encima de Filtros. Sin botón en la barra (se abre al elegir un registro). */
+  panelDetalle: PanelLateral;
   /** Se llama al salir de la pestaña del mapa (p. ej. para cerrar una medición en curso). */
   alSalirDelMapa(fn: () => void): void;
   mostrar(id: Pestana): void;
@@ -99,10 +101,11 @@ export function montarEscritorio(): Escritorio {
   barra.querySelector('.g-barra-izq')!.append(paneles.elemento);
   const panelCapas = crearPanelLateral({ lado: 'izq', titulo: 'Capas', icono: iconoCapas(16), boton: paneles.botonCapas, abierto: false });
   const panelFiltros = montarPanelFiltros(paneles.botonFiltros); // abierto por defecto, como antes
+  const panelDetalle = crearPanelLateral({ lado: 'der', titulo: 'Registro', icono: iconoFicha(16), clase: 'g-panel-detalle', abierto: false });
   const vistaDatos = montarVistaDatos();
   const vistaGestion = montarVistaGestion();
   const vistas: Record<Pestana, HTMLElement[]> = {
-    mapa: [panelCapas.elemento, panelFiltros.elemento],
+    mapa: [panelCapas.elemento, panelFiltros.elemento, panelDetalle.elemento],
     datos: [vistaDatos],
     gestion: [vistaGestion],
   };
@@ -153,6 +156,7 @@ export function montarEscritorio(): Escritorio {
     paneles,
     panelCapas,
     panelFiltros,
+    panelDetalle,
     alSalirDelMapa: (fn) => salidasDelMapa.push(fn),
     mostrar,
   };

@@ -1,7 +1,7 @@
 import { app, type HttpRequest, type HttpResponseInit } from '@azure/functions';
 import { protegida } from '../auth/sesion';
 import { archivoDeFoto, detalleRegistro, listarRegistros } from '../domain/lectura';
-import { esUuid, guardarRegistro, MAX_BYTES_REGISTRO } from '../domain/registros';
+import { borrarRegistro, esUuid, guardarRegistro, MAX_BYTES_REGISTRO } from '../domain/registros';
 
 const SIN_CACHE = { 'Cache-Control': 'no-store' };
 const fallo = (status: number, error: string): HttpResponseInit => ({ status, headers: SIN_CACHE, jsonBody: { error } });
@@ -94,5 +94,28 @@ app.http('registrosFoto', {
     const datos = await archivoDeFoto(u, id, idFoto);
     if (!datos) return fallo(404, 'no_encontrada');
     return { status: 200, headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600' }, body: datos };
+  }),
+});
+
+/**
+ * DELETE /api/registros/{id} — borra un registro (borrado lógico). Lo hace el gestor o el técnico que lo creó.
+ * Exige «rellenar_formularios». Idempotente: borrar uno ya borrado responde 204; uno que no existe (o es de otro), 404.
+ */
+app.http('registrosBorrar', {
+  methods: ['DELETE'],
+  authLevel: 'anonymous',
+  route: 'registros/{id}',
+  handler: protegida('rellenar_formularios', async (p, c, u) => {
+    const id = p.params['id']?.toLowerCase();
+    if (!esUuid(id)) return fallo(400, 'peticion_no_valida');
+    const r = await borrarRegistro(id, u, (m) => c.warn(m));
+    switch (r.tipo) {
+      case 'ok':
+        return { status: 204, headers: SIN_CACHE };
+      case 'prohibido':
+        return fallo(403, 'prohibido');
+      case 'no_encontrada':
+        return fallo(404, 'no_encontrada');
+    }
   }),
 });

@@ -26,7 +26,8 @@ escritorio.herramientas.botonMedir.addEventListener('click', () => (medicion?.ac
 
 const app = crearMapa(document.getElementById('mapa')!);
 // Registros de la nube: chinchetas en el mapa y, en el panel de Filtros, la lista y la ficha de cada uno
-montarRegistrosMapa({ app, panel: escritorio.panelFiltros, fijarFiltrosActivos: (n) => escritorio.paneles.fijarFiltrosActivos(n) });
+montarRegistrosMapa({ app, panel: escritorio.panelFiltros,
+    detalle: escritorio.panelDetalle, fijarFiltrosActivos: (n) => escritorio.paneles.fijarFiltrosActivos(n) });
 let proyectoActual: GestorProyecto | null = null;
 // El botón «Medir» de la barra refleja si se está midiendo (también al terminar con Escape, Guardar o al cambiar de pestaña)
 // En el escritorio, el valor medido va dentro de la barra y «Guardar» pregunta si va a una capa nueva o a una existente

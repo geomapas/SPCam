@@ -1,7 +1,7 @@
 import { archivoFoto, type DetalleNube, type FotoNube } from '@/data/api/lecturaApi';
 import { describirRespuestas, etiquetaRegistro } from '@/domain/formularios/detalle';
 import { iconoCerrar, iconoMira } from '@/ui/shared/iconos';
-import { abrirModal } from '@/ui/shared/modal';
+import { abrirVisorFotos, type FotoVisor } from './visorFotos';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -34,6 +34,7 @@ export function crearFichaDetalle(d: DetalleNube, opts: { alVolver(): void; alCe
   const raiz = el('div', 'det');
   const urls: string[] = [];
   let liberada = false;
+  let cerrarVisor: (() => void) | null = null;
 
   // Cabecera: volver, estado y nombre
   const cab = el('div', 'det-cab');
@@ -73,6 +74,7 @@ export function crearFichaDetalle(d: DetalleNube, opts: { alVolver(): void; alCe
     raiz.append(el('p', 'nota', 'No se encontró la definición de esta versión del formulario: no se pueden mostrar las respuestas.'));
   } else {
     for (const b of describirRespuestas(d.definicion, d.respuestas)) {
+      if (b.codigo === 'RESUMEN') continue; // el resumen del transecto no interesa en la web
       const sec = el('section', 'det-bloque');
       sec.append(el('h3', 'etiqueta-sec', b.titulo));
       for (const f of b.filas) {
@@ -89,30 +91,31 @@ export function crearFichaDetalle(d: DetalleNube, opts: { alVolver(): void; alCe
     }
   }
 
-  // Fotos
+  // Fotos (el visor lee esta lista: las que llegan después de abrirlo también cuentan)
+  const fotosVisor: FotoVisor[] = d.fotos.map((f) => ({ url: null, pie: `${fechaHora(f.fecha_hora)}${rumbo(f.orientacion_grados)}` }));
   if (d.fotos.length) {
     const sec = el('section', 'det-bloque');
     sec.append(el('h3', 'etiqueta-sec', `Fotos (${d.fotos.length})`));
     const rejilla = el('div', 'det-fotos');
     sec.append(rejilla);
     raiz.append(sec);
-    const cargas = d.fotos.map((f) => {
+    const cargas = d.fotos.map((f, i) => {
       const celda = el('button', 'det-foto cargando');
       celda.type = 'button';
       celda.disabled = true;
       celda.setAttribute('aria-label', 'Foto cargando');
       rejilla.append(celda);
-      return { f, celda };
+      return { f, celda, i };
     });
     void (async () => {
       // De tres en tres: no saturar la conexión ni la función con todas a la vez
       for (let i = 0; i < cargas.length && !liberada; i += 3) {
-        await Promise.all(cargas.slice(i, i + 3).map(({ f, celda }) => cargarFoto(r.id, f, celda)));
+        await Promise.all(cargas.slice(i, i + 3).map(({ f, celda, i: n }) => cargarFoto(r.id, f, celda, n)));
       }
     })();
   }
 
-  async function cargarFoto(idRegistro: string, f: FotoNube, celda: HTMLButtonElement): Promise<void> {
+  async function cargarFoto(idRegistro: string, f: FotoNube, celda: HTMLButtonElement, n: number): Promise<void> {
     try {
       const blob = await archivoFoto(idRegistro, f.id);
       if (liberada) return;
@@ -125,14 +128,10 @@ export function crearFichaDetalle(d: DetalleNube, opts: { alVolver(): void; alCe
       img.src = url;
       img.alt = '';
       celda.append(img);
+      fotosVisor[n]!.url = url;
       celda.addEventListener('click', () => {
-        const grande = el('img', 'foto-grande');
-        grande.src = url;
-        grande.alt = 'Foto del registro';
-        const pie = el('p', 'nota', `${fechaHora(f.fecha_hora)}${rumbo(f.orientacion_grados)}`);
-        const cont = el('div', 'det-foto-grande');
-        cont.append(grande, pie);
-        abrirModal({ etiqueta: etiquetaRegistro(r), titulo: 'Foto', contenido: cont });
+        cerrarVisor?.();
+        cerrarVisor = abrirVisorFotos({ etiqueta: etiquetaRegistro(r), fotos: fotosVisor, inicial: n });
       });
     } catch {
       if (liberada) return;
@@ -147,6 +146,7 @@ export function crearFichaDetalle(d: DetalleNube, opts: { alVolver(): void; alCe
     elemento: raiz,
     liberar() {
       liberada = true;
+      cerrarVisor?.();
       urls.forEach((u) => URL.revokeObjectURL(u));
       urls.length = 0;
     },

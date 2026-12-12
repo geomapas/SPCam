@@ -12,8 +12,11 @@ export interface AlmacenFormularios {
   listarRegistros(): Promise<RegistroLocal[]>;
   leerRegistro(id: string): Promise<RegistroLocal | undefined>;
   guardarRegistro(r: RegistroLocal): Promise<void>;
-  /** Borra el registro y sus fotos. */
-  borrarRegistro(id: string): Promise<void>;
+  /** Borra el registro y sus fotos. Con `avisarANube`, anota que falta avisar a la nube del borrado. */
+  borrarRegistro(id: string, avisarANube: boolean): Promise<void>;
+  /** Ids de fichas borradas en el dispositivo de las que aún no se ha avisado a la nube. */
+  listarBorrados(): Promise<string[]>;
+  quitarBorrado(id: string): Promise<void>;
   listarFotos(registro: string): Promise<FotoLocal[]>;
   guardarFoto(f: FotoLocal): Promise<void>;
   borrarFotos(ids: string[]): Promise<void>;
@@ -37,12 +40,16 @@ export interface DestinoRegistros {
   readonly disponible: boolean;
   /** Lanza ErrorEnvio si no se pudo. */
   enviar(id: string, cuerpo: CuerpoRegistro): Promise<void>;
+  /** Borra la ficha en la nube (borrado lógico; si ya no existe, también vale). Lanza ErrorEnvio si no se pudo. */
+  borrar(id: string): Promise<void>;
 }
 
 export interface ResultadoEnvio {
   enviadas: number;
   /** Rechazadas por el servidor (no se reintentan solas). */
   rechazadas: number;
+  /** Borrados de fichas que se han comunicado a la nube. */
+  borradas: number;
   /** Se paró por falta de conexión o de servidor: quedan pendientes. */
   sinConexion: boolean;
   /** Último mensaje de fallo (genérico), si lo hubo. */
@@ -201,6 +208,11 @@ export class GestorFormularios {
   }
 
   // ── Envío a la nube ──
+  /** Fichas borradas en el dispositivo que aún no se han borrado en la nube. */
+  async pendientesDeBorrado(): Promise<string[]> {
+    return this.almacen.listarBorrados();
+  }
+
   /** Fichas completas con cambios sin enviar. */
   async pendientesDeEnvio(): Promise<RegistroLocal[]> {
     return (await this.almacen.listarRegistros()).filter((r) => r.estado === 'COMPLETO' && r.pendienteNube);
@@ -223,8 +235,25 @@ export class GestorFormularios {
   }
 
   private async rondaDeEnvio(forzar: boolean): Promise<ResultadoEnvio> {
-    const res: ResultadoEnvio = { enviadas: 0, rechazadas: 0, sinConexion: false, mensaje: null };
+    const res: ResultadoEnvio = { enviadas: 0, borradas: 0, rechazadas: 0, sinConexion: false, mensaje: null };
     if (!this.destino.disponible) return res;
+    // Primero los borrados: así una ficha borrada no se queda en la web mientras se envían las demás.
+    for (const id of await this.almacen.listarBorrados()) {
+      try {
+        await this.destino.borrar(id);
+      } catch (e) {
+        if (e instanceof ErrorEnvio && e.reintentable) {
+          res.sinConexion = true;
+          res.mensaje = e.message;
+          return res; // sin conexión: se reintenta en la próxima vuelta
+        }
+        // El servidor no lo acepta (p. ej. ficha ya validada): no merece reintentos. Se deja de insistir.
+        res.rechazadas++;
+        res.mensaje = 'El servidor no permitió borrar una ficha.';
+      }
+      await this.almacen.quitarBorrado(id);
+      res.borradas++;
+    }
     const formularios = await this.almacen.listarFormularios();
     const pendientes = (await this.pendientesDeEnvio()).filter((r) => forzar || !r.error_envio).reverse(); // las más antiguas primero
     for (const r of pendientes) {
@@ -260,8 +289,15 @@ export class GestorFormularios {
     return res;
   }
 
+  /**
+   * Borra la ficha del dispositivo. Si ya llegó alguna vez a la nube, se anota el borrado y se comunica en cuanto hay conexión
+   * (se intenta ya mismo, sin esperar). Una ficha que nunca se envió no existe en la nube: no hay nada que avisar.
+   */
   async borrarRegistro(id: string): Promise<void> {
-    await this.almacen.borrarRegistro(id);
+    const r = await this.almacen.leerRegistro(id);
+    const enLaNube = !!r && (r.estado === 'COMPLETO' || !!r.enviado_en);
+    await this.almacen.borrarRegistro(id, enLaNube);
     this.avisar();
+    if (enLaNube && this.destino.disponible) void this.enviarPendientes().catch(() => undefined);
   }
 }

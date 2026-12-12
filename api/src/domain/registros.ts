@@ -575,3 +575,41 @@ export async function guardarRegistro(
     throw e;
   }
 }
+
+export type ResultadoBorrado = { tipo: 'ok' | 'no_encontrada' | 'prohibido' };
+
+/**
+ * Borra un registro (borrado lógico: eliminado_en en el registro, sus respuestas y sus fotos; los archivos de Storage se conservan).
+ * Lo puede hacer el gestor o el técnico que lo creó (un técnico no puede borrar uno VALIDADO). Idempotente: si ya estaba borrado, ok.
+ * Si el registro no existe o es de otro, 404 (no se revela que existe).
+ */
+export async function borrarRegistro(id: string, usuario: UsuarioActual, log: (mensaje: string) => void): Promise<ResultadoBorrado> {
+  const gestor = esGestor(usuario);
+  const previo = (
+    await consultar<{ tecnico_email: string; estado: string; eliminado_en: Date | null }>(
+      `SELECT tecnico_email, estado, eliminado_en FROM dbo.SPCMTREGIS WHERE id_registro = @id`,
+      { id },
+    )
+  )[0];
+  if (!previo) return { tipo: 'no_encontrada' };
+  if (!gestor && previo.tecnico_email !== usuario.email) {
+    log(`Borrado denegado: ${usuario.email} intenta borrar un registro de otro usuario`);
+    return { tipo: 'no_encontrada' };
+  }
+  if (previo.eliminado_en) return { tipo: 'ok' };
+  if (!gestor && previo.estado === 'VALIDADO') {
+    log(`Borrado denegado: ${usuario.email} intenta borrar un registro VALIDADO`);
+    return { tipo: 'prohibido' };
+  }
+  await consultar(
+    `SET XACT_ABORT ON;
+     BEGIN TRANSACTION;
+     UPDATE dbo.SPCMTREGIS SET eliminado_en = SYSUTCDATETIME(), modificado_en = SYSUTCDATETIME() WHERE id_registro = @id AND eliminado_en IS NULL;
+     UPDATE dbo.SPCMTRESPU SET eliminado_en = SYSUTCDATETIME() WHERE id_registro = @id AND eliminado_en IS NULL;
+     UPDATE dbo.SPCMTFOTOS SET eliminado_en = SYSUTCDATETIME() WHERE id_registro = @id AND eliminado_en IS NULL;
+     COMMIT TRANSACTION;`,
+    { id },
+  );
+  log(`Registro borrado: ${id} por ${usuario.email}`);
+  return { tipo: 'ok' };
+}

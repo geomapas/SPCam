@@ -21,11 +21,18 @@ export const almacenFormularios: AlmacenFormularios = {
   async guardarRegistro(r) {
     await db.registros.put(r);
   },
-  async borrarRegistro(id) {
-    await db.transaction('rw', db.registros, db.fotos, async () => {
+  async borrarRegistro(id, avisarANube) {
+    await db.transaction('rw', db.registros, db.fotos, db.borrados, async () => {
       await db.fotos.where('registro').equals(id).delete();
       await db.registros.delete(id);
+      if (avisarANube) await db.borrados.put({ id, en: Date.now() });
     });
+  },
+  async listarBorrados() {
+    return (await db.borrados.orderBy('en').toArray()).map((b) => b.id);
+  },
+  async quitarBorrado(id) {
+    await db.borrados.delete(id);
   },
 
   listarFotos: (registro) => db.fotos.where('registro').equals(registro).toArray(),

@@ -19,7 +19,7 @@ export interface RespuestaHttp {
  * `formulario` se envía como application/x-www-form-urlencoded.
  */
 export async function http(
-  metodo: 'GET' | 'POST' | 'PUT',
+  metodo: 'GET' | 'POST' | 'PUT' | 'DELETE',
   url: string,
   opciones: { cabeceras?: Record<string, string>; formulario?: Record<string, string>; json?: unknown; lecturaMs?: number } = {},
 ): Promise<RespuestaHttp> {

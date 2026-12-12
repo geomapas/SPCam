@@ -81,3 +81,10 @@ Las fichas se pintan a partir de la definición descargada del formulario (bloqu
 - **Estados:** `BORRADOR` (ámbar) / `COMPLETO` (acento). **Completar** valida ubicación, obligatorias, rangos y filas mínimas y marca en coral (`.con-error` + `.ficha-error`) lo que falta. Editar una ficha completa la devuelve a borrador. `VALIDADO` lo pone el gestor y bloquea la edición del técnico.
 - **Sin conexión por defecto:** el formulario y sus catálogos viajan en la definición descargada (Dexie v4); la descarga es automática al arrancar, al recuperar red y al volver a la app, y manual con «Actualizar formularios».
 - **Permisos:** `rellenar_formularios` (además de `crear_controles`, que muestra el botón del dock).
+
+## Web del gestor: ficha del registro y visor de fotos
+- La ficha de un registro es una **ventana flotante propia** (derecha, mismo ancho que Filtros y encima de él), con X y «‹ Registros». Filtros conserva filtros y lista. No muestra el bloque RESUMEN.
+- Paneles laterales casi opacos (`--vidrio-panel`, 97 %).
+- Visor de fotos: ventana pequeña con flechas (y ← →); al pulsar la foto, pantalla completa con las mismas flechas. Esc cierra primero la pantalla completa.
+- Capas del proyecto (mediciones incluidas): botón «Ver en el mapa» (mira) que enciende la capa, encuadra y marca un marco discontinuo 2,5 s.
+- Borrar una ficha enviada en la app anota un borrado pendiente (tabla local `borrados`) y se comunica a la nube con `DELETE /api/registros/{id}`.
