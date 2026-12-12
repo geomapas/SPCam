@@ -30,7 +30,7 @@ montarPanelUsuario({
 const app = crearMapa(document.getElementById('mapa')!);
 if (botonUbicacion) montarBotonUbicacion({ boton: botonUbicacion, app });
 const mapa = app.map;
-montarPanelFichas({ boton: dock.botonControl, mapa });
+montarPanelFichas({ boton: dock.botonControl, mapa, suspenderConsulta: (s) => app.suspenderConsulta(s) });
 let proyectoActual: GestorProyecto | null = null;
 medicion = montarMedicion({ app, proyecto: () => proyectoActual });
 const trazaEnCurso = new Traza(mapa); // coral: el recorrido que se está grabando

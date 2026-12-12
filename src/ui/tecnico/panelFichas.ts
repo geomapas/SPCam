@@ -7,6 +7,7 @@ import { iconoMas, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
 import { iconoPin } from '@/ui/shared/mapa';
 import { crearHoja } from '@/ui/shared/superficies';
+import { montarDibujoArea } from './dibujarArea';
 import { montarEditorFicha } from './editorFicha';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto?: string): HTMLElementTagNameMap[K] {
@@ -23,12 +24,19 @@ const fechaCorta = (t: number) =>
  * «Fichas de muestreo»: lista de las fichas guardadas en el dispositivo, botón para crear una nueva
  * (de los formularios asignados, ya descargados) y para actualizar los formularios desde la nube.
  */
-export function montarPanelFichas(opts: { boton: HTMLElement; mapa: L.Map; gestor?: GestorFormularios }): void {
+export function montarPanelFichas(opts: {
+  boton: HTMLElement;
+  mapa: L.Map;
+  gestor?: GestorFormularios;
+  /** Mientras se dibuja un área, tocar una geometría del mapa no debe abrir su ventana de atributos. */
+  suspenderConsulta?: (suspendida: boolean) => void;
+}): void {
   const { boton, mapa } = opts;
   const gestor = opts.gestor ?? crearGestorFormularios();
   const aviso = el('button'); // la hoja necesita un botón propio; el del dock lo gestionamos aquí (hay que comprobar el permiso)
   aviso.hidden = true;
-  const editor = montarEditorFicha({ gestor });
+  const dibujo = montarDibujoArea({ mapa, suspenderConsulta: opts.suspenderConsulta });
+  const editor = montarEditorFicha({ gestor, dibujo });
   let descargando = false;
   let enviando = false;
   let ultimoEnvio = 0;

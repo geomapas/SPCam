@@ -1,7 +1,8 @@
-import { opcionesDe, type Indice, type PreguntaDef, type Valor } from '@/domain/formularios';
+import { opcionesDe, textoAPoligono, type Indice, type PreguntaDef, type Valor } from '@/domain/formularios';
+import { areaM2, textoArea } from '@/domain/medicion';
 import { FOTOS } from '@/config';
 import type { FotoLocal } from '@/domain/formularios';
-import { iconoCamara, iconoCheck, iconoImagen, iconoInfo, iconoPapelera } from '@/ui/shared/iconos';
+import { iconoCamara, iconoCheck, iconoImagen, iconoInfo, iconoPapelera, iconoPoligono } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
 
 /** Campos de una ficha de muestreo: un componente por tipo de respuesta (ver DISENO.md, «Formularios de campaña»). */
@@ -42,6 +43,11 @@ export interface OpcionesCampo {
     /** Abre la cámara de la app (foto con sello). */
     hacerFoto(): Promise<void>;
     quitar(f: FotoLocal): void;
+  };
+  /** Solo en preguntas GEOMETRIA: abrir el dibujo en el mapa y quitar el área dibujada. */
+  area?: {
+    dibujar(): void;
+    quitar(): void;
   };
 }
 
@@ -234,7 +240,7 @@ function campoFotos(o: OpcionesCampo): HTMLElement {
   }
   const llena = f.total >= FOTOS.maxPorRegistro;
   const acciones = el('div', 'fotos-acciones');
-  const bCam = el('button', 'btn btn-foto');
+  const bCam = el('button', 'btn btn-verde');
   bCam.type = 'button';
   bCam.disabled = llena;
   bCam.insertAdjacentHTML('beforeend', iconoCamara(20));
@@ -243,7 +249,7 @@ function campoFotos(o: OpcionesCampo): HTMLElement {
     bCam.disabled = true;
     void f.hacerFoto();
   });
-  const bGal = el('button', 'btn btn-foto');
+  const bGal = el('button', 'btn btn-verde');
   bGal.type = 'button';
   bGal.disabled = llena;
   bGal.insertAdjacentHTML('beforeend', iconoImagen(20));
@@ -264,6 +270,58 @@ function campoFotos(o: OpcionesCampo): HTMLElement {
   acciones.append(bCam, bGal, iGal);
   caja.append(acciones);
   if (llena) caja.append(nota(`Máximo ${FOTOS.maxPorRegistro} fotos por ficha.`));
+  return caja;
+}
+
+/** Área dibujada en el mapa: sin dibujar, un botón; dibujada, su superficie y los botones Editar y Quitar. */
+function campoArea(o: OpcionesCampo): HTMLElement {
+  const caja = el('div', 'area');
+  const a = o.area;
+  if (!a) return caja;
+  const vertices = textoAPoligono(o.valor);
+  const boton = (texto: string, icono: string, clase: string, alPulsar: () => void): HTMLButtonElement => {
+    const b = el('button', `btn ${clase}`);
+    b.type = 'button';
+    b.insertAdjacentHTML('beforeend', icono);
+    b.append(el('span', undefined, texto));
+    b.addEventListener('click', alPulsar);
+    return b;
+  };
+  if (!vertices) {
+    const acciones = el('div', 'area-acciones');
+    acciones.append(boton('Dibujar el área en el mapa', iconoPoligono(20), 'btn-verde', a.dibujar));
+    caja.append(acciones);
+    return caja;
+  }
+  const resumen = el('div', 'area-resumen');
+  resumen.insertAdjacentHTML('beforeend', `<span class="icono-acento" aria-hidden="true">${iconoPoligono(18)}</span>`);
+  resumen.append(
+    el('span', 'dato-mono', textoArea(areaM2(vertices))),
+    el('span', 'nota', `${vertices.length} puntos`),
+  );
+  const acciones = el('div', 'area-acciones');
+  acciones.append(
+    boton('Editar', iconoPoligono(18), 'btn-verde', a.dibujar),
+    boton('Quitar', iconoPapelera(18), 'btn-coral btn-quitar-area', () => {
+      const v = abrirModal({
+        etiqueta: o.pregunta.texto,
+        titulo: '¿Quitar el área?',
+        contenido: el('p', 'nota', 'Se borrará el polígono dibujado.'),
+        botones: [
+          { texto: 'Cancelar' },
+          {
+            texto: 'Quitar',
+            clase: 'coral',
+            alPulsar: () => {
+              v.cerrar();
+              a.quitar();
+            },
+          },
+        ],
+      });
+    }),
+  );
+  caja.append(resumen, acciones);
   return caja;
 }
 
@@ -302,7 +360,7 @@ export function crearCampo(o: OpcionesCampo): HTMLElement {
       caja.append(campoFotos(o));
       break;
     case 'GEOMETRIA':
-      caja.append(nota('Dibujar el área en el mapa llega en el paso 3c.'));
+      caja.append(campoArea(o));
       break;
   }
   if (o.error) caja.append(el('div', 'ficha-error', o.error));

@@ -12,4 +12,5 @@ export { GestorFormularios, ErrorEnvio } from './gestor';
 export type { ResultadoEnvio } from './gestor';
 export { indexar, valorVacio, validar, recalcular, bloqueVisible, preguntaVisible, opcionesDe, filaVacia, nuevoUid, idControl } from './motor';
 export type { Indice } from './motor';
+export { poligonoATexto, textoAPoligono, problemaDePoligono } from './geometria';
 export type * from './tipos';

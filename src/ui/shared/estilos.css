@@ -624,7 +624,7 @@ body:not(.vista-mapa) .g-modulo { display: none; }
 @media (hover: hover) {
   .ficha-item:hover .fila-nombre { color: var(--acento-tinta); }
   .opcion-cap:hover:not([aria-pressed="true"]) { background: var(--hover); }
-  .btn-foto:hover:not(:disabled) { background: color-mix(in srgb, var(--acento) 26%, transparent); }
+  .btn-verde:hover:not(:disabled) { background: color-mix(in srgb, var(--acento) 26%, transparent); }
   .selector-btn:hover { border-color: var(--acento-tinta); }
 }
 
@@ -652,15 +652,26 @@ body:not(.vista-mapa) .g-modulo { display: none; }
 .fotos-acciones { display: flex; gap: 8px; }
 /* Cajetilla de fotos de un bloque propio (el bloque «Fotos»): mismo aspecto que las tarjetas de fila. */
 .ficha-bloque > .ficha-campo > .fotos { padding: 12px; border-radius: var(--r-2xl); background: var(--tarjeta); border: 1px solid var(--linea); gap: 12px; }
-/* Hacer foto y Galería: entre los dos ocupan todo el ancho, en verde suave (acento al 16 %). */
-.btn-foto { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 8px 12px; gap: 8px; font-size: 14px; font-weight: 600; color: var(--acento-tinta); background: color-mix(in srgb, var(--acento) 16%, transparent); border: 1px solid color-mix(in srgb, var(--acento) 35%, transparent); }
-.btn-foto:disabled { opacity: 0.5; }
+/* Botón verde suave (acento al 16 %), grande: Hacer foto, Galería y Dibujar el área. En fila, se reparten todo el ancho. */
+.btn-verde { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 8px 12px; gap: 8px; font-size: 14px; font-weight: 600; color: var(--acento-tinta); background: color-mix(in srgb, var(--acento) 16%, transparent); border: 1px solid color-mix(in srgb, var(--acento) 35%, transparent); }
+.area { display: flex; flex-direction: column; gap: 8px; }
+.area-resumen { display: flex; align-items: center; gap: 8px; min-height: var(--tap); padding: 8px 12px; border-radius: var(--r-xl); background: var(--hoja); border: 1px solid var(--linea); }
+.area-resumen .dato-mono { font-size: 14px; }
+.area-resumen .icono-acento { display: inline-flex; color: var(--acento-tinta); }
+.area-acciones { display: flex; gap: 8px; }
+.area-acciones .btn-quitar-area { flex: 0 0 auto; min-height: 52px; padding: 8px 14px; font-size: 14px; }
 .foto-grande { display: block; width: 100%; max-height: 70vh; object-fit: contain; border-radius: var(--r-xl); }
 .fichas-envio { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .fichas-envio .btn { min-height: var(--tap); padding: 4px 12px; }
 .chip-estado.pendiente { background: color-mix(in srgb, var(--acento-tinta) 15%, transparent); color: var(--acento-tinta); }
 .chip-estado.enviada { background: var(--acento); color: var(--acento-sobre); }
 .chip-estado.rechazada { background: color-mix(in srgb, var(--coral) 15%, transparent); color: var(--coral); }
+
+/* Dibujo del área afectada: la ficha se oculta (sin cerrarse) y no se puede tocar ninguna chincheta mientras se dibuja */
+.medir-titulo { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; padding-left: 6px; }
+.medir-subtitulo { font-size: 12px; line-height: 16px; color: var(--texto-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.dibujando-area .hoja-fondo, body.dibujando-area .hoja { visibility: hidden !important; }
+body.dibujando-area .leaflet-marker-icon { pointer-events: none !important; }
 
 /* Cámara de la app (fotos con sello) */
 .camara { position: fixed; inset: 0; z-index: 58; background: #000; color: #fff; display: flex; flex-direction: column; }

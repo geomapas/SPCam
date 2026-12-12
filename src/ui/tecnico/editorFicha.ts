@@ -17,6 +17,7 @@ import {
   type Problema,
   type RegistroLocal,
   type Valor,
+  textoAPoligono,
 } from '@/domain/formularios';
 import { puede } from '@/domain/permisos';
 import { usuarioActual } from '@/domain/sesion';
@@ -31,6 +32,7 @@ import { FOTOS } from '@/config';
 import { MAPAS_BASE } from '@/domain/capas/catalogo';
 import { abrirCamara } from './camaraFicha';
 import { crearCampo, formatearCalculado } from './camposFicha';
+import type { DibujoArea } from './dibujarArea';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -70,7 +72,7 @@ export interface EditorFicha {
 }
 
 /** Hoja a pantalla casi completa con la ficha. Una sola, que se reutiliza. Se autoguarda: cerrar nunca pierde lo escrito. */
-export function montarEditorFicha(opts: { gestor: GestorFormularios }): EditorFicha {
+export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: DibujoArea }): EditorFicha {
   const { gestor } = opts;
   const aviso = el('button');
   aviso.hidden = true;
@@ -105,6 +107,7 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios }): EditorFi
     boton: aviso,
     titulo: 'Ficha de muestreo',
     alCerrar: () => {
+      opts.dibujo?.cancelar(); // si se cerró la ficha con el dibujo abierto (otra superficie), se descarta el dibujo
       void guardarYa();
       soltarFotos();
       alCerrarFicha(ultima);
@@ -292,6 +295,20 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios }): EditorFi
       pintar();
     }
   }
+  /** Dibuja (o edita) el área de una pregunta GEOMETRIA en el mapa; la ficha se oculta mientras tanto y el polígono se guarda en ella. */
+  async function dibujarArea(b: BloqueDef, fila: FilaLocal | undefined, p: PreguntaDef): Promise<void> {
+    const r = reg;
+    if (!r || !opts.dibujo) return;
+    const filas = r.filas[b.codigo] ?? [];
+    const titulo = fila ? `${rotuloFila(b.codigo).uno} ${filas.indexOf(fila) + 1}` : p.texto;
+    const resultado = await opts.dibujo.dibujar({
+      titulo,
+      inicial: textoAPoligono(fila ? fila.valores[p.codigo] : r.valores[p.codigo]),
+      centro: r.lat !== null && r.lon !== null ? { lat: r.lat, lon: r.lon } : null,
+    });
+    if (reg !== r || resultado === undefined) return;
+    poner(b, fila, p.codigo, resultado, false);
+  }
   function quitarFoto(f: FotoLocal): void {
     fotosReg = fotosReg.filter((x) => x.id !== f.id);
     const u = urls.get(f.id);
@@ -326,6 +343,10 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios }): EditorFi
               hacerFoto: () => hacerFoto(codigo, fila?.uid ?? null),
               quitar: quitarFoto,
             }
+          : undefined,
+      area:
+        e.pregunta.tipo_respuesta === 'GEOMETRIA'
+          ? { dibujar: () => void dibujarArea(b, fila, e.pregunta), quitar: () => poner(b, fila, codigo, null, false) }
           : undefined,
     });
     // Los calculados se localizan por «bloque|fila|pregunta» para actualizarlos sin repintar.

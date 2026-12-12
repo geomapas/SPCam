@@ -1,3 +1,4 @@
+import { textoAPoligono } from './geometria';
 import { bloqueVisible, preguntaVisible, valorVacio, type Indice } from './motor';
 import type { FotoLocal, PreguntaDef, RegistroLocal, Valor } from './tipos';
 
@@ -7,7 +8,7 @@ export interface FotoParaEnviar {
   datos_base64: string;
 }
 
-/** Cuerpo de PUT /api/registros/{id} (contrato en api/README.md). Las áreas (GEOMETRIA) llegan en 3(c). */
+/** Cuerpo de PUT /api/registros/{id} (contrato en api/README.md). Las áreas (GEOMETRIA) viajan como respuestas, con el GeoJSON del polígono como texto. */
 export interface CuerpoRegistro {
   id_formulario: string;
   version: number;
@@ -53,8 +54,9 @@ function valoresAEnviar(p: PreguntaDef, v: Valor | undefined): Valores {
     case 'OPCION_MULTIPLE':
       return Array.isArray(v) ? v : [];
     case 'FOTO': // va en «fotos»
-    case 'GEOMETRIA':
-      return []; // pendiente de 3(c)
+      return [];
+    case 'GEOMETRIA': // el polígono (GeoJSON en texto); si no es válido no se envía y la ficha no habría podido completarse
+      return typeof v === 'string' && textoAPoligono(v) ? [v] : [];
     default:
       if (valorVacio(v) || Array.isArray(v)) return [];
       return [v as string | number];

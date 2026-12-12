@@ -1,4 +1,5 @@
 import { CALCULOS } from './calculos';
+import { problemaDeValor } from './geometria';
 import type {
   BloqueDef,
   CondicionDef,
@@ -138,9 +139,13 @@ const sinValor = (p: PreguntaDef, v: Valor | undefined) => (p.tipo_respuesta ===
 
 function problemasDe(p: PreguntaDef, v: Valor | undefined, base: Omit<Problema, 'pregunta' | 'mensaje'>): Problema[] {
   const t = p.tipo_respuesta;
-  if (t === 'CALCULADO' || t === 'FOTO' || t === 'GEOMETRIA') return []; // fotos y áreas llegan en los pasos 3(b)-2 y 3(c)
+  if (t === 'CALCULADO' || t === 'FOTO') return []; // las fotos se comprueban aparte
   const algo = (mensaje: string): Problema[] => [{ ...base, pregunta: p.codigo, mensaje }];
   if (sinValor(p, v)) return p.obligatoria ? algo('Obligatorio') : [];
+  if (t === 'GEOMETRIA') {
+    const mal = problemaDeValor(v);
+    return mal ? algo(mal) : [];
+  }
   if (t === 'NUMERO_ENTERO' || t === 'NUMERO_DECIMAL') {
     if (typeof v !== 'number' || !Number.isFinite(v)) return algo('Debe ser un número');
     if (t === 'NUMERO_ENTERO' && !Number.isInteger(v)) return algo('Debe ser un número entero');
