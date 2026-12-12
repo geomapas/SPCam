@@ -83,6 +83,8 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
   let problemas: Problema[] = [];
   let mostrarErrores = false;
   let temporizador: number | null = null;
+  /** Hay cambios sin guardar. Sin él, abrir una ficha y cerrarla no la toca (una ficha completa no vuelve a borrador). */
+  let sucio = false;
   let guardando: Promise<void> = Promise.resolve();
   let alCompletar: (r: RegistroLocal) => void = () => undefined;
   let alCerrarFicha: (r: RegistroLocal | null) => void = () => undefined;
@@ -131,6 +133,7 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
   }
   function programarGuardado(): void {
     if (!reg) return;
+    sucio = true;
     marcarGuardado('Guardando…');
     if (temporizador !== null) window.clearTimeout(temporizador);
     temporizador = window.setTimeout(() => void guardarYa(), FORMULARIOS.autoguardadoMs);
@@ -140,7 +143,8 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
       window.clearTimeout(temporizador);
       temporizador = null;
     }
-    if (!reg || !ind) return guardando;
+    if (!reg || !ind || !sucio) return guardando;
+    sucio = false;
     const r = reg;
     const i = ind;
     guardando = guardando
@@ -149,6 +153,7 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
         if (reg === r) marcarGuardado('Guardado en el dispositivo');
       })
       .catch(() => {
+        sucio = true;
         mostrarAviso('No se pudo guardar la ficha en el dispositivo.', 'error');
         marcarGuardado('Sin guardar');
       });
@@ -620,6 +625,7 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
       ind = indexar(formularioLocal.definicion);
       problemas = [];
       mostrarErrores = false;
+      sucio = false;
       soltarFotos();
       gestor.recalcularFicha(reg, ind);
       if (titulo) titulo.textContent = formulario.nombre;

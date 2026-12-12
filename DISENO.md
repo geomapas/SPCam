@@ -88,3 +88,5 @@ Las fichas se pintan a partir de la definición descargada del formulario (bloqu
 - Visor de fotos: ventana pequeña con flechas (y ← →); al pulsar la foto, pantalla completa con las mismas flechas. Esc cierra primero la pantalla completa.
 - Capas del proyecto (mediciones incluidas): botón «Ver en el mapa» (mira) que enciende la capa, encuadra y marca un marco discontinuo 2,5 s.
 - Borrar una ficha enviada en la app anota un borrado pendiente (tabla local `borrados`) y se comunica a la nube con `DELETE /api/registros/{id}`.
+- Ficha web: sin «Centrar en el mapa»; cada área afectada lleva un botón «Ver» que la resalta en el mapa (pulsar otra vez la suelta). Se ocultan los bloques RESUMEN y PRESENCIA; «Otras especies» sale como un bloque por grupo (cajetín gris) y las observaciones en su cajetín, sin etiqueta repetida.
+- App del técnico: abrir una ficha y cerrarla sin tocar nada no la guarda (una ficha completa no vuelve a borrador).

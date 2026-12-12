@@ -25,6 +25,8 @@ export interface CampoDetalle {
   valor: string;
   /** Solo en GEOMETRIA: los vértices del polígono, para dibujarlo en el mapa. */
   poligono?: Vertice[];
+  /** Solo en OPCION_MULTIPLE: cada opción marcada, por separado. */
+  items?: string[];
 }
 
 export interface FilaDetalle {
@@ -42,7 +44,7 @@ export interface BloqueDetalle {
 
 const numero = (n: number): string => n.toLocaleString('es-ES', { maximumFractionDigits: 4 });
 
-function valorLegible(p: PreguntaDef, def: DefinicionFormulario, rs: RespuestaNube[]): { valor: string; poligono?: Vertice[] } | null {
+function valorLegible(p: PreguntaDef, def: DefinicionFormulario, rs: RespuestaNube[]): { valor: string; poligono?: Vertice[]; items?: string[] } | null {
   const etiqueta = (codigo: string): string => def.catalogos[p.catalogo ?? '']?.opciones.find((o) => o.codigo === codigo)?.etiqueta ?? codigo;
   switch (p.tipo_respuesta) {
     case 'OPCION': {
@@ -51,7 +53,7 @@ function valorLegible(p: PreguntaDef, def: DefinicionFormulario, rs: RespuestaNu
     }
     case 'OPCION_MULTIPLE': {
       const lista = rs.map((r) => r.valor_opcion).filter((c): c is string => c !== null);
-      return lista.length ? { valor: lista.map(etiqueta).join(', ') } : null;
+      return lista.length ? { valor: lista.map(etiqueta).join(', '), items: lista.map(etiqueta) } : null;
     }
     case 'SI_NO': {
       const c = rs.find((r) => r.valor_opcion !== null)?.valor_opcion;

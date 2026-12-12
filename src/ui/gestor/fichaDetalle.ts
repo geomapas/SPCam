@@ -1,5 +1,5 @@
 import { archivoFoto, type DetalleNube, type FotoNube } from '@/data/api/lecturaApi';
-import { describirRespuestas, etiquetaRegistro } from '@/domain/formularios/detalle';
+import { describirRespuestas, etiquetaRegistro, type CampoDetalle } from '@/domain/formularios/detalle';
 import { iconoCerrar, iconoMira } from '@/ui/shared/iconos';
 import { abrirVisorFotos, type FotoVisor } from './visorFotos';
 
@@ -19,6 +19,30 @@ const CHIP: Record<string, [string, string]> = {
 const fechaHora = (iso: string | null): string => (iso ? new Date(iso).toLocaleString('es-ES') : '—');
 const rumbo = (g: number | null): string => (g === null ? '' : ` · rumbo ${Math.round(g)}°`);
 
+/** Bloques que no se enseñan en la web. */
+const BLOQUES_OCULTOS = new Set(['RESUMEN', 'PRESENCIA']);
+
+/**
+ * «Otras especies»: cada grupo marcado (aves, reptiles…) es su propio bloque con un cajetín gris, y las observaciones también.
+ * La pregunta de qué grupos hay no se muestra (cada grupo con especies ya sale), y sin respuesta no sale nada.
+ */
+function bloqueOtraEspecie(c: CampoDetalle): HTMLElement[] {
+  if (c.codigo === 'grupos_otras_especies') return [];
+  const sec = el('section', 'det-bloque');
+  const caja = el('div', 'det-campos det-fila');
+  if (c.items) {
+    // «Especies de aves» → «Aves»
+    const t = c.texto.replace(/^Especies de /i, '');
+    sec.append(el('h3', 'etiqueta-sec', t.charAt(0).toUpperCase() + t.slice(1)));
+    for (const it of c.items) caja.append(el('div', 'det-campo-valor', it));
+  } else {
+    sec.append(el('h3', 'etiqueta-sec', c.texto));
+    caja.append(el('div', 'det-campo-valor det-texto', c.valor));
+  }
+  sec.append(caja);
+  return [sec];
+}
+
 export interface VistaDetalle {
   elemento: HTMLElement;
   /** Libera las fotos cargadas en memoria (al cerrar el detalle). */
@@ -29,7 +53,7 @@ export interface VistaDetalle {
  * Ficha de un registro de la nube para el gestor: datos del punto, las respuestas por bloques (con etiquetas, no códigos)
  * y las fotos. Las fotos se piden a la API con el token (no hay enlaces públicos) y se muestran al llegar.
  */
-export function crearFichaDetalle(d: DetalleNube, opts: { alVolver(): void; alCentrar(): void }): VistaDetalle {
+export function crearFichaDetalle(d: DetalleNube, opts: { alVolver(): void; alVerArea(clave: string): string | null }): VistaDetalle {
   const r = d.registro;
   const raiz = el('div', 'det');
   const urls: string[] = [];
@@ -60,29 +84,52 @@ export function crearFichaDetalle(d: DetalleNube, opts: { alVolver(): void; alCe
   if (r.altitud_m !== null) fila('Altitud', `${Math.round(r.altitud_m)} m`, true);
   fila('Enviada', fechaHora(r.enviado_en));
   raiz.append(datos);
-  if (r.lat !== null && r.lon !== null) {
-    const centrar = el('button', 'btn btn-suave');
-    centrar.type = 'button';
-    centrar.insertAdjacentHTML('beforeend', iconoMira(16));
-    centrar.append(el('span', undefined, 'Centrar en el mapa'));
-    centrar.addEventListener('click', opts.alCentrar);
-    raiz.append(centrar);
-  }
-
   // Respuestas por bloques
   if (!d.definicion) {
     raiz.append(el('p', 'nota', 'No se encontró la definición de esta versión del formulario: no se pueden mostrar las respuestas.'));
   } else {
     for (const b of describirRespuestas(d.definicion, d.respuestas)) {
-      if (b.codigo === 'RESUMEN') continue; // el resumen del transecto no interesa en la web
+      // Fuera de la web: el resumen del transecto y la pregunta de presencia (si hay especies, ya se ven; si no, no hay nada que mostrar)
+      if (BLOQUES_OCULTOS.has(b.codigo)) continue;
+      if (b.codigo === 'OTRAS_ESPECIES') {
+        for (const f of b.filas) for (const c of f.campos) raiz.append(...bloqueOtraEspecie(c));
+        continue;
+      }
       const sec = el('section', 'det-bloque');
       sec.append(el('h3', 'etiqueta-sec', b.titulo));
       for (const f of b.filas) {
-        const caja = el('div', f.numero === null ? 'det-campos' : 'det-campos det-fila');
+        const caja = el('div', 'det-campos det-fila');
         if (f.numero !== null) caja.append(el('div', 'det-fila-titulo', b.codigo === 'ESPECIES_LANGOSTA' ? `Especie ${f.numero}` : `Fila ${f.numero}`));
         for (const c of f.campos) {
           const campo = el('div', 'det-campo');
-          campo.append(el('div', 'det-campo-etiqueta', c.texto), el('div', c.tipo === 'TEXTO' ? 'det-campo-valor det-texto' : 'det-campo-valor', c.valor));
+          // Un bloque de un solo campo de texto (las observaciones generales): el título del bloque ya lo dice, sobra la etiqueta
+          const solo = b.codigo === 'OBSERVACIONES' && c.tipo === 'TEXTO';
+          if (!solo) campo.append(el('div', 'det-campo-etiqueta', c.texto));
+          const valor = el('div', c.tipo === 'TEXTO' ? 'det-campo-valor det-texto' : 'det-campo-valor', c.valor);
+          if (c.poligono) {
+            const clave = `${b.codigo}|${f.numero ?? 0}|${c.codigo}`;
+            const ver = el('button', 'btn btn-suave btn-mini det-ver');
+            ver.type = 'button';
+            ver.dataset['clave'] = clave;
+            ver.title = 'Resaltar esta área en el mapa';
+            ver.setAttribute('aria-pressed', 'false');
+            ver.insertAdjacentHTML('beforeend', iconoMira(14));
+            ver.append(el('span', undefined, 'Ver'));
+            ver.addEventListener('click', () => {
+              const activa = opts.alVerArea(clave);
+              for (const o of raiz.querySelectorAll<HTMLButtonElement>('.det-ver')) {
+                const on = o.dataset['clave'] === activa;
+                o.setAttribute('aria-pressed', String(on));
+                o.classList.toggle('btn-acento', on);
+                o.classList.toggle('btn-suave', !on);
+              }
+            });
+            const fila = el('div', 'det-valor-fila');
+            fila.append(valor, ver);
+            campo.append(fila);
+          } else {
+            campo.append(valor);
+          }
           caja.append(campo);
         }
         sec.append(caja);

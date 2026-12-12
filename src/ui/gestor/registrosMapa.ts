@@ -51,6 +51,9 @@ export function montarRegistrosMapa(opts: { app: MapaApp; panel: PanelLateral; d
 
   const pines = L.layerGroup().addTo(mapa);
   const areas = L.layerGroup().addTo(mapa);
+  /** Polígonos de la ficha abierta, por clave «bloque|fila|pregunta» (la misma que usa la ficha para su botón «Ver»). */
+  const poligonos = new Map<string, L.Polygon>();
+  let areaResaltada: string | null = null;
   let registros: ResumenRegistro[] = [];
   let truncado = false;
   let cargando = false;
@@ -97,8 +100,28 @@ export function montarRegistrosMapa(opts: { app: MapaApp; panel: PanelLateral; d
     const derecha = panel.abierta || detalle.abierta ? PANEL_ANCHO + margen : margen;
     mapa.fitBounds(caja, { paddingTopLeft: [margen, margen], paddingBottomRight: [derecha, margen], maxZoom, animate: false });
   }
+  const estiloArea = (resaltada: boolean | null): L.PathOptions => {
+    // resaltada: true = la elegida; false = las demás mientras hay una elegida; null = ninguna elegida
+    const base = color('var(--acento)');
+    return resaltada
+      ? { color: color('var(--ambar)'), weight: 4, fillColor: color('var(--ambar)'), fillOpacity: 0.4 }
+      : { color: base, weight: resaltada === false ? 1.5 : 2, fillColor: base, fillOpacity: resaltada === false ? 0.06 : 0.2 };
+  };
+  /** Resalta un área (y encuadra el mapa en ella); pulsarla otra vez la suelta. Devuelve la clave activa o null. */
+  function resaltarArea(clave: string): string | null {
+    areaResaltada = areaResaltada === clave ? null : clave;
+    for (const [k, p] of poligonos) p.setStyle(estiloArea(areaResaltada === null ? null : k === areaResaltada));
+    const p = areaResaltada ? poligonos.get(areaResaltada) : null;
+    if (p) {
+      p.bringToFront();
+      encajar(p.getBounds(), 19, 100);
+    }
+    return areaResaltada;
+  }
   function pintarAreas(d: DetalleNube | null): void {
     areas.clearLayers();
+    poligonos.clear();
+    areaResaltada = null;
     if (!d) return;
     const r = d.registro;
     if (r.lat !== null && r.lon !== null) {
@@ -114,9 +137,10 @@ export function montarRegistrosMapa(opts: { app: MapaApp; panel: PanelLateral; d
           const nombre = f.campos.find((x) => x.codigo === 'especie')?.valor ?? (f.numero === null ? c.texto : `Especie ${f.numero}`);
           const pts = c.poligono.map((v) => L.latLng(v.lat, v.lon));
           cajas.push(...pts);
-          L.polygon(pts, { color: color('var(--acento)'), weight: 2, fillColor: color('var(--acento)'), fillOpacity: 0.2 })
+          const pol = L.polygon(pts, estiloArea(null))
             .bindTooltip(`${c.texto} · ${nombre} · ${c.valor}`, { sticky: true })
             .addTo(areas);
+          poligonos.set(`${b.codigo}|${f.numero ?? 0}|${c.codigo}`, pol);
         }
       }
     }
@@ -153,7 +177,7 @@ export function montarRegistrosMapa(opts: { app: MapaApp; panel: PanelLateral; d
       const d = await detalleRegistro(id);
       if (mia !== numeroPeticion || !seleccion) return;
       seleccion.detalle = d;
-      seleccion.vista = crearFichaDetalle(d, { alVolver: volver, alCentrar: () => centrar(d.registro) });
+      seleccion.vista = crearFichaDetalle(d, { alVolver: volver, alVerArea: resaltarArea });
       pintarAreas(d);
       if (d.registro.lat !== null && !areas.getLayers().some((l) => l instanceof L.Polygon)) centrar(d.registro);
     } catch (e) {

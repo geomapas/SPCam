@@ -733,3 +733,7 @@ button.fila { width: 100%; text-align: left; }
 .visor-flecha-grande.visor-flecha-izq { left: 12px; }
 .visor-flecha-grande.visor-flecha-der { right: 12px; }
 @media (hover: hover) { .visor-flecha:hover, .visor-pleno-cerrar:hover { background: rgba(255, 255, 255, 0.3); } }
+
+/* Ficha web: valor + botón «Ver» del área */
+.det-valor-fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.det-ver { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; }
