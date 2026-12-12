@@ -1,0 +1,79 @@
+import { loginConfigurado } from '@/data/auth/entra';
+import type { RespuestaNube } from '@/domain/formularios/detalle';
+import type { DefinicionFormulario } from '@/domain/formularios/tipos';
+import { apiArchivo, apiLlamar, ErrorApi, ErrorRed, SinAcceso, SinSesion } from './cliente';
+
+/** Lectura de registros para la web del gestor (GET /api/registros…). El gestor ve todos; otro usuario, solo los suyos. */
+
+export interface ResumenRegistro {
+  id: string;
+  id_formulario: string;
+  version: number;
+  nombre_punto: string | null;
+  tecnico_email: string;
+  fecha_hora: string;
+  lat: number | null;
+  lon: number | null;
+  estado: 'BORRADOR' | 'COMPLETO' | 'VALIDADO';
+  enviado_en: string | null;
+  fotos: number;
+  animales_total: number | null;
+  densidad_ind_m2: number | null;
+}
+
+export interface FotoNube {
+  id: string;
+  pregunta: string | null;
+  fila: number | null;
+  fecha_hora: string | null;
+  lat: number | null;
+  lon: number | null;
+  orientacion_grados: number | null;
+}
+
+export interface DetalleNube {
+  registro: Omit<ResumenRegistro, 'fotos' | 'animales_total' | 'densidad_ind_m2'> & {
+    altitud_m: number | null;
+    precision_m: number | null;
+    modificado_en: string;
+  };
+  respuestas: RespuestaNube[];
+  fotos: FotoNube[];
+  /** null si la versión del formulario ya no está en la base de datos. */
+  definicion: DefinicionFormulario | null;
+}
+
+/** Convierte cualquier fallo en un texto breve y genérico (el detalle queda en el servidor). */
+function traducir(e: unknown, que: string): Error {
+  if (e instanceof ErrorRed) return new Error('Sin conexión con el servidor.');
+  if (e instanceof SinSesion) return new Error('La sesión ha caducado. Cierra sesión y vuelve a entrar.');
+  if (e instanceof SinAcceso) return new Error(`No tienes permiso para ver ${que}.`);
+  if (e instanceof ErrorApi && e.status === 404) return new Error(`No se encontró ${que}.`);
+  return new Error(`No se pudo cargar ${que}.`);
+}
+
+export const lecturaDisponible = loginConfigurado;
+
+export async function listarRegistros(): Promise<{ registros: ResumenRegistro[]; truncado: boolean }> {
+  try {
+    return await apiLlamar<{ registros: ResumenRegistro[]; truncado: boolean }>('GET', '/registros', undefined, 60_000);
+  } catch (e) {
+    throw traducir(e, 'los registros');
+  }
+}
+
+export async function detalleRegistro(id: string): Promise<DetalleNube> {
+  try {
+    return await apiLlamar<DetalleNube>('GET', `/registros/${id}`, undefined, 60_000);
+  } catch (e) {
+    throw traducir(e, 'el registro');
+  }
+}
+
+export async function archivoFoto(idRegistro: string, idFoto: string): Promise<Blob> {
+  try {
+    return await apiArchivo(`/registros/${idRegistro}/fotos/${idFoto}`);
+  } catch (e) {
+    throw traducir(e, 'la foto');
+  }
+}

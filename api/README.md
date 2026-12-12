@@ -10,6 +10,9 @@ Modelo de programación v4. Cada fichero de `src/functions/` registra un endpoin
 | `GET /api/capas/{id}` | Ficha y geometrías (GeoJSON) de una capa | `ver_capas_proyecto` (solo propias) |
 | `PUT /api/capas/{id}` | Crea o actualiza una capa propia (`nombre`, `color`, `opacidad`, `datos`; máx. 20 MB) | `sincronizar_capas_proyecto` |
 | `GET /api/formularios` | Formularios asignados al usuario (`SPCMTFOUSU`) con la definición de su última versión PUBLICADA: `{ formularios: [{ id_formulario, nombre, descripcion, version, publicada_en, definicion }] }` | permiso `rellenar_formularios` + formulario asignado |
+| `GET /api/registros` | Lista de registros (sin respuestas ni fotos): `{ registros: [{ id, id_formulario, version, nombre_punto, tecnico_email, fecha_hora, lat, lon, estado, enviado_en, fotos, animales_total, densidad_ind_m2 }], truncado }`. Los más recientes primero, hasta 5000. **El gestor y el superusuario ven todos; cualquier otro usuario solo los suyos** | permiso `ver_pestana_mapa` |
+| `GET /api/registros/{id}` | Un registro con `respuestas` (una columna de valor por respuesta), `fotos` (metadatos) y la `definicion` de su versión. Si no existe o no es visible para el usuario: 404 | `ver_pestana_mapa` |
+| `GET /api/registros/{id}/fotos/{idFoto}` | El JPEG de una foto (por la API, no por enlace directo a Storage; la ruta sale de la base de datos). 404 si la foto no es de ese registro o no se puede ver | `ver_pestana_mapa` |
 | `PUT /api/registros/{id}` | Crea o actualiza un registro COMPLETO (respuestas y fotos) **en una sola operación, todo o nada**; idempotente por UUID. Ver «Contrato de `PUT /api/registros/{id}`» | permiso `rellenar_formularios` + formulario asignado (o registro propio) |
 | `POST /api/capas/{id}/compartir` | Da una COPIA de una capa propia a cada usuario dado de alta: `{ "correos": [...] }`. La copia es del destinatario y no depende de la original | `compartir_capas_proyecto` |
 

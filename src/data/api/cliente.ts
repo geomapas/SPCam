@@ -28,6 +28,24 @@ export async function apiLlamar<T>(metodo: 'GET' | 'POST' | 'PUT', ruta: string,
   return r.datos as T;
 }
 
+/** GET de un archivo (p. ej. una foto) con el token de Entra. Solo en el navegador (la web del gestor): usa fetch. */
+export async function apiArchivo(ruta: string): Promise<Blob> {
+  const token = await tokenAcceso();
+  let r: Response;
+  try {
+    r = await fetch(`${URL_API}${ruta}`, { headers: { Authorization: `Bearer ${token}` } });
+  } catch {
+    throw new ErrorRed();
+  }
+  if (r.status === 401) {
+    await borrarTokens();
+    throw new SinSesion();
+  }
+  if (r.status === 403) throw new SinAcceso();
+  if (!r.ok) throw new ErrorApi(r.status);
+  return r.blob();
+}
+
 export const apiGet = <T>(ruta: string): Promise<T> => apiLlamar<T>('GET', ruta);
 
 export { ErrorRed, SinSesion };

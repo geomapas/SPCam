@@ -10,6 +10,7 @@ import { montarSincronizacionAuto } from '@/ui/shared/sincronizacion';
 import { montarEscritorio } from './escritorio';
 import { pedirDestinoMedicion } from './guardarMedicion';
 import { montarHudMapa } from './hudMapa';
+import { montarRegistrosMapa } from './registrosMapa';
 
 // Estructura de escritorio: barra con pestañas, herramientas, Capas | Filtros, ajustes y usuario, y paneles laterales
 const escritorio = montarEscritorio();
@@ -24,6 +25,8 @@ let medicion: HerramientaMedir | null = null; // se crea cuando existe el mapa
 escritorio.herramientas.botonMedir.addEventListener('click', () => (medicion?.activa ? medicion.detener() : medicion?.iniciar()));
 
 const app = crearMapa(document.getElementById('mapa')!);
+// Registros de la nube: chinchetas en el mapa y, en el panel de Filtros, la lista y la ficha de cada uno
+montarRegistrosMapa({ app, panel: escritorio.panelFiltros, fijarFiltrosActivos: (n) => escritorio.paneles.fijarFiltrosActivos(n) });
 let proyectoActual: GestorProyecto | null = null;
 // El botón «Medir» de la barra refleja si se está midiendo (también al terminar con Escape, Guardar o al cambiar de pestaña)
 // En el escritorio, el valor medido va dentro de la barra y «Guardar» pregunta si va a una capa nueva o a una existente

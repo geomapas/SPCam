@@ -1,0 +1,342 @@
+import L from 'leaflet';
+import { detalleRegistro, lecturaDisponible, listarRegistros, type DetalleNube, type ResumenRegistro } from '@/data/api/lecturaApi';
+import { describirRespuestas, etiquetaRegistro } from '@/domain/formularios/detalle';
+import { FORMULARIOS } from '@/config';
+import { mostrarAviso } from '@/ui/shared/aviso';
+import { iconoFiltros, iconoSync } from '@/ui/shared/iconos';
+import { iconoPin, type MapaApp } from '@/ui/shared/mapa';
+import { crearFichaDetalle, type VistaDetalle } from './fichaDetalle';
+import type { PanelLateral } from './panelLateral';
+import { estadoVacio } from './vacio';
+
+type Estado = ResumenRegistro['estado'];
+
+const ESTADOS: Array<{ id: Estado; texto: string; color: string }> = [
+  { id: 'BORRADOR', texto: 'Borrador', color: 'var(--ambar)' },
+  { id: 'COMPLETO', texto: 'Completa', color: 'var(--acento)' },
+  { id: 'VALIDADO', texto: 'Validada', color: 'var(--cielo)' },
+];
+const colorDe = (e: Estado): string => ESTADOS.find((x) => x.id === e)?.color ?? 'var(--acento)';
+const MAX_EN_LISTA = 100;
+const PANEL_ANCHO = 360 + 14; // --g-panel + --margen
+
+/** Los trazos de Leaflet necesitan un color real: se resuelve el token (`var(--acento)`) con el tema actual. */
+function color(token: string): string {
+  const m = /^var\((--[\w-]+)\)$/.exec(token);
+  return m ? getComputedStyle(document.documentElement).getPropertyValue(m[1]!).trim() || token : token;
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (clase) e.className = clase;
+  if (texto !== undefined) e.textContent = texto;
+  return e;
+}
+
+interface Filtros {
+  estados: Set<Estado>;
+  tecnico: string;
+  desde: string;
+  hasta: string;
+}
+
+/**
+ * Los registros de la nube sobre el mapa del gestor: una chincheta por registro (color = estado) y, en el panel derecho,
+ * los filtros con la lista y, al elegir uno (en el mapa o en la lista), su ficha con las respuestas, las fotos y las áreas
+ * dibujadas por especie (que también se pintan en el mapa).
+ */
+export function montarRegistrosMapa(opts: { app: MapaApp; panel: PanelLateral; fijarFiltrosActivos: (n: number) => void }): void {
+  const { app, panel } = opts;
+  const mapa = app.map;
+  const tituloPanel = panel.elemento.querySelector<HTMLElement>('.g-panel-titulo-texto')!;
+
+  const pines = L.layerGroup().addTo(mapa);
+  const areas = L.layerGroup().addTo(mapa);
+  let registros: ResumenRegistro[] = [];
+  let truncado = false;
+  let cargando = false;
+  let errorCarga: string | null = null;
+  let ultimaCarga: Date | null = null;
+  let primeraVez = true;
+  const filtros: Filtros = { estados: new Set<Estado>(['BORRADOR', 'COMPLETO', 'VALIDADO']), tecnico: '', desde: '', hasta: '' };
+
+  // Detalle abierto (null = se ve la lista con los filtros)
+  let seleccion: { id: string; detalle: DetalleNube | null; error: string | null; vista: VistaDetalle | null } | null = null;
+  let numeroPeticion = 0; // ignora respuestas antiguas si se pulsa otro registro mientras carga
+
+  const dia = (iso: string): string => iso.slice(0, 10);
+  function visibles(): ResumenRegistro[] {
+    const desde = filtros.desde ? new Date(`${filtros.desde}T00:00:00`).getTime() : null;
+    const hasta = filtros.hasta ? new Date(`${filtros.hasta}T23:59:59.999`).getTime() : null;
+    return registros.filter((r) => {
+      if (!filtros.estados.has(r.estado)) return false;
+      if (filtros.tecnico && r.tecnico_email !== filtros.tecnico) return false;
+      const t = new Date(r.fecha_hora).getTime();
+      return (desde === null || t >= desde) && (hasta === null || t <= hasta);
+    });
+  }
+  const filtrosActivos = (): number =>
+    (filtros.estados.size < ESTADOS.length ? 1 : 0) + (filtros.tecnico ? 1 : 0) + (filtros.desde || filtros.hasta ? 1 : 0);
+
+  // ── Mapa ──
+  function pintarPines(lista: ResumenRegistro[]): void {
+    pines.clearLayers();
+    for (const r of lista) {
+      if (r.lat === null || r.lon === null) continue;
+      const densidad = r.densidad_ind_m2 === null ? '' : ` · ${r.densidad_ind_m2.toLocaleString('es-ES', { maximumFractionDigits: 2 })} ind/m²`;
+      L.marker([r.lat, r.lon], { icon: iconoPin(colorDe(r.estado)), title: `${etiquetaRegistro(r)}${densidad}`, keyboard: false })
+        .on('click', () => void seleccionar(r.id))
+        .addTo(pines);
+    }
+  }
+  function encuadrar(lista: ResumenRegistro[]): void {
+    const pts = lista.filter((r) => r.lat !== null && r.lon !== null).map((r) => L.latLng(r.lat as number, r.lon as number));
+    if (pts.length) encajar(L.latLngBounds(pts), 14, 80);
+  }
+  /** Encuadra sin que el panel abierto (a la derecha) tape lo encuadrado. */
+  function encajar(caja: L.LatLngBounds, maxZoom: number, margen: number): void {
+    const derecha = panel.abierta ? PANEL_ANCHO + margen : margen;
+    mapa.fitBounds(caja, { paddingTopLeft: [margen, margen], paddingBottomRight: [derecha, margen], maxZoom, animate: false });
+  }
+  function pintarAreas(d: DetalleNube | null): void {
+    areas.clearLayers();
+    if (!d) return;
+    const r = d.registro;
+    if (r.lat !== null && r.lon !== null) {
+      // Anillo de la posición del registro elegido
+      L.circleMarker([r.lat, r.lon], { radius: 17, color: color(colorDe(r.estado)), weight: 3, fill: false, interactive: false }).addTo(areas);
+    }
+    if (!d.definicion) return;
+    const cajas: L.LatLng[] = [];
+    for (const b of describirRespuestas(d.definicion, d.respuestas)) {
+      for (const f of b.filas) {
+        for (const c of f.campos) {
+          if (!c.poligono) continue;
+          const nombre = f.campos.find((x) => x.codigo === 'especie')?.valor ?? (f.numero === null ? c.texto : `Especie ${f.numero}`);
+          const pts = c.poligono.map((v) => L.latLng(v.lat, v.lon));
+          cajas.push(...pts);
+          L.polygon(pts, { color: color('var(--acento)'), weight: 2, fillColor: color('var(--acento)'), fillOpacity: 0.2 })
+            .bindTooltip(`${c.texto} · ${nombre} · ${c.valor}`, { sticky: true })
+            .addTo(areas);
+        }
+      }
+    }
+    if (cajas.length) encajar(L.latLngBounds(cajas), 19, 100);
+  }
+  function centrar(r: ResumenRegistro | DetalleNube['registro']): void {
+    if (r.lat === null || r.lon === null) return;
+    mapa.setView([r.lat, r.lon], Math.max(mapa.getZoom(), FORMULARIOS.zoomAlAbrir), { animate: false });
+    if (panel.abierta) mapa.panBy([PANEL_ANCHO / 2, 0], { animate: false }); // el punto queda en el centro de lo que se ve, no tapado por el panel
+  }
+
+  // ── Panel ──
+  function limpiarSeleccion(): void {
+    numeroPeticion++;
+    seleccion?.vista?.liberar();
+    seleccion = null;
+    areas.clearLayers();
+  }
+
+  async function seleccionar(id: string): Promise<void> {
+    const mia = ++numeroPeticion;
+    seleccion?.vista?.liberar();
+    const resumen = registros.find((r) => r.id === id);
+    seleccion = { id, detalle: null, error: null, vista: null };
+    if (resumen) centrar(resumen);
+    panel.abrir();
+    pintarPanel();
+    try {
+      const d = await detalleRegistro(id);
+      if (mia !== numeroPeticion || !seleccion) return;
+      seleccion.detalle = d;
+      seleccion.vista = crearFichaDetalle(d, { alVolver: volver, alCentrar: () => centrar(d.registro) });
+      pintarAreas(d);
+      if (d.registro.lat !== null && !areas.getLayers().some((l) => l instanceof L.Polygon)) centrar(d.registro);
+    } catch (e) {
+      if (mia !== numeroPeticion || !seleccion) return;
+      seleccion.error = e instanceof Error ? e.message : 'No se pudo cargar el registro.';
+    }
+    pintarPanel();
+  }
+
+  function volver(): void {
+    limpiarSeleccion();
+    pintarPanel();
+  }
+
+  function pintarDetalle(): void {
+    tituloPanel.textContent = 'Registro';
+    const s = seleccion!;
+    if (s.vista) {
+      panel.cuerpo.append(s.vista.elemento);
+      return;
+    }
+    const cab = el('div', 'det-cab');
+    const atras = el('button', 'btn btn-suave btn-mini', '‹ Registros');
+    atras.type = 'button';
+    atras.addEventListener('click', volver);
+    cab.append(atras);
+    panel.cuerpo.append(cab);
+    if (s.error) {
+      const reintentar = el('button', 'btn btn-suave', 'Reintentar');
+      reintentar.type = 'button';
+      reintentar.addEventListener('click', () => void seleccionar(s.id));
+      panel.cuerpo.append(el('p', 'nota', s.error), reintentar);
+    } else {
+      panel.cuerpo.append(el('p', 'nota', 'Cargando el registro…'));
+    }
+  }
+
+  function pintarLista(): void {
+    tituloPanel.textContent = 'Filtros';
+    const cab = el('div', 'seccion-cab');
+    cab.append(el('h3', 'etiqueta-sec', 'Registros'));
+    const act = el('button', 'btn btn-suave btn-mini');
+    act.type = 'button';
+    act.disabled = cargando;
+    act.insertAdjacentHTML('beforeend', iconoSync(14));
+    act.append(el('span', undefined, cargando ? 'Cargando…' : 'Actualizar'));
+    act.addEventListener('click', () => void cargar(true));
+    cab.append(act);
+    panel.cuerpo.append(cab);
+
+    if (!lecturaDisponible) {
+      panel.cuerpo.append(estadoVacio({ icono: iconoFiltros(28), titulo: 'Sin conexión con la nube', texto: 'Esta versión no tiene configurado el inicio de sesión.' }));
+      return;
+    }
+    if (errorCarga) {
+      panel.cuerpo.append(el('p', 'nota', errorCarga));
+      return;
+    }
+    if (!ultimaCarga) {
+      panel.cuerpo.append(el('p', 'nota', 'Cargando los registros…'));
+      return;
+    }
+    if (registros.length === 0) {
+      panel.cuerpo.append(estadoVacio({ icono: iconoFiltros(28), titulo: 'Sin registros', texto: 'Cuando los técnicos envíen fichas, aparecerán aquí y en el mapa.' }));
+      return;
+    }
+
+    const lista = visibles();
+    // Estado
+    const estados = el('div', 'det-chips');
+    for (const e of ESTADOS) {
+      const b = el('button', 'opcion-cap mini', e.texto);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(filtros.estados.has(e.id)));
+      b.addEventListener('click', () => {
+        if (filtros.estados.has(e.id)) filtros.estados.delete(e.id);
+        else filtros.estados.add(e.id);
+        aplicarFiltros();
+      });
+      estados.append(b);
+    }
+    // Técnico
+    const tecnicos = [...new Set(registros.map((r) => r.tecnico_email))].sort();
+    const selTecnico = el('select', 'campo-texto');
+    selTecnico.setAttribute('aria-label', 'Técnico');
+    selTecnico.append(new Option('Todos los técnicos', ''));
+    for (const t of tecnicos) selTecnico.append(new Option(t, t));
+    selTecnico.value = filtros.tecnico;
+    selTecnico.addEventListener('change', () => {
+      filtros.tecnico = selTecnico.value;
+      aplicarFiltros();
+    });
+    // Fechas
+    const fechas = el('div', 'fila-campo');
+    const campoFecha = (valor: string, etiqueta: string, alCambiar: (v: string) => void): HTMLInputElement => {
+      const i = el('input', 'campo-texto');
+      i.type = 'date';
+      i.value = valor;
+      i.setAttribute('aria-label', etiqueta);
+      i.title = etiqueta;
+      i.addEventListener('change', () => alCambiar(i.value));
+      return i;
+    };
+    fechas.append(
+      campoFecha(filtros.desde, 'Desde', (v) => ((filtros.desde = v), aplicarFiltros())),
+      campoFecha(filtros.hasta, 'Hasta', (v) => ((filtros.hasta = v), aplicarFiltros())),
+    );
+    panel.cuerpo.append(estados, selTecnico, fechas);
+    if (filtrosActivos() > 0) {
+      const limpiar = el('button', 'btn btn-suave btn-mini', 'Quitar filtros');
+      limpiar.type = 'button';
+      limpiar.addEventListener('click', () => {
+        filtros.estados = new Set<Estado>(['BORRADOR', 'COMPLETO', 'VALIDADO']);
+        filtros.tecnico = '';
+        filtros.desde = '';
+        filtros.hasta = '';
+        aplicarFiltros();
+      });
+      panel.cuerpo.append(limpiar);
+    }
+
+    // Resultado
+    const hora = ultimaCarga.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    const aviso = truncado ? ' · hay más registros de los que se cargan; afina con la fecha' : '';
+    panel.cuerpo.append(el('p', 'nota', `${lista.length} de ${registros.length} registros · actualizado a las ${hora}${aviso}`));
+    const ul = el('div', 'lista-div');
+    for (const r of lista.slice(0, MAX_EN_LISTA)) {
+      const fila = el('button', 'fila');
+      fila.type = 'button';
+      const izq = el('div', 'fila-izq');
+      const textos = el('div');
+      textos.append(el('div', 'fila-nombre', etiquetaRegistro(r)), el('div', 'fila-sub', `${dia(r.fecha_hora)} · ${r.tecnico_email}`));
+      izq.append(textos);
+      const der = el('div', 'fila-der');
+      const [clase, texto] = r.estado === 'BORRADOR' ? ['borrador', 'Borrador'] : r.estado === 'VALIDADO' ? ['enviada', 'Validada'] : ['completo', 'Completa'];
+      der.append(el('span', `chip-estado ${clase}`, texto));
+      fila.append(izq, der);
+      fila.addEventListener('click', () => void seleccionar(r.id));
+      ul.append(fila);
+    }
+    panel.cuerpo.append(ul);
+    if (lista.length > MAX_EN_LISTA) panel.cuerpo.append(el('p', 'nota', `Se muestran los ${MAX_EN_LISTA} más recientes. Todos están en el mapa.`));
+    if (lista.length === 0) panel.cuerpo.append(el('p', 'nota', 'Ningún registro cumple los filtros.'));
+  }
+
+  function pintarPanel(): void {
+    const scroll = panel.cuerpo.scrollTop;
+    panel.cuerpo.replaceChildren();
+    if (seleccion) pintarDetalle();
+    else pintarLista();
+    panel.cuerpo.scrollTop = seleccion ? 0 : scroll;
+  }
+
+  function aplicarFiltros(): void {
+    const lista = visibles();
+    pintarPines(lista);
+    opts.fijarFiltrosActivos(filtrosActivos());
+    // Si el registro abierto queda fuera de los filtros, sigue abierto (se ve su ficha); solo cambian las chinchetas
+    pintarPanel();
+  }
+
+  async function cargar(manual: boolean): Promise<void> {
+    if (cargando || !lecturaDisponible) return;
+    cargando = true;
+    errorCarga = null;
+    pintarPanel();
+    try {
+      const r = await listarRegistros();
+      registros = r.registros;
+      truncado = r.truncado;
+      ultimaCarga = new Date();
+      pintarPines(visibles());
+      if (primeraVez || manual) {
+        // Al abrir, el mapa se acerca a los registros; al actualizar a mano, solo si no se está mirando uno
+        if (!seleccion) encuadrar(visibles());
+      }
+      primeraVez = false;
+      if (manual) mostrarAviso(`${registros.length} registros cargados.`);
+    } catch (e) {
+      errorCarga = e instanceof Error ? e.message : 'No se pudieron cargar los registros.';
+      if (manual) mostrarAviso(errorCarga, 'error');
+    } finally {
+      cargando = false;
+      pintarPanel();
+    }
+  }
+
+  pintarPanel();
+  void cargar(false);
+}

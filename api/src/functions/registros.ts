@@ -1,5 +1,6 @@
 import { app, type HttpRequest, type HttpResponseInit } from '@azure/functions';
 import { protegida } from '../auth/sesion';
+import { archivoDeFoto, detalleRegistro, listarRegistros } from '../domain/lectura';
 import { esUuid, guardarRegistro, MAX_BYTES_REGISTRO } from '../domain/registros';
 
 const SIN_CACHE = { 'Cache-Control': 'no-store' };
@@ -47,5 +48,51 @@ app.http('registrosGuardar', {
       case 'no_encontrada':
         return fallo(404, 'no_encontrada');
     }
+  }),
+});
+
+/**
+ * GET /api/registros — lista de registros para la web del gestor (sin respuestas ni fotos). El gestor ve todos; cualquier otro
+ * usuario, solo los suyos. Exige «ver_pestana_mapa» (el mismo permiso que abre el mapa).
+ */
+app.http('registrosListar', {
+  methods: ['GET'],
+  authLevel: 'anonymous',
+  route: 'registros',
+  handler: protegida('ver_pestana_mapa', async (_p, _c, u) => ({
+    status: 200,
+    headers: SIN_CACHE,
+    jsonBody: await listarRegistros(u),
+  })),
+});
+
+/** GET /api/registros/{id} — un registro con sus respuestas, fotos (sin los archivos) y la definición de su versión. */
+app.http('registrosDetalle', {
+  methods: ['GET'],
+  authLevel: 'anonymous',
+  route: 'registros/{id}',
+  handler: protegida('ver_pestana_mapa', async (p, _c, u) => {
+    const id = p.params['id']?.toLowerCase();
+    if (!esUuid(id)) return fallo(400, 'peticion_no_valida');
+    const d = await detalleRegistro(u, id);
+    return d ? { status: 200, headers: SIN_CACHE, jsonBody: d } : fallo(404, 'no_encontrada');
+  }),
+});
+
+/**
+ * GET /api/registros/{id}/fotos/{idFoto} — el JPEG de una foto. Va por la API (y no por un enlace directo a Storage) para que
+ * solo lo vea quien puede ver el registro. Una foto no cambia nunca (su id es único), así que el navegador puede guardarla un rato.
+ */
+app.http('registrosFoto', {
+  methods: ['GET'],
+  authLevel: 'anonymous',
+  route: 'registros/{id}/fotos/{idFoto}',
+  handler: protegida('ver_pestana_mapa', async (p, _c, u) => {
+    const id = p.params['id']?.toLowerCase();
+    const idFoto = p.params['idFoto']?.toLowerCase();
+    if (!esUuid(id) || !esUuid(idFoto)) return fallo(400, 'peticion_no_valida');
+    const datos = await archivoDeFoto(u, id, idFoto);
+    if (!datos) return fallo(404, 'no_encontrada');
+    return { status: 200, headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600' }, body: datos };
   }),
 });
