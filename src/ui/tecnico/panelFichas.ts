@@ -119,8 +119,13 @@ export function montarPanelFichas(opts: {
   async function enviar(modo: 'auto' | 'tras-completar' | 'manual'): Promise<void> {
     if (enviando || !puede('rellenar_formularios') || !gestor.nubeDisponible) return;
     if (modo === 'auto' && Date.now() - ultimoEnvio < FORMULARIOS.envioMinEntreVueltasMs) return;
-    if ((await gestor.pendientesDeEnvio()).length === 0 && (await gestor.pendientesDeBorrado()).length === 0) {
-      if (modo === 'manual') mostrarAviso('No hay fichas pendientes de enviar.');
+    try {
+      if ((await gestor.pendientesDeEnvio()).length === 0 && (await gestor.pendientesDeBorrado()).length === 0) {
+        if (modo === 'manual') mostrarAviso('No hay fichas pendientes de enviar.');
+        return;
+      }
+    } catch {
+      mostrarAviso('No se pudieron enviar las fichas.', 'error');
       return;
     }
     enviando = true;

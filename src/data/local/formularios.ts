@@ -29,7 +29,8 @@ export const almacenFormularios: AlmacenFormularios = {
     });
   },
   async listarBorrados() {
-    return (await db.borrados.orderBy('en').toArray()).map((b) => b.id);
+    // «en» no es un índice de la tabla: se ordena aquí
+    return (await db.borrados.toArray()).sort((a, b) => a.en - b.en).map((b) => b.id);
   },
   async quitarBorrado(id) {
     await db.borrados.delete(id);
