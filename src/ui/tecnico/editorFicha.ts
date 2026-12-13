@@ -72,7 +72,16 @@ export interface EditorFicha {
 }
 
 /** Hoja a pantalla casi completa con la ficha. Una sola, que se reutiliza. Se autoguarda: cerrar nunca pierde lo escrito. */
-export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: DibujoArea }): EditorFicha {
+/**
+ * Modo «web del gestor»: se edita una ficha ya guardada en la nube. No hay cámara ni ubicación (solo se pueden quitar fotos),
+ * el técnico es el de la ficha y nada se da por guardado hasta que `guardar` termina bien (si falla, la ficha sigue abierta).
+ */
+export interface ModoWeb {
+  tecnico: string;
+  guardar(r: RegistroLocal): Promise<void>;
+}
+
+export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: DibujoArea; web?: ModoWeb }): EditorFicha {
   const { gestor } = opts;
   const aviso = el('button');
   aviso.hidden = true;
@@ -121,7 +130,7 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
 
   const contenido = el('div', 'ficha');
   const estadoGuardado = el('span', 'nota', '');
-  const botonCompletar = el('button', 'btn btn-acento', 'Completar');
+  const botonCompletar = el('button', 'btn btn-acento', opts.web ? 'Guardar cambios' : 'Completar');
   botonCompletar.type = 'button';
   const pie = el('div', 'ficha-pie');
   pie.append(estadoGuardado, botonCompletar);
@@ -150,7 +159,7 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
     guardando = guardando
       .then(() => gestor.guardarRegistro(r, i))
       .then(() => {
-        if (reg === r) marcarGuardado('Guardado en el dispositivo');
+        if (reg === r) marcarGuardado(opts.web ? 'Sin guardar en la nube' : 'Guardado en el dispositivo');
       })
       .catch(() => {
         sucio = true;
@@ -227,12 +236,13 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
     const b = el('button', 'btn btn-suave btn-mini');
     b.type = 'button';
     b.disabled = ubicando || !puede('ver_mi_ubicacion');
+    b.hidden = !!opts.web; // en la web no se cambia la ubicación: es la del punto donde se hizo el control
     b.insertAdjacentHTML('beforeend', iconoMira(14));
     b.append(el('span', undefined, r.lat === null ? 'Obtener' : 'Actualizar'));
     b.addEventListener('click', () => void ubicar());
     filaCoord.append(b);
     caja.append(filaCoord);
-    const tec = celda('Técnico controlador', usuarioActual().nombre);
+    const tec = celda('Técnico controlador', opts.web?.tecnico ?? usuarioActual().nombre);
     tec.classList.add('inicio-ancha');
     caja.append(tec);
     sec.append(caja);
@@ -344,8 +354,8 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
               lista: fotosReg.filter((f) => f.pregunta === codigo && f.filaUid === (fila?.uid ?? null)),
               total: fotosReg.length,
               urlDe,
-              anadir: (archivos) => anadirFotos(codigo, fila?.uid ?? null, archivos),
-              hacerFoto: () => hacerFoto(codigo, fila?.uid ?? null),
+              anadir: opts.web ? undefined : (archivos) => anadirFotos(codigo, fila?.uid ?? null, archivos),
+              hacerFoto: opts.web ? undefined : () => hacerFoto(codigo, fila?.uid ?? null),
               quitar: quitarFoto,
             }
           : undefined,
@@ -600,15 +610,19 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
     reg.estado = 'COMPLETO';
     const r = reg;
     const i = ind;
-    void gestor.guardarRegistro(r, i, { esEdicion: false }).then(
-      () => {
-        mostrarAviso('Ficha completada y guardada en el dispositivo.');
-        reg = null; // evita que el cierre vuelva a guardarla como edición
-        hoja.cerrar();
-        alCompletar(r);
-      },
-      () => mostrarAviso('No se pudo guardar la ficha.', 'error'),
-    );
+    const web = opts.web;
+    void gestor
+      .guardarRegistro(r, i, { esEdicion: false })
+      .then(() => web?.guardar(r))
+      .then(
+        () => {
+          if (!web) mostrarAviso('Ficha completada y guardada en el dispositivo.');
+          reg = null; // evita que el cierre vuelva a guardarla como edición
+          hoja.cerrar();
+          alCompletar(r);
+        },
+        (e: unknown) => mostrarAviso(web && e instanceof Error ? e.message : 'No se pudo guardar la ficha.', 'error'),
+      );
   });
 
   return {
@@ -630,7 +644,7 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
       gestor.recalcularFicha(reg, ind);
       if (titulo) titulo.textContent = formulario.nombre;
       botonCompletar.hidden = false;
-      marcarGuardado(registro.estado === 'COMPLETO' ? 'Completa' : 'Guardado en el dispositivo');
+      marcarGuardado(opts.web ? 'Los cambios se guardan al pulsar «Guardar cambios»' : registro.estado === 'COMPLETO' ? 'Completa' : 'Guardado en el dispositivo');
       pintar();
       hoja.abrir();
       void gestor.listarFotos(registro.id).then((l) => {
@@ -639,7 +653,7 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
           pintar();
         }
       });
-      if (registro.lat === null && puede('ver_mi_ubicacion')) void ubicar();
+      if (!opts.web && registro.lat === null && puede('ver_mi_ubicacion')) void ubicar();
     },
   };
 }

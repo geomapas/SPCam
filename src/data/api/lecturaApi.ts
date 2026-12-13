@@ -34,7 +34,7 @@ export interface FotoNube {
 }
 
 export interface DetalleNube {
-  registro: Omit<ResumenRegistro, 'fotos' | 'animales_total' | 'densidad_ind_m2'> & {
+  registro: Omit<ResumenRegistro, 'fotos' | 'animales_total' | 'densidad_ind_m2' | 'grupos'> & {
     altitud_m: number | null;
     precision_m: number | null;
     modificado_en: string;

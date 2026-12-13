@@ -96,3 +96,6 @@ Las fichas se pintan a partir de la definición descargada del formulario (bloqu
 - Acciones por fila: abrir en el mapa, validar / reabrir y borrar (con confirmación). Sobre lo filtrado: «Validar los N filtrados» (solo pasan las Completas) y «Exportar CSV» (separador «;», coma decimal y BOM para Excel).
 - Se comunica con el mapa por eventos de ventana: `spcam:abrir-registro` y `spcam:registros-cambiados`.
 - Pendiente (fase 2): editar valores desde la web.
+
+## Edición de fichas en la web
+El gestor puede editar una ficha completa desde el detalle del mapa o desde la pestaña Datos (lápiz). Se reutiliza el editor del técnico en "modo web" (sin cámara ni GPS; solo se pueden quitar fotos) y se guarda con el mismo `PUT /api/registros/{id}` (el gestor puede sobrescribir cualquier registro). El estado se conserva (VALIDADO sigue VALIDADO). Las fotos ya en la nube se envían sin `datos_base64`. Cerrar el editor sin pulsar «Guardar cambios» descarta los cambios. La API no cambia.

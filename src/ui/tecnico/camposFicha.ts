@@ -38,10 +38,10 @@ export interface OpcionesCampo {
     /** Total de fotos de la ficha (el máximo es por ficha, no por pregunta). */
     total: number;
     urlDe(f: FotoLocal): string;
-    /** Fotos de la galería (sin sello). */
-    anadir(archivos: File[]): Promise<void>;
+    /** Fotos de la galería (sin sello). Sin esto (web del gestor) solo se pueden quitar fotos. */
+    anadir?(archivos: File[]): Promise<void>;
     /** Abre la cámara de la app (foto con sello). */
-    hacerFoto(): Promise<void>;
+    hacerFoto?(): Promise<void>;
     quitar(f: FotoLocal): void;
   };
   /** Solo en preguntas GEOMETRIA: abrir el dibujo en el mapa y quitar el área dibujada. */
@@ -219,7 +219,7 @@ function campoFotos(o: OpcionesCampo): HTMLElement {
         const v = abrirModal({
           etiqueta: o.pregunta.texto,
           titulo: '¿Quitar la foto?',
-          contenido: el('p', 'nota', 'Se borrará del dispositivo.'),
+          contenido: el('p', 'nota', f.anadir ? 'Se borrará del dispositivo.' : 'Se quitará de la ficha al guardar los cambios.'),
           botones: [
             { texto: 'Cancelar' },
             {
@@ -238,6 +238,9 @@ function campoFotos(o: OpcionesCampo): HTMLElement {
     }
     caja.append(rejilla);
   }
+  if (!f.anadir || !f.hacerFoto) return caja; // web del gestor: solo ver y quitar
+  const anadir = f.anadir;
+  const hacerFoto = f.hacerFoto;
   const llena = f.total >= FOTOS.maxPorRegistro;
   const acciones = el('div', 'fotos-acciones');
   const bCam = el('button', 'btn btn-verde');
@@ -247,7 +250,7 @@ function campoFotos(o: OpcionesCampo): HTMLElement {
   bCam.append(el('span', undefined, 'Hacer foto'));
   bCam.addEventListener('click', () => {
     bCam.disabled = true;
-    void f.hacerFoto();
+    void hacerFoto();
   });
   const bGal = el('button', 'btn btn-verde');
   bGal.type = 'button';
@@ -264,7 +267,7 @@ function campoFotos(o: OpcionesCampo): HTMLElement {
     iGal.value = '';
     if (archivos.length === 0) return;
     bGal.disabled = true;
-    void f.anadir(archivos);
+    void anadir(archivos);
   });
   bGal.addEventListener('click', () => iGal.click());
   acciones.append(bCam, bGal, iGal);

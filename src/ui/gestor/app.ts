@@ -10,6 +10,7 @@ import { montarSincronizacionAuto } from '@/ui/shared/sincronizacion';
 import { montarEscritorio } from './escritorio';
 import { pedirDestinoMedicion } from './guardarMedicion';
 import { montarHudMapa } from './hudMapa';
+import { montarEdicionFicha } from './edicionFicha';
 import { montarRegistrosMapa } from './registrosMapa';
 
 // Estructura de escritorio: barra con pestañas, herramientas, Capas | Filtros, ajustes y usuario, y paneles laterales
@@ -32,6 +33,14 @@ const registrosMapa = montarRegistrosMapa({ app, panel: escritorio.panelFiltros,
 window.addEventListener('spcam:abrir-registro', (ev) => {
   escritorio.mostrar('mapa');
   registrosMapa.abrirRegistro((ev as CustomEvent<string>).detail);
+});
+// Editar una ficha: se muestra en el mapa (con sus áreas) y se abre el editor encima
+const edicion = montarEdicionFicha(app);
+window.addEventListener('spcam:editar-registro', (ev) => {
+  const id = (ev as CustomEvent<string>).detail;
+  escritorio.mostrar('mapa');
+  registrosMapa.abrirRegistro(id);
+  void edicion.editar(id);
 });
 let proyectoActual: GestorProyecto | null = null;
 // El botón «Medir» de la barra refleja si se está midiendo (también al terminar con Escape, Guardar o al cambiar de pestaña)

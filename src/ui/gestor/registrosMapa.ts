@@ -182,7 +182,7 @@ export function montarRegistrosMapa(opts: {
       const d = await detalleRegistro(id);
       if (mia !== numeroPeticion || !seleccion) return;
       seleccion.detalle = d;
-      seleccion.vista = crearFichaDetalle(d, { alVolver: volver, alVerArea: resaltarArea });
+      seleccion.vista = crearFichaDetalle(d, { alVolver: volver, alVerArea: resaltarArea, alEditar: () => window.dispatchEvent(new CustomEvent('spcam:editar-registro', { detail: id })) });
       pintarAreas(d);
       if (d.registro.lat !== null && !areas.getLayers().some((l) => l instanceof L.Polygon)) centrar(d.registro);
     } catch (e) {
@@ -374,6 +374,10 @@ export function montarRegistrosMapa(opts: {
   pintarPanel();
   void cargar(false);
   // Cambios hechos en la pestaña Datos (borrar, validar…): se recarga la lista y las chinchetas
-  window.addEventListener('spcam:registros-cambiados', () => void cargar(false));
+  window.addEventListener('spcam:registros-cambiados', () => {
+    void cargar(false).then(() => {
+      if (seleccion) void seleccionar(seleccion.id); // la ficha que se está mirando se vuelve a leer (puede haberse editado)
+    });
+  });
   return { abrirRegistro: (id) => void seleccionar(id) };
 }

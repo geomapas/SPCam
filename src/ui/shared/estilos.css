@@ -769,3 +769,4 @@ button.fila { width: 100%; text-align: left; }
 .datos-mini-tabla th, .datos-mini-tabla td { white-space: normal; }
 .datos-observado span { white-space: normal; max-width: 200px; }
 .g-pagina.datos-pagina { max-width: min(1440px, 100%); }
+.det-editar { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }

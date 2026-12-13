@@ -1,6 +1,6 @@
 import { archivoFoto, type DetalleNube, type FotoNube } from '@/data/api/lecturaApi';
 import { describirRespuestas, etiquetaRegistro, type CampoDetalle } from '@/domain/formularios/detalle';
-import { iconoCerrar, iconoMira } from '@/ui/shared/iconos';
+import { iconoCerrar, iconoLapiz, iconoMira } from '@/ui/shared/iconos';
 import { abrirVisorFotos, type FotoVisor } from './visorFotos';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto?: string): HTMLElementTagNameMap[K] {
@@ -53,7 +53,7 @@ export interface VistaDetalle {
  * Ficha de un registro de la nube para el gestor: datos del punto, las respuestas por bloques (con etiquetas, no códigos)
  * y las fotos. Las fotos se piden a la API con el token (no hay enlaces públicos) y se muestran al llegar.
  */
-export function crearFichaDetalle(d: DetalleNube, opts: { alVolver(): void; alVerArea(clave: string): string | null }): VistaDetalle {
+export function crearFichaDetalle(d: DetalleNube, opts: { alVolver(): void; alVerArea(clave: string): string | null; alEditar(): void }): VistaDetalle {
   const r = d.registro;
   const raiz = el('div', 'det');
   const urls: string[] = [];
@@ -67,7 +67,12 @@ export function crearFichaDetalle(d: DetalleNube, opts: { alVolver(): void; alVe
   volver.textContent = '‹ Registros';
   volver.addEventListener('click', opts.alVolver);
   const [claseChip, textoChip] = CHIP[r.estado] ?? ['borrador', r.estado];
-  cab.append(volver, el('span', `chip-estado ${claseChip}`, textoChip));
+  const editar = el('button', 'btn btn-suave btn-mini det-editar');
+  editar.type = 'button';
+  editar.insertAdjacentHTML('beforeend', iconoLapiz(14));
+  editar.append(el('span', undefined, 'Editar'));
+  editar.addEventListener('click', opts.alEditar);
+  cab.append(volver, el('span', `chip-estado ${claseChip}`, textoChip), editar);
   const titulo = el('div', 'det-titulo');
   titulo.append(el('div', 'det-nombre', etiquetaRegistro(r)), el('div', 'nota', `${d.definicion?.nombre ?? r.id_formulario} · versión ${r.version}`));
   raiz.append(cab, titulo);

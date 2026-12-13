@@ -1,7 +1,7 @@
 import { borrarRegistroNube, cambiarEstadoRegistros, detalleRegistro, lecturaDisponible, listarRegistros, type ResumenRegistro } from '@/data/api/lecturaApi';
 import { describirRespuestas, especiesObservadas, etiquetaRegistro, type FilaEspecie } from '@/domain/formularios/detalle';
 import { mostrarAviso } from '@/ui/shared/aviso';
-import { iconoBaseDatos, iconoCheck, iconoFlechaDer, iconoDescargar, iconoMira, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
+import { iconoBaseDatos, iconoCheck, iconoFlechaDer, iconoLapiz, iconoDescargar, iconoMira, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
 import { estadoVacio } from './vacio';
 
@@ -435,6 +435,7 @@ export function montarVistaDatos(): HTMLElement {
         const nombre = etiquetaRegistro(r);
         ac.append(
           botonIcono('Abrir en el mapa', iconoMira(16), () => window.dispatchEvent(new CustomEvent('spcam:abrir-registro', { detail: r.id }))),
+          botonIcono('Editar', iconoLapiz(16), () => window.dispatchEvent(new CustomEvent('spcam:editar-registro', { detail: r.id }))),
           r.estado === 'COMPLETO'
             ? botonIcono('Validar', iconoCheck(16), () => validarLista([r]))
             : r.estado === 'VALIDADO'
