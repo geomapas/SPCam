@@ -1,9 +1,11 @@
 import type { OpcionesFiltro, ResumenRegistro } from '@/data/api/lecturaApi';
+import { iconoFlechaDer } from '@/ui/shared/iconos';
 import { criteriosActivos, cumpleEspecies, filtroEspeciesVacio, leerNumero, type FiltroEspecies } from '@/domain/formularios/filtroEspecies';
 
 /**
  * Filtros de los controles de la nube, comunes al mapa (panel Filtros) y a la pestaña Datos: estado, técnico, fechas y lo
- * observado (especie, estadio, densidad). Aquí está lo que decide qué controles pasan y el dibujo de los controles de «observado».
+ * observado (especie, estadio, densidad). Aquí está lo que decide qué controles pasan y la barra de filtros: una fila de botones,
+ * cada uno con su desplegable (varias opciones a la vez), para que ocupe poco aunque haya muchas fichas y especies.
  * El estado «Borrador» no se ofrece: un control que no se ha completado en el móvil no llega a la nube.
  */
 type Estado = ResumenRegistro['estado'];
@@ -15,7 +17,7 @@ export const ESTADOS_WEB: Array<{ id: Estado; texto: string }> = [
 
 export interface FiltrosRegistros {
   estados: Set<Estado>;
-  tecnico: string;
+  tecnicos: Set<string>;
   desde: string;
   hasta: string;
   observado: FiltroEspecies;
@@ -23,16 +25,29 @@ export interface FiltrosRegistros {
 
 export const crearFiltros = (): FiltrosRegistros => ({
   estados: new Set<Estado>(ESTADOS_WEB.map((e) => e.id)),
-  tecnico: '',
+  tecnicos: new Set<string>(),
   desde: '',
   hasta: '',
   observado: filtroEspeciesVacio(),
 });
 
+/** Deja los filtros sin nada puesto, en el mismo objeto (la barra de filtros guarda referencias a sus conjuntos). */
+export function restablecerFiltros(f: FiltrosRegistros): void {
+  f.estados.clear();
+  for (const e of ESTADOS_WEB) f.estados.add(e.id);
+  f.tecnicos.clear();
+  f.desde = '';
+  f.hasta = '';
+  f.observado.especies.clear();
+  f.observado.estadios.clear();
+  f.observado.densMin = null;
+  f.observado.densMax = null;
+}
+
 export function copiarFiltros(f: FiltrosRegistros): FiltrosRegistros {
   return {
     estados: new Set(f.estados),
-    tecnico: f.tecnico,
+    tecnicos: new Set(f.tecnicos),
     desde: f.desde,
     hasta: f.hasta,
     observado: { especies: new Set(f.observado.especies), estadios: new Set(f.observado.estadios), densMin: f.observado.densMin, densMax: f.observado.densMax },
@@ -41,11 +56,11 @@ export function copiarFiltros(f: FiltrosRegistros): FiltrosRegistros {
 
 /** Cuántos grupos de filtros están puestos (estado, técnico, fechas, y cada criterio de lo observado). */
 export const filtrosPuestos = (f: FiltrosRegistros): number =>
-  (f.estados.size < ESTADOS_WEB.length ? 1 : 0) + (f.tecnico ? 1 : 0) + (f.desde || f.hasta ? 1 : 0) + criteriosActivos(f.observado);
+  (f.estados.size < ESTADOS_WEB.length ? 1 : 0) + (f.tecnicos.size ? 1 : 0) + (f.desde || f.hasta ? 1 : 0) + criteriosActivos(f.observado);
 
 export function cumpleFiltros(r: ResumenRegistro, f: FiltrosRegistros): boolean {
   if (!f.estados.has(r.estado)) return false;
-  if (f.tecnico && r.tecnico_email !== f.tecnico) return false;
+  if (f.tecnicos.size && !f.tecnicos.has(r.tecnico_email)) return false;
   const t = new Date(r.fecha_hora).getTime();
   if (f.desde && t < new Date(`${f.desde}T00:00:00`).getTime()) return false;
   if (f.hasta && t > new Date(`${f.hasta}T23:59:59.999`).getTime()) return false;
@@ -59,91 +74,297 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto
   return e;
 }
 
-/** Si el desplegable de especies está abierto (se recuerda entre repintados; uno por pantalla). */
-export interface EstadoControles {
-  especiesAbierto: boolean;
+export interface BarraFiltros {
+  elemento: HTMLElement;
+  /** Vuelve a escribir en los botones lo que está elegido (tras «Quitar filtros» o un cambio desde fuera). */
+  actualizar(): void;
+}
+
+/** Solo un desplegable abierto a la vez. */
+let abierto: { cerrar(): void } | null = null;
+
+const corta = (iso: string): string => {
+  const [a, m, d] = iso.split('-');
+  return `${d}/${m}/${(a ?? '').slice(2)}`;
+};
+const localISO = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const num = (n: number): string => String(n).replace('.', ',');
+
+interface DefFiltro {
+  id: string;
+  etiqueta: string;
+  /** Lo elegido, en pocas palabras (null = sin filtrar). */
+  resumen(): string | null;
+  /** Rellena el desplegable; `cambio` avisa de que algo cambió. */
+  construir(cuerpo: HTMLElement, cambio: () => void): void;
+  quitar(): void;
+  /** Si no hay nada que filtrar (p. ej. aún no hay densidades), el botón no sale. */
+  visible?: boolean;
 }
 
 /**
- * Los controles de lo observado: especies detectadas (casillas por grupo), estadio y densidad mínima/máxima.
- * Solo salen las opciones que existen en los registros cargados. `alCambiar` debe repintar los controles.
+ * Una sola fila: [buscador] Estado · Técnico · Fecha · Especies · Estadio · Densidad. Cada botón abre un desplegable con
+ * casillas (o dos fechas / dos números). Al elegir, el desplegable sigue abierto para marcar varias; `alCambiar` repinta
+ * SOLO los resultados (no la barra), así que el desplegable no se cierra.
  */
-export function controlesObservado(opts: {
+export function crearBarraFiltros(opts: {
   filtros: FiltrosRegistros;
   registros: ResumenRegistro[];
   opciones: OpcionesFiltro;
-  estado: EstadoControles;
   alCambiar: () => void;
-}): HTMLElement[] {
-  const { registros, opciones, estado } = opts;
-  const f = opts.filtros.observado;
+  buscador?: { valor: string; alCambiar(v: string): void };
+}): BarraFiltros {
+  const { filtros: f, registros, opciones } = opts;
+  const raiz = el('div', 'filtros-barra');
+
+  if (opts.buscador) {
+    const b = el('input', 'campo-texto filtros-buscar');
+    b.type = 'search';
+    b.placeholder = 'Buscar por punto o técnico';
+    b.setAttribute('aria-label', 'Buscar');
+    b.value = opts.buscador.valor;
+    b.addEventListener('input', () => opts.buscador!.alCambiar(b.value));
+    raiz.append(b);
+  }
+
+  const fila = (texto: string, marcada: boolean, alMarcar: (v: boolean) => void): HTMLLabelElement => {
+    const l = el('label', 'filtro-check');
+    const c = el('input');
+    c.type = 'checkbox';
+    c.checked = marcada;
+    c.addEventListener('change', () => alMarcar(c.checked));
+    l.append(c, el('span', undefined, texto));
+    return l;
+  };
+  const conmutar = <T,>(set: Set<T>, v: T, on: boolean): void => {
+    if (on) set.add(v);
+    else set.delete(v);
+  };
+  const o = f.observado;
+  const tecnicos = [...new Set(registros.map((r) => r.tecnico_email))].sort();
   const presentes = new Set(registros.flatMap((r) => r.filas.map((x) => x.clave)));
   const estadiosPresentes = new Set(registros.flatMap((r) => r.filas.map((x) => x.estadio).filter((e): e is string => e !== null)));
-  const salida: HTMLElement[] = [];
-  const conmutar = <T>(set: Set<T>, v: T): void => {
-    if (set.has(v)) set.delete(v);
-    else set.add(v);
-    opts.alCambiar();
+  const espOpc = opciones.especies.filter((x) => presentes.has(x.clave));
+  const estOpc = opciones.estadios.filter((x) => estadiosPresentes.has(x.codigo));
+  const etiquetaEsp = new Map(opciones.especies.map((x) => [x.clave, x.etiqueta]));
+  const etiquetaEst = new Map(opciones.estadios.map((x) => [x.codigo, x.etiqueta]));
+  const hayDensidad = registros.some((r) => r.filas.some((x) => x.densidad !== null));
+  const lista = (set: Set<string>, nombre: (k: string) => string): string | null =>
+    set.size === 0 ? null : set.size === 1 ? nombre([...set][0]!) : `${set.size}`;
+  const nota = 'Especie, estadio y densidad se aplican a la misma especie observada.';
+
+  const defs: DefFiltro[] = [
+    {
+      id: 'estado',
+      etiqueta: 'Estado',
+      resumen: () => (f.estados.size >= ESTADOS_WEB.length ? null : ESTADOS_WEB.filter((e) => f.estados.has(e.id)).map((e) => e.texto).join(', ') || 'ninguno'),
+      construir: (c, cambio) => {
+        for (const e of ESTADOS_WEB) c.append(fila(e.texto, f.estados.has(e.id), (v) => (conmutar(f.estados, e.id, v), cambio())));
+      },
+      quitar: () => {
+        f.estados.clear();
+        for (const e of ESTADOS_WEB) f.estados.add(e.id);
+      },
+    },
+    {
+      id: 'tecnico',
+      etiqueta: 'Técnico',
+      resumen: () => lista(f.tecnicos, (k) => k.split('@')[0] ?? k),
+      construir: (c, cambio) => {
+        for (const t of tecnicos) c.append(fila(t, f.tecnicos.has(t), (v) => (conmutar(f.tecnicos, t, v), cambio())));
+      },
+      quitar: () => f.tecnicos.clear(),
+    },
+    {
+      id: 'fecha',
+      etiqueta: 'Fecha',
+      resumen: () => (f.desde && f.hasta ? `${corta(f.desde)} – ${corta(f.hasta)}` : f.desde ? `desde ${corta(f.desde)}` : f.hasta ? `hasta ${corta(f.hasta)}` : null),
+      construir: (c, cambio) => {
+        const rapidos = el('div', 'det-chips');
+        const campo = (valor: string, etiqueta: string, alCambiar: (v: string) => void): HTMLElement => {
+          const g = el('label', 'filtro-campo');
+          const i = el('input', 'campo-texto');
+          i.type = 'date';
+          i.value = valor;
+          i.addEventListener('change', () => (alCambiar(i.value), cambio()));
+          g.append(el('span', 'filtro-grupo', etiqueta), i);
+          return g;
+        };
+        const desde = campo(f.desde, 'Desde', (v) => (f.desde = v));
+        const hasta = campo(f.hasta, 'Hasta', (v) => (f.hasta = v));
+        const rapido = (texto: string, dias: number): void => {
+          const b = el('button', 'opcion-cap mini', texto);
+          b.type = 'button';
+          b.addEventListener('click', () => {
+            const hoy = new Date();
+            f.hasta = dias === 0 ? localISO(hoy) : '';
+            f.desde = localISO(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - dias));
+            (desde.querySelector('input') as HTMLInputElement).value = f.desde;
+            (hasta.querySelector('input') as HTMLInputElement).value = f.hasta;
+            cambio();
+          });
+          rapidos.append(b);
+        };
+        rapido('Hoy', 0);
+        rapido('Últimos 7 días', 7);
+        rapido('Últimos 30 días', 30);
+        c.append(rapidos, desde, hasta);
+      },
+      quitar: () => ((f.desde = ''), (f.hasta = '')),
+    },
+    {
+      id: 'especies',
+      etiqueta: 'Especies',
+      visible: espOpc.length > 0,
+      resumen: () => lista(o.especies, (k) => etiquetaEsp.get(k) ?? k),
+      construir: (c, cambio) => {
+        const buscar = el('input', 'campo-texto');
+        buscar.type = 'search';
+        buscar.placeholder = 'Buscar especie';
+        buscar.setAttribute('aria-label', 'Buscar especie');
+        const caja = el('div', 'filtro-checks');
+        const filas: Array<{ nodo: HTMLElement; texto: string }> = [];
+        const cabeceras: Array<{ nodo: HTMLElement; hijos: HTMLElement[] }> = [];
+        let actual: { nodo: HTMLElement; hijos: HTMLElement[] } | null = null;
+        for (const x of [...espOpc].sort((a, b) => a.grupo.localeCompare(b.grupo, 'es') || a.etiqueta.localeCompare(b.etiqueta, 'es'))) {
+          if (!actual || actual.nodo.textContent !== x.grupo) {
+            actual = { nodo: el('div', 'filtro-grupo', x.grupo), hijos: [] };
+            cabeceras.push(actual);
+            caja.append(actual.nodo);
+          }
+          const l = fila(x.etiqueta, o.especies.has(x.clave), (v) => (conmutar(o.especies, x.clave, v), cambio()));
+          actual.hijos.push(l);
+          filas.push({ nodo: l, texto: `${x.etiqueta} ${x.grupo}`.toLowerCase() });
+          caja.append(l);
+        }
+        buscar.addEventListener('input', () => {
+          const t = buscar.value.trim().toLowerCase();
+          for (const x of filas) x.nodo.hidden = t !== '' && !x.texto.includes(t);
+          for (const g of cabeceras) g.nodo.hidden = g.hijos.every((h) => h.hidden);
+        });
+        c.append(buscar, caja);
+      },
+      quitar: () => o.especies.clear(),
+    },
+    {
+      id: 'estadio',
+      etiqueta: 'Estadio',
+      visible: estOpc.length > 0,
+      resumen: () => lista(o.estadios, (k) => etiquetaEst.get(k) ?? k),
+      construir: (c, cambio) => {
+        for (const x of estOpc) c.append(fila(x.etiqueta, o.estadios.has(x.codigo), (v) => (conmutar(o.estadios, x.codigo, v), cambio())));
+        c.append(el('p', 'nota', nota));
+      },
+      quitar: () => o.estadios.clear(),
+    },
+    {
+      id: 'densidad',
+      etiqueta: 'Densidad',
+      visible: hayDensidad,
+      resumen: () => (o.densMin !== null && o.densMax !== null ? `${num(o.densMin)} – ${num(o.densMax)}` : o.densMin !== null ? `≥ ${num(o.densMin)}` : o.densMax !== null ? `≤ ${num(o.densMax)}` : null),
+      construir: (c, cambio) => {
+        const campo = (valor: number | null, etiqueta: string, alCambiar: (n: number | null) => void): HTMLElement => {
+          const g = el('label', 'filtro-campo');
+          const i = el('input', 'campo-texto');
+          i.type = 'text';
+          i.inputMode = 'decimal';
+          i.placeholder = 'ind/m²';
+          i.value = valor === null ? '' : num(valor);
+          i.addEventListener('change', () => (alCambiar(leerNumero(i.value)), cambio()));
+          g.append(el('span', 'filtro-grupo', etiqueta), i);
+          return g;
+        };
+        c.append(campo(o.densMin, 'Mínima (ind/m²)', (n) => (o.densMin = n)), campo(o.densMax, 'Máxima (ind/m²)', (n) => (o.densMax = n)), el('p', 'nota', nota));
+      },
+      quitar: () => ((o.densMin = null), (o.densMax = null)),
+    },
+  ];
+
+  const botones: Array<{ def: DefFiltro; boton: HTMLButtonElement }> = [];
+  const pintarBoton = (def: DefFiltro, boton: HTMLButtonElement): void => {
+    const r = def.resumen();
+    boton.replaceChildren(el('span', 'filtro-boton-texto', r ? `${def.etiqueta}: ${r}` : def.etiqueta));
+    boton.insertAdjacentHTML('beforeend', `<span class="filtro-flecha">${iconoFlechaDer(12)}</span>`);
+    boton.classList.toggle('activo', r !== null);
   };
+  const actualizar = (): void => botones.forEach((b) => pintarBoton(b.def, b.boton));
 
-  const esp = opciones.especies.filter((o) => presentes.has(o.clave));
-  if (esp.length) {
-    const det = el('details', 'filtro-desplegable');
-    det.open = estado.especiesAbierto || f.especies.size > 0;
-    det.addEventListener('toggle', () => (estado.especiesAbierto = det.open));
-    det.append(el('summary', undefined, f.especies.size ? `Especies detectadas (${f.especies.size})` : 'Especies detectadas'));
-    const caja = el('div', 'filtro-checks');
-    let grupo = '';
-    for (const o of [...esp].sort((a, b) => a.grupo.localeCompare(b.grupo, 'es') || a.etiqueta.localeCompare(b.etiqueta, 'es'))) {
-      if (o.grupo !== grupo) {
-        grupo = o.grupo;
-        caja.append(el('div', 'filtro-grupo', grupo));
-      }
-      const l = el('label', 'filtro-check');
-      const c = el('input');
-      c.type = 'checkbox';
-      c.checked = f.especies.has(o.clave);
-      c.addEventListener('change', () => conmutar(f.especies, o.clave));
-      l.append(c, el('span', undefined, o.etiqueta));
-      caja.append(l);
-    }
-    det.append(caja);
-    salida.push(det);
+  for (const def of defs) {
+    if (def.visible === false) continue;
+    const boton = el('button', 'filtro-boton');
+    boton.type = 'button';
+    boton.setAttribute('aria-haspopup', 'dialog');
+    boton.setAttribute('aria-expanded', 'false');
+    botones.push({ def, boton });
+    pintarBoton(def, boton);
+    boton.addEventListener('click', () => {
+      if (abierto && boton.getAttribute('aria-expanded') === 'true') return abierto.cerrar();
+      abrir(def, boton);
+    });
+    raiz.append(boton);
   }
 
-  const est = opciones.estadios.filter((o) => estadiosPresentes.has(o.codigo));
-  if (est.length) {
-    salida.push(el('div', 'filtro-grupo', 'Estadio'));
-    const chips = el('div', 'det-chips');
-    for (const o of est) {
-      const b = el('button', 'opcion-cap mini', o.etiqueta);
-      b.type = 'button';
-      b.setAttribute('aria-pressed', String(f.estadios.has(o.codigo)));
-      b.addEventListener('click', () => conmutar(f.estadios, o.codigo));
-      chips.append(b);
-    }
-    salida.push(chips);
-  }
-
-  if (registros.some((r) => r.filas.some((x) => x.densidad !== null))) {
-    salida.push(el('div', 'filtro-grupo', 'Densidad (ind/m²)'));
-    const fila = el('div', 'fila-campo');
-    const numero = (valor: number | null, etiqueta: string, alCambiar: (n: number | null) => void): HTMLInputElement => {
-      const i = el('input', 'campo-texto');
-      i.type = 'text';
-      i.inputMode = 'decimal';
-      i.placeholder = etiqueta;
-      i.setAttribute('aria-label', `Densidad ${etiqueta.toLowerCase()}`);
-      i.value = valor === null ? '' : String(valor).replace('.', ',');
-      i.addEventListener('change', () => {
-        alCambiar(leerNumero(i.value));
-        opts.alCambiar();
-      });
-      return i;
+  function abrir(def: DefFiltro, boton: HTMLButtonElement): void {
+    abierto?.cerrar();
+    const panel = el('div', 'filtro-panel');
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-label', def.etiqueta);
+    const cuerpo = el('div', 'filtro-panel-cuerpo');
+    const cambio = (): void => {
+      actualizar();
+      opts.alCambiar();
     };
-    fila.append(numero(f.densMin, 'Mínima', (n) => (f.densMin = n)), numero(f.densMax, 'Máxima', (n) => (f.densMax = n)));
-    salida.push(fila);
-    if (criteriosActivos(f) > 1) salida.push(el('p', 'nota', 'Especie, estadio y densidad se aplican a la misma especie observada.'));
+    def.construir(cuerpo, cambio);
+    const pie = el('div', 'filtro-panel-pie');
+    const quitar = el('button', 'btn btn-suave btn-mini', 'Quitar');
+    quitar.type = 'button';
+    quitar.addEventListener('click', () => {
+      def.quitar();
+      cuerpo.replaceChildren();
+      def.construir(cuerpo, cambio);
+      cambio();
+    });
+    const listo = el('button', 'btn btn-acento btn-mini', 'Listo');
+    listo.type = 'button';
+    pie.append(quitar, listo);
+    panel.append(cuerpo, pie);
+    document.body.append(panel);
+
+    const r = boton.getBoundingClientRect();
+    const ancho = Math.min(300, window.innerWidth - 16);
+    panel.style.width = `${ancho}px`;
+    panel.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - ancho - 8))}px`;
+    panel.style.top = `${r.bottom + 6}px`;
+    panel.style.maxHeight = `${Math.max(160, window.innerHeight - r.bottom - 18)}px`;
+    boton.setAttribute('aria-expanded', 'true');
+
+    const fuera = (ev: Event): void => {
+      const ruta = ev.composedPath();
+      if (!ruta.includes(panel) && !ruta.includes(boton)) cerrar();
+    };
+    const tecla = (ev: KeyboardEvent): void => {
+      if (ev.key === 'Escape') cerrar();
+    };
+    const desplazado = (ev: Event): void => {
+      if (!ev.composedPath().includes(panel)) cerrar();
+    };
+    function cerrar(): void {
+      panel.remove();
+      boton.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('pointerdown', fuera, true);
+      document.removeEventListener('keydown', tecla);
+      document.removeEventListener('scroll', desplazado, true);
+      window.removeEventListener('resize', cerrar);
+      if (abierto === yo) abierto = null;
+    }
+    const yo = { cerrar };
+    abierto = yo;
+    listo.addEventListener('click', cerrar);
+    document.addEventListener('pointerdown', fuera, true);
+    document.addEventListener('keydown', tecla);
+    document.addEventListener('scroll', desplazado, true);
+    window.addEventListener('resize', cerrar);
   }
-  return salida;
+
+  return { elemento: raiz, actualizar };
 }

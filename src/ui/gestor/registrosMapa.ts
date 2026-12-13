@@ -6,7 +6,7 @@ import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoFiltros, iconoSync } from '@/ui/shared/iconos';
 import { iconoPin, type MapaApp } from '@/ui/shared/mapa';
 import { crearFichaDetalle, type VistaDetalle } from './fichaDetalle';
-import { controlesObservado, copiarFiltros, crearFiltros, cumpleFiltros, ESTADOS_WEB, filtrosPuestos } from './filtrosRegistros';
+import { copiarFiltros, crearBarraFiltros, crearFiltros, cumpleFiltros, filtrosPuestos, restablecerFiltros, type BarraFiltros } from './filtrosRegistros';
 import { abrirHistorial } from './historialFicha';
 import type { PanelLateral } from './panelLateral';
 import { estadoVacio } from './vacio';
@@ -57,7 +57,8 @@ export function montarRegistrosMapa(opts: {
   let areaResaltada: string | null = null;
   let registros: ResumenRegistro[] = [];
   let opciones: OpcionesFiltro = { especies: [], estadios: [] };
-  const controles = { especiesAbierto: false };
+  let barra: BarraFiltros | null = null;
+  let contResultados: HTMLElement | null = null;
   let truncado = false;
   let cargando = false;
   let errorCarga: string | null = null;
@@ -239,67 +240,38 @@ export function montarRegistrosMapa(opts: {
       return;
     }
 
+    // Una sola fila de filtros (cada uno con su desplegable) y debajo los resultados
+    barra = crearBarraFiltros({ filtros, registros, opciones, alCambiar: aplicarFiltros });
+    contResultados = el('div', 'filtros-resultados');
+    panel.cuerpo.append(barra.elemento, contResultados);
+    pintarResultados();
+  }
+
+  /** La nota de resultados, el botón hacia Datos y la lista. No toca la barra (así sus desplegables no se cierran al elegir). */
+  function pintarResultados(): void {
+    const cont = contResultados;
+    if (!cont || !ultimaCarga) return;
+    cont.replaceChildren();
     const lista = visibles();
-    // Estado
-    const estados = el('div', 'det-chips');
-    for (const e of ESTADOS_WEB) {
-      const b = el('button', 'opcion-cap mini', e.texto);
-      b.type = 'button';
-      b.setAttribute('aria-pressed', String(filtros.estados.has(e.id)));
-      b.addEventListener('click', () => {
-        if (filtros.estados.has(e.id)) filtros.estados.delete(e.id);
-        else filtros.estados.add(e.id);
-        aplicarFiltros();
-      });
-      estados.append(b);
-    }
-    // Técnico
-    const tecnicos = [...new Set(registros.map((r) => r.tecnico_email))].sort();
-    const selTecnico = el('select', 'campo-texto');
-    selTecnico.setAttribute('aria-label', 'Técnico');
-    selTecnico.append(new Option('Todos los técnicos', ''));
-    for (const t of tecnicos) selTecnico.append(new Option(t, t));
-    selTecnico.value = filtros.tecnico;
-    selTecnico.addEventListener('change', () => {
-      filtros.tecnico = selTecnico.value;
-      aplicarFiltros();
-    });
-    // Fechas
-    const fechas = el('div', 'fila-campo');
-    const campoFecha = (valor: string, etiqueta: string, alCambiar: (v: string) => void): HTMLInputElement => {
-      const i = el('input', 'campo-texto');
-      i.type = 'date';
-      i.value = valor;
-      i.setAttribute('aria-label', etiqueta);
-      i.title = etiqueta;
-      i.addEventListener('change', () => alCambiar(i.value));
-      return i;
-    };
-    fechas.append(
-      campoFecha(filtros.desde, 'Desde', (v) => ((filtros.desde = v), aplicarFiltros())),
-      campoFecha(filtros.hasta, 'Hasta', (v) => ((filtros.hasta = v), aplicarFiltros())),
-    );
-    panel.cuerpo.append(estados, selTecnico, fechas, ...controlesObservado({ filtros, registros, opciones, estado: controles, alCambiar: aplicarFiltros }));
     if (filtrosActivos() > 0) {
       const limpiar = el('button', 'btn btn-suave btn-mini', 'Quitar filtros');
       limpiar.type = 'button';
       limpiar.addEventListener('click', () => {
-        Object.assign(filtros, crearFiltros());
+        restablecerFiltros(filtros);
+        barra?.actualizar();
         aplicarFiltros();
       });
-      panel.cuerpo.append(limpiar);
+      cont.append(limpiar);
     }
-
-    // Resultado
     const hora = ultimaCarga.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
     const aviso = truncado ? ' · hay más registros de los que se cargan; afina con la fecha' : '';
-    panel.cuerpo.append(el('p', 'nota', `${lista.length} de ${registros.length} registros · actualizado a las ${hora}${aviso}`));
+    cont.append(el('p', 'nota', `${lista.length} de ${registros.length} registros · actualizado a las ${hora}${aviso}`));
     if (lista.length > 0) {
       const aDatos = el('button', 'btn btn-suave btn-mini');
       aDatos.type = 'button';
       aDatos.textContent = `Ver ${lista.length === 1 ? 'este control' : `estos ${lista.length}`} en la pestaña Datos`;
       aDatos.addEventListener('click', () => window.dispatchEvent(new CustomEvent('spcam:ver-en-datos', { detail: copiarFiltros(filtros) })));
-      panel.cuerpo.append(aDatos);
+      cont.append(aDatos);
     }
     const ul = el('div', 'lista-div');
     for (const r of lista.slice(0, MAX_EN_LISTA)) {
@@ -316,9 +288,9 @@ export function montarRegistrosMapa(opts: {
       fila.addEventListener('click', () => void seleccionar(r.id));
       ul.append(fila);
     }
-    panel.cuerpo.append(ul);
-    if (lista.length > MAX_EN_LISTA) panel.cuerpo.append(el('p', 'nota', `Se muestran los ${MAX_EN_LISTA} más recientes. Todos están en el mapa.`));
-    if (lista.length === 0) panel.cuerpo.append(el('p', 'nota', 'Ningún registro cumple los filtros.'));
+    cont.append(ul);
+    if (lista.length > MAX_EN_LISTA) cont.append(el('p', 'nota', `Se muestran los ${MAX_EN_LISTA} más recientes. Todos están en el mapa.`));
+    if (lista.length === 0) cont.append(el('p', 'nota', 'Ningún registro cumple los filtros.'));
   }
 
   function pintarPanel(): void {
@@ -332,8 +304,8 @@ export function montarRegistrosMapa(opts: {
     const lista = visibles();
     pintarPines(lista);
     opts.fijarFiltrosActivos(filtrosActivos());
-    // Si el registro abierto queda fuera de los filtros, sigue abierto (se ve su ficha); solo cambian las chinchetas
-    pintarPanel();
+    // Si el registro abierto queda fuera de los filtros, sigue abierto (se ve su ficha); solo cambian las chinchetas y los resultados
+    pintarResultados();
   }
 
   async function cargar(manual: boolean): Promise<void> {

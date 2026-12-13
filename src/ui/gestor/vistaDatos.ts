@@ -3,7 +3,7 @@ import { describirRespuestas, especiesObservadas, etiquetaRegistro, type FilaEsp
 import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoBaseDatos, iconoCheck, iconoFlechaDer, iconoLapiz, iconoDescargar, iconoMira, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
-import { controlesObservado, copiarFiltros, crearFiltros, cumpleFiltros, ESTADOS_WEB, type FiltrosRegistros } from './filtrosRegistros';
+import { copiarFiltros, crearBarraFiltros, crearFiltros, cumpleFiltros, type FiltrosRegistros } from './filtrosRegistros';
 import { estadoVacio } from './vacio';
 import type { OpcionesFiltro } from '@/data/api/lecturaApi';
 
@@ -104,7 +104,6 @@ export function montarVistaDatos(): HTMLElement {
   let texto = '';
   let filtros: FiltrosRegistros = crearFiltros();
   let opciones: OpcionesFiltro = { especies: [], estadios: [] };
-  const controles = { especiesAbierto: false };
   let orden: { col: Columna; asc: boolean } = { col: 'fecha', asc: false };
   /** Filas desplegadas y las especies ya pedidas de cada una (null = no se pudo cargar). */
   const abiertas = new Set<string>();
@@ -291,59 +290,14 @@ export function montarVistaDatos(): HTMLElement {
     }
 
     // ── Filtros ──
-    const barra = el('div', 'datos-barra');
-    const buscar = el('input', 'campo-texto datos-buscar');
-    buscar.type = 'search';
-    buscar.placeholder = 'Buscar por punto o técnico';
-    buscar.setAttribute('aria-label', 'Buscar');
-    buscar.value = texto;
-    buscar.addEventListener('input', () => {
-      texto = buscar.value;
-      pintarTabla();
+    const barra = crearBarraFiltros({
+      filtros,
+      registros,
+      opciones,
+      alCambiar: pintarTabla,
+      buscador: { valor: texto, alCambiar: (v) => ((texto = v), pintarTabla()) },
     });
-    const estados = el('div', 'det-chips');
-    for (const e of ESTADOS_WEB) {
-      const b = el('button', 'opcion-cap mini', e.texto);
-      b.type = 'button';
-      b.setAttribute('aria-pressed', String(filtros.estados.has(e.id)));
-      b.addEventListener('click', () => {
-        if (filtros.estados.has(e.id)) filtros.estados.delete(e.id);
-        else filtros.estados.add(e.id);
-        b.setAttribute('aria-pressed', String(filtros.estados.has(e.id)));
-        pintarTabla();
-      });
-      estados.append(b);
-    }
-    const selTecnico = el('select', 'campo-texto');
-    selTecnico.setAttribute('aria-label', 'Técnico');
-    selTecnico.append(new Option('Todos los técnicos', ''));
-    for (const t of [...new Set(registros.map((r) => r.tecnico_email))].sort()) selTecnico.append(new Option(t, t));
-    selTecnico.value = filtros.tecnico;
-    selTecnico.addEventListener('change', () => {
-      filtros.tecnico = selTecnico.value;
-      pintarTabla();
-    });
-    const fecha = (valor: string, etiqueta: string, alCambiar: (v: string) => void): HTMLInputElement => {
-      const i = el('input', 'campo-texto');
-      i.type = 'date';
-      i.value = valor;
-      i.title = etiqueta;
-      i.setAttribute('aria-label', etiqueta);
-      i.addEventListener('change', () => alCambiar(i.value));
-      return i;
-    };
-    barra.append(
-      buscar, estados, selTecnico,
-      fecha(filtros.desde, 'Desde', (v) => ((filtros.desde = v), pintarTabla())),
-      fecha(filtros.hasta, 'Hasta', (v) => ((filtros.hasta = v), pintarTabla())),
-    );
-    tarjeta.append(barra);
-    const observado = controlesObservado({ filtros, registros, opciones, estado: controles, alCambiar: pintar });
-    if (observado.length) {
-      const caja = el('div', 'datos-filtro-observado');
-      caja.append(...observado);
-      tarjeta.append(caja);
-    }
+    tarjeta.append(barra.elemento);
 
     // ── Acciones sobre lo filtrado ──
     const acciones = el('div', 'datos-acciones');
