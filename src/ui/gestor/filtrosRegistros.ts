@@ -226,7 +226,8 @@ export function crearBarraFiltros(opts: {
         const filas: Array<{ nodo: HTMLElement; texto: string }> = [];
         const cabeceras: Array<{ nodo: HTMLElement; hijos: HTMLElement[] }> = [];
         let actual: { nodo: HTMLElement; hijos: HTMLElement[] } | null = null;
-        for (const x of [...espOpc].sort((a, b) => a.grupo.localeCompare(b.grupo, 'es') || a.etiqueta.localeCompare(b.etiqueta, 'es'))) {
+        // el orden es el del formulario (la API lo manda así): grupos y especies tal como salen en la ficha
+        for (const x of espOpc) {
           if (!actual || actual.nodo.textContent !== x.grupo) {
             actual = { nodo: el('div', 'filtro-grupo', x.grupo), hijos: [] };
             cabeceras.push(actual);
