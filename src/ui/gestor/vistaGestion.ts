@@ -1,5 +1,7 @@
 import { puede, type Permiso } from '@/domain/permisos';
+import { usuarioActual } from '@/domain/sesion';
 import { iconoEditorFichas, iconoFicha, iconoUsuarios } from '@/ui/shared/iconos';
+import { montarUsuariosGestion } from './usuariosGestion';
 import { estadoVacio } from './vacio';
 
 interface Seccion {
@@ -9,6 +11,8 @@ interface Seccion {
   permiso: Permiso;
   titulo: string;
   texto: string;
+  /** Solo la ve un superusuario (el servidor lo vuelve a comprobar) */
+  soloSuperusuario?: boolean;
 }
 
 const SECCIONES: Seccion[] = [
@@ -19,6 +23,7 @@ const SECCIONES: Seccion[] = [
     permiso: 'gestionar_roles',
     titulo: 'Usuarios y roles',
     texto: 'Aquí podrás dar de alta usuarios y cambiar su rol (técnico, colaborador, gestor).',
+    soloSuperusuario: true,
   },
   {
     id: 'asignacion',
@@ -50,7 +55,7 @@ export function montarVistaGestion(): HTMLElement {
   const nav = vista.querySelector<HTMLElement>('.g-nav')!;
   const contenido = vista.querySelector<HTMLElement>('.g-gestion-contenido')!;
 
-  const disponibles = SECCIONES.filter((s) => puede(s.permiso));
+  const disponibles = SECCIONES.filter((s) => puede(s.permiso) && (!s.soloSuperusuario || usuarioActual().esSuperusuario));
   const botones = new Map<string, HTMLButtonElement>();
 
   const mostrar = (s: Seccion): void => {
@@ -59,7 +64,9 @@ export function montarVistaGestion(): HTMLElement {
     const cab = document.createElement('h1');
     cab.className = 'g-titulo';
     cab.textContent = s.titulo;
-    contenido.append(cab, estadoVacio({ icono: s.icono.replace(/width="\d+"/, 'width="28"').replace(/height="\d+"/, 'height="28"'), titulo: 'Sin configurar todavía', texto: s.texto }));
+    contenido.append(cab);
+    if (s.id === 'roles') return montarUsuariosGestion(contenido, usuarioActual().email);
+    contenido.append(estadoVacio({ icono: s.icono.replace(/width="\d+"/, 'width="28"').replace(/height="\d+"/, 'height="28"'), titulo: 'Sin configurar todavía', texto: s.texto }));
   };
 
   for (const s of disponibles) {

@@ -1,4 +1,4 @@
-import { loginConfigurado } from '@/data/auth/entra';
+import { loginConfigurado } from '@/data/auth/login';
 import type { RespuestaNube } from '@/domain/formularios/detalle';
 import type { EntradaHistorial } from '@/domain/formularios/historial';
 import type { DefinicionFormulario } from '@/domain/formularios/tipos';

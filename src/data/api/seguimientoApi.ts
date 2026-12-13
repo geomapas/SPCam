@@ -1,4 +1,4 @@
-import { loginConfigurado } from '@/data/auth/entra';
+import { loginConfigurado } from '@/data/auth/login';
 import { apiArchivo, apiLlamar, ErrorApi, ErrorRed, SinAcceso, SinSesion } from './cliente';
 
 /** Seguimiento de técnicos: subida de tracks y posición (móvil) y lectura para la capa del mapa (web del gestor). */

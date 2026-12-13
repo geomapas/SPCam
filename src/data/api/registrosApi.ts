@@ -1,4 +1,4 @@
-import { loginConfigurado } from '@/data/auth/entra';
+import { loginConfigurado } from '@/data/auth/login';
 import type { CuerpoRegistro } from '@/domain/formularios/envio';
 import { ErrorEnvio, type DestinoRegistros } from '@/domain/formularios/gestor';
 import { apiLlamar, ErrorApi, ErrorRed, SinAcceso, SinSesion } from './cliente';

@@ -1,4 +1,4 @@
-import { SinSesion, tokenAcceso, URL_API, borrarTokens } from '@/data/auth/entra';
+import { SinSesion, tokenAcceso, URL_API, borrarTokens } from '@/data/auth/login';
 import { ErrorRed, http } from './http';
 
 /** El servidor no reconoce al usuario (no dado de alta o desactivado). */

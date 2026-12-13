@@ -1,6 +1,6 @@
 import type { OrigenFormularios } from '@/domain/formularios/gestor';
 import type { FormularioNube } from '@/domain/formularios/tipos';
-import { loginConfigurado } from '@/data/auth/entra';
+import { loginConfigurado } from '@/data/auth/login';
 import { apiLlamar, ErrorApi, ErrorRed, SinAcceso, SinSesion } from './cliente';
 
 /** Convierte cualquier fallo en un texto breve y genérico para el usuario (el detalle queda en el servidor). */

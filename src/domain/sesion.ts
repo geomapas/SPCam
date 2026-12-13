@@ -1,14 +1,14 @@
 import { apiGet, ErrorRed, SinAcceso, SinSesion } from '@/data/api/cliente';
-import { borrarTokens, hayTokens, loginConfigurado } from '@/data/auth/entra';
-export { escucharRetornoNativo, iniciarLogin, loginConfigurado, procesarRetorno, procesarRetornoWeb } from '@/data/auth/entra';
+import { borrarTokens, cerrarEnServidor, hayTokens, loginConfigurado } from '@/data/auth/login';
+export { ErrorCredenciales, iniciarSesion, loginConfigurado } from '@/data/auth/login';
 export { borrarTokens };
 import { db } from '@/data/local/db';
 import { fijarPerfil, fijarPermisosServidor, type Perfil } from './permisos';
 
 /**
- * Sesión del usuario. La identidad la da Entra y la valida el servidor; aquí solo se guarda una copia
+ * Sesión del usuario. La identidad (correo y contraseña) la valida el servidor; aquí solo se guarda una copia
  * (nombre, rol, permisos) para poder trabajar SIN conexión. Se vuelve a pedir al servidor cada vez que hay cobertura.
- * Sin login configurado (config.nube.json con clientId vacío) la app arranca en modo desarrollo.
+ * Sin login configurado (config.nube.json sin apiUrl) la app arranca en modo desarrollo.
  */
 export interface Usuario {
   email: string;
@@ -81,6 +81,7 @@ export async function refrescarUsuario(): Promise<ResultadoPerfil> {
 
 /** Cierra la sesión: borra los tokens y la copia del usuario. Los datos de trabajo (recorridos, capas) se conservan. */
 export async function cerrarSesion(): Promise<void> {
+  await cerrarEnServidor();
   await borrarTokens();
   await db.preferencias.delete(CLAVE);
   actual = null;

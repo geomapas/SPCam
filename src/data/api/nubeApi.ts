@@ -1,7 +1,7 @@
 import type { FeatureCollection } from 'geojson';
 import type { CapaProyecto } from '@/domain/capas/proyecto';
 import type { FichaNube, Nube } from '@/domain/capas/nube';
-import { loginConfigurado } from '@/data/auth/entra';
+import { loginConfigurado } from '@/data/auth/login';
 import { apiLlamar, ErrorApi, ErrorRed, SinAcceso, SinSesion } from './cliente';
 
 interface FichaApi {

@@ -801,3 +801,5 @@ button.fila { width: 100%; text-align: left; }
 .seg-barra { margin: 0 0 6px; }
 .seg-nota { margin: 0 0 8px; padding: 0 2px; }
 .btn-icono.activo { color: var(--acento); }
+.login-campo { display: flex; flex-direction: column; gap: 6px; }
+.login-campo .campo-texto { min-height: var(--tap); }
