@@ -1,5 +1,10 @@
 import { crearGestorCapas, crearGestorProyecto, type GestorProyecto } from '@/domain/capas';
 import { pedirPersistencia } from '@/domain/tracks/repositorio';
+import { enviarPosicion, seguimientoDisponible, subirTrack } from '@/data/api/seguimientoApi';
+import { db } from '@/data/local/db';
+import { leerTexto } from '@/data/files/trackFiles';
+import { montarEmisorPosicion } from '@/domain/tracks/emisorPosicion';
+import { SincronizadorTracks } from '@/domain/tracks/sincronizarTracks';
 import { TrackRecorder } from '@/domain/tracks/trackRecorder';
 import { mostrarAviso } from '@/ui/shared/aviso';
 import { montarBotonUbicacion } from '@/ui/shared/botonUbicacion';
@@ -51,6 +56,33 @@ grabador.suscribir((i) => {
   if (i.estado === 'inactivo') centrado = false;
 });
 
+// Seguimiento: los recorridos cerrados suben solos a la nube y, mientras se graba, se envía la posición cada 5 min.
+const sincTracks = new SincronizadorTracks({
+  pendientes: async () => (await db.tracks.where('status').equals('finalizado').toArray()).filter((t) => t.gpxPath && !t.subidoEn && !t.rechazado),
+  leerGpx: leerTexto,
+  subir: subirTrack,
+  guardar: async (r) => void (await db.tracks.put(r)),
+  ahora: Date.now,
+});
+if (seguimientoDisponible) {
+  montarEmisorPosicion(grabador, enviarPosicion);
+  let estadoAnterior = grabador.estado;
+  grabador.suscribir((i) => {
+    if (estadoAnterior !== 'inactivo' && i.estado === 'inactivo') void sincTracks.sincronizar();
+    estadoAnterior = i.estado;
+  });
+  let ultimaVuelta = 0;
+  const lanzar = (forzar: boolean): void => {
+    if (!forzar && Date.now() - ultimaVuelta < 30_000) return;
+    ultimaVuelta = Date.now();
+    void sincTracks.sincronizar();
+  };
+  window.addEventListener('online', () => lanzar(true));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') lanzar(false);
+  });
+}
+
 if (botonTrack) montarPanelTrack({ boton: botonTrack, grabador, trazaEnCurso, trazaGuardada });
 
 async function arrancar(): Promise<void> {
@@ -68,5 +100,6 @@ async function arrancar(): Promise<void> {
   if (recuperados.length > 0) {
     mostrarAviso(`Se recuperaron ${recuperados.length} recorrido(s) que quedaron abiertos al cerrarse la app.`);
   }
+  if (seguimientoDisponible) void sincTracks.sincronizar();
 }
 void arrancar();

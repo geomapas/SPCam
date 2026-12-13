@@ -33,4 +33,8 @@ export interface TrackRecord {
   gpxPath?: string;
   /** true si la app se cerró durante la grabación y se finalizó al reabrir */
   recuperado?: boolean;
+  /** ms en que se subió a la nube (si falta, está pendiente de subir) */
+  subidoEn?: number;
+  /** true si el servidor lo rechazó (no se reintenta) */
+  rechazado?: boolean;
 }

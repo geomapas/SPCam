@@ -8,7 +8,7 @@ import {
 } from '@/domain/capas';
 import { puede } from '@/domain/permisos';
 import { mostrarAviso } from './aviso';
-import { iconoAjustes, iconoCompartir, iconoLapiz, iconoMas, iconoCerrar, iconoMira } from './iconos';
+import { iconoAjustes, iconoCompartir, iconoLapiz, iconoMas, iconoCerrar } from './iconos';
 import { abrirAnadirCapa, abrirCompartirCapa, abrirEditorCapa } from './modalesCapa';
 import { crearHoja, type Superficie } from './superficies';
 
@@ -175,6 +175,7 @@ export function montarPanelCapas(opts: {
       nombre.type = 'button';
       nombre.title = 'Ir a la capa';
       nombre.addEventListener('click', () => {
+        if (!c.visible) proyecto.alternarVisible(c.id, true); // si estaba oculta, se enciende para poder verla
         cerrarSiProcede();
         alZoom(c.id);
       });
@@ -182,17 +183,6 @@ export function montarPanelCapas(opts: {
 
       const der = el('div', 'fila-der');
       der.append(
-        botonIcono(
-          'Ver en el mapa',
-          iconoMira(16),
-          () => {
-            if (!c.visible) proyecto.alternarVisible(c.id, true); // si estaba oculta, se enciende para poder verla
-            cerrarSiProcede();
-            alZoom(c.id);
-          },
-          '',
-          false,
-        ),
         botonIcono('Editar capa', iconoLapiz(16), () => abrirEditorCapa(c, proyecto), '', !puede('editar_capas_proyecto')),
         botonIcono(
           'Descargar / compartir',

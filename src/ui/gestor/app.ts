@@ -4,6 +4,7 @@ import { montarZoomCaja } from '@/ui/shared/herramientaZoomCaja';
 import { crearMapa } from '@/ui/shared/mapa';
 import { montarPanelAjustes } from '@/ui/shared/panelAjustes';
 import { montarPanelCapas } from '@/ui/shared/panelCapas';
+import { montarCapasSeguimiento } from './capasSeguimiento';
 import { montarPanelUsuario } from '@/ui/shared/panelUsuario';
 import { montarSelectorBase } from '@/ui/shared/selectorBase';
 import { montarSincronizacionAuto } from '@/ui/shared/sincronizacion';
@@ -83,6 +84,7 @@ void Promise.all([crearGestorCapas(), crearGestorProyecto()]).then(([gestor, pro
     cerrarAlElegir: false,
     alZoom: (id) => void app.zoomACapa(id),
   });
+  montarCapasSeguimiento({ app, cuerpo: escritorio.panelCapas.cuerpo });
   // Número de capas visibles en el botón
   const contar = (): void =>
     escritorio.paneles.fijarCapasVisibles(gestor.estado.activas.length + proyecto.capasEnPanel.filter((c) => c.visible).length);

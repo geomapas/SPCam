@@ -796,3 +796,8 @@ button.fila { width: 100%; text-align: left; }
 .filtro-check[hidden], .filtro-grupo[hidden] { display: none; }
 .filtro-check input { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--acento); }
 .filtro-campo { display: flex; flex-direction: column; gap: 4px; }
+
+/* Seguimiento de técnicos (capas del mapa del gestor) */
+.seg-barra { margin: 0 0 6px; }
+.seg-nota { margin: 0 0 8px; padding: 0 2px; }
+.btn-icono.activo { color: var(--acento); }

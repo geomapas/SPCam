@@ -63,3 +63,10 @@ Requiere ejecutar antes `db/016_historico.sql`.
 
 ### 0.10.0
 `GET /api/registros` añade `filas` (especies detectadas con estadio y densidad) por registro y `opciones` (etiquetas de especies y estadios) para los filtros del mapa.
+
+### 0.11.0 — Seguimiento de técnicos
+- `PUT /api/tracks/{id}` `{nombre, inicio, fin, distancia_m, gpx}` — sube un track cerrado (GPX a Blob `tracks/`, metadatos a `dbo.tracks`). Idempotente.
+- `GET /api/tracks` — tracks (el gestor, todos; el resto, los suyos). `GET /api/tracks/{id}/gpx` — el GPX.
+- `PUT /api/posicion` `{lat, lon, t, precision_m?, grabando?}` — última posición del propio técnico (Table Storage `posiciones`, una fila por técnico).
+- `GET /api/posiciones` — última posición de cada técnico (solo gestor).
+Requiere `db/005_tracks_posiciones.sql` ejecutado y el rol «Storage Table Data Contributor» de la Function sobre la cuenta de Storage.

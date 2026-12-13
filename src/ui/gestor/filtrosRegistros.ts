@@ -87,10 +87,10 @@ const corta = (iso: string): string => {
   const [a, m, d] = iso.split('-');
   return `${d}/${m}/${(a ?? '').slice(2)}`;
 };
-const localISO = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const localISO = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const num = (n: number): string => String(n).replace('.', ',');
 
-interface DefFiltro {
+export interface DefFiltro {
   id: string;
   etiqueta: string;
   /** Lo elegido, en pocas palabras (null = sin filtrar). */
@@ -100,6 +100,76 @@ interface DefFiltro {
   quitar(): void;
   /** Si no hay nada que filtrar (p. ej. aún no hay densidades), el botón no sale. */
   visible?: boolean;
+}
+
+export function filaCheck(texto: string, marcada: boolean, alMarcar: (v: boolean) => void): HTMLLabelElement {
+  const l = el('label', 'filtro-check');
+  const c = el('input');
+  c.type = 'checkbox';
+  c.checked = marcada;
+  c.addEventListener('change', () => alMarcar(c.checked));
+  l.append(c, el('span', undefined, texto));
+  return l;
+}
+export function conmutar<T>(set: Set<T>, v: T, on: boolean): void {
+  if (on) set.add(v);
+  else set.delete(v);
+}
+const lista = (set: Set<string>, nombre: (k: string) => string): string | null =>
+  set.size === 0 ? null : set.size === 1 ? nombre([...set][0]!) : `${set.size}`;
+
+/** Filtro «Técnico»: varios a la vez. `todos` = los técnicos que se pueden elegir. */
+export function defTecnicos(elegidos: Set<string>, todos: string[]): DefFiltro {
+  return {
+    id: 'tecnico',
+    etiqueta: 'Técnico',
+    resumen: () => lista(elegidos, (k) => k.split('@')[0] ?? k),
+    construir: (c, cambio) => {
+      for (const t of todos) c.append(filaCheck(t, elegidos.has(t), (v) => (conmutar(elegidos, t, v), cambio())));
+    },
+    quitar: () => elegidos.clear(),
+  };
+}
+
+/** Filtro «Fecha»: desde / hasta (AAAA-MM-DD) y atajos Hoy / 7 / 30 días. Escribe en `f`. */
+export function defFecha(f: { desde: string; hasta: string }): DefFiltro {
+  return {
+    id: 'fecha',
+    etiqueta: 'Fecha',
+    resumen: () => (f.desde && f.hasta ? `${corta(f.desde)} – ${corta(f.hasta)}` : f.desde ? `desde ${corta(f.desde)}` : f.hasta ? `hasta ${corta(f.hasta)}` : null),
+    construir: (c, cambio) => {
+      const rapidos = el('div', 'det-chips');
+      const campo = (valor: string, etiqueta: string, alCambiar: (v: string) => void): HTMLElement => {
+        const g = el('label', 'filtro-campo');
+        const i = el('input', 'campo-texto');
+        i.type = 'date';
+        i.value = valor;
+        i.addEventListener('change', () => (alCambiar(i.value), cambio()));
+        g.append(el('span', 'filtro-grupo', etiqueta), i);
+        return g;
+      };
+      const desde = campo(f.desde, 'Desde', (v) => (f.desde = v));
+      const hasta = campo(f.hasta, 'Hasta', (v) => (f.hasta = v));
+      const rapido = (texto: string, dias: number): void => {
+        const b = el('button', 'opcion-cap mini', texto);
+        b.type = 'button';
+        b.addEventListener('click', () => {
+          const hoy = new Date();
+          f.hasta = dias === 0 ? localISO(hoy) : '';
+          f.desde = localISO(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - dias));
+          (desde.querySelector('input') as HTMLInputElement).value = f.desde;
+          (hasta.querySelector('input') as HTMLInputElement).value = f.hasta;
+          cambio();
+        });
+        rapidos.append(b);
+      };
+      rapido('Hoy', 0);
+      rapido('Últimos 7 días', 7);
+      rapido('Últimos 30 días', 30);
+      c.append(rapidos, desde, hasta);
+    },
+    quitar: () => ((f.desde = ''), (f.hasta = '')),
+  };
 }
 
 /**
@@ -127,19 +197,7 @@ export function crearBarraFiltros(opts: {
     raiz.append(b);
   }
 
-  const fila = (texto: string, marcada: boolean, alMarcar: (v: boolean) => void): HTMLLabelElement => {
-    const l = el('label', 'filtro-check');
-    const c = el('input');
-    c.type = 'checkbox';
-    c.checked = marcada;
-    c.addEventListener('change', () => alMarcar(c.checked));
-    l.append(c, el('span', undefined, texto));
-    return l;
-  };
-  const conmutar = <T,>(set: Set<T>, v: T, on: boolean): void => {
-    if (on) set.add(v);
-    else set.delete(v);
-  };
+  const fila = filaCheck;
   const o = f.observado;
   const tecnicos = [...new Set(registros.map((r) => r.tecnico_email))].sort();
   const presentes = new Set(registros.flatMap((r) => r.filas.map((x) => x.clave)));
@@ -149,8 +207,6 @@ export function crearBarraFiltros(opts: {
   const etiquetaEsp = new Map(opciones.especies.map((x) => [x.clave, x.etiqueta]));
   const etiquetaEst = new Map(opciones.estadios.map((x) => [x.codigo, x.etiqueta]));
   const hayDensidad = registros.some((r) => r.filas.some((x) => x.densidad !== null));
-  const lista = (set: Set<string>, nombre: (k: string) => string): string | null =>
-    set.size === 0 ? null : set.size === 1 ? nombre([...set][0]!) : `${set.size}`;
   const nota = 'Especie, estadio y densidad se aplican a la misma especie observada.';
 
   const defs: DefFiltro[] = [
@@ -166,52 +222,8 @@ export function crearBarraFiltros(opts: {
         for (const e of ESTADOS_WEB) f.estados.add(e.id);
       },
     },
-    {
-      id: 'tecnico',
-      etiqueta: 'Técnico',
-      resumen: () => lista(f.tecnicos, (k) => k.split('@')[0] ?? k),
-      construir: (c, cambio) => {
-        for (const t of tecnicos) c.append(fila(t, f.tecnicos.has(t), (v) => (conmutar(f.tecnicos, t, v), cambio())));
-      },
-      quitar: () => f.tecnicos.clear(),
-    },
-    {
-      id: 'fecha',
-      etiqueta: 'Fecha',
-      resumen: () => (f.desde && f.hasta ? `${corta(f.desde)} – ${corta(f.hasta)}` : f.desde ? `desde ${corta(f.desde)}` : f.hasta ? `hasta ${corta(f.hasta)}` : null),
-      construir: (c, cambio) => {
-        const rapidos = el('div', 'det-chips');
-        const campo = (valor: string, etiqueta: string, alCambiar: (v: string) => void): HTMLElement => {
-          const g = el('label', 'filtro-campo');
-          const i = el('input', 'campo-texto');
-          i.type = 'date';
-          i.value = valor;
-          i.addEventListener('change', () => (alCambiar(i.value), cambio()));
-          g.append(el('span', 'filtro-grupo', etiqueta), i);
-          return g;
-        };
-        const desde = campo(f.desde, 'Desde', (v) => (f.desde = v));
-        const hasta = campo(f.hasta, 'Hasta', (v) => (f.hasta = v));
-        const rapido = (texto: string, dias: number): void => {
-          const b = el('button', 'opcion-cap mini', texto);
-          b.type = 'button';
-          b.addEventListener('click', () => {
-            const hoy = new Date();
-            f.hasta = dias === 0 ? localISO(hoy) : '';
-            f.desde = localISO(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - dias));
-            (desde.querySelector('input') as HTMLInputElement).value = f.desde;
-            (hasta.querySelector('input') as HTMLInputElement).value = f.hasta;
-            cambio();
-          });
-          rapidos.append(b);
-        };
-        rapido('Hoy', 0);
-        rapido('Últimos 7 días', 7);
-        rapido('Últimos 30 días', 30);
-        c.append(rapidos, desde, hasta);
-      },
-      quitar: () => ((f.desde = ''), (f.hasta = '')),
-    },
+    defTecnicos(f.tecnicos, tecnicos),
+    defFecha(f),
     {
       id: 'especies',
       etiqueta: 'Especies',
@@ -281,6 +293,15 @@ export function crearBarraFiltros(opts: {
     },
   ];
 
+  const actualizar = montarDesplegables(raiz, defs, opts.alCambiar);
+  return { elemento: raiz, actualizar };
+}
+
+/**
+ * Pinta en `raiz` un botón por filtro, cada uno con su desplegable, y devuelve la función que reescribe lo elegido en los botones.
+ * Es lo común a los filtros de los controles y a los de los recorridos del mapa.
+ */
+export function montarDesplegables(raiz: HTMLElement, defs: DefFiltro[], alCambiar: () => void): () => void {
   const botones: Array<{ def: DefFiltro; boton: HTMLButtonElement }> = [];
   const pintarBoton = (def: DefFiltro, boton: HTMLButtonElement): void => {
     const r = def.resumen();
@@ -313,7 +334,7 @@ export function crearBarraFiltros(opts: {
     const cuerpo = el('div', 'filtro-panel-cuerpo');
     const cambio = (): void => {
       actualizar();
-      opts.alCambiar();
+      alCambiar();
     };
     def.construir(cuerpo, cambio);
     const pie = el('div', 'filtro-panel-pie');
@@ -367,5 +388,5 @@ export function crearBarraFiltros(opts: {
     window.addEventListener('resize', cerrar);
   }
 
-  return { elemento: raiz, actualizar };
+  return actualizar;
 }
