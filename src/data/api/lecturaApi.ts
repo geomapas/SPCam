@@ -22,6 +22,20 @@ export interface ResumenRegistro {
   densidad_ind_m2: number | null;
   /** Grupos observados (códigos): SALTAMONTES, AVES, REPTILES… */
   grupos: string[];
+  /** Especies detectadas (para filtrar): `clave` = «pregunta:código»; estadio y densidad solo en saltamontes. */
+  filas: FilaEspecie[];
+}
+
+export interface FilaEspecie {
+  clave: string;
+  estadio: string | null;
+  densidad: number | null;
+}
+
+/** Etiquetas de las opciones de filtro (sacadas de las definiciones de formulario). */
+export interface OpcionesFiltro {
+  especies: Array<{ clave: string; etiqueta: string; grupo: string }>;
+  estadios: Array<{ codigo: string; etiqueta: string }>;
 }
 
 export interface FotoNube {
@@ -35,7 +49,7 @@ export interface FotoNube {
 }
 
 export interface DetalleNube {
-  registro: Omit<ResumenRegistro, 'fotos' | 'animales_total' | 'densidad_ind_m2' | 'grupos'> & {
+  registro: Omit<ResumenRegistro, 'fotos' | 'animales_total' | 'densidad_ind_m2' | 'grupos' | 'filas'> & {
     altitud_m: number | null;
     precision_m: number | null;
     modificado_en: string;
@@ -57,9 +71,11 @@ function traducir(e: unknown, que: string): Error {
 
 export const lecturaDisponible = loginConfigurado;
 
-export async function listarRegistros(): Promise<{ registros: ResumenRegistro[]; truncado: boolean }> {
+export async function listarRegistros(): Promise<{ registros: ResumenRegistro[]; truncado: boolean; opciones: OpcionesFiltro }> {
   try {
-    return await apiLlamar<{ registros: ResumenRegistro[]; truncado: boolean }>('GET', '/registros', undefined, 60_000);
+    const r = await apiLlamar<{ registros: ResumenRegistro[]; truncado: boolean; opciones?: OpcionesFiltro }>('GET', '/registros', undefined, 60_000);
+    // Una API anterior a la 0.10.0 no manda estos datos: sin ellos, los filtros de especie simplemente no salen
+    return { ...r, registros: r.registros.map((x) => ({ ...x, filas: x.filas ?? [] })), opciones: r.opciones ?? { especies: [], estadios: [] } };
   } catch (e) {
     throw traducir(e, 'los registros');
   }

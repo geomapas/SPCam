@@ -1,5 +1,6 @@
 import L from 'leaflet';
-import { detalleRegistro, lecturaDisponible, listarRegistros, type DetalleNube, type ResumenRegistro } from '@/data/api/lecturaApi';
+import { detalleRegistro, lecturaDisponible, listarRegistros, type DetalleNube, type OpcionesFiltro, type ResumenRegistro } from '@/data/api/lecturaApi';
+import { criteriosActivos, cumpleEspecies, filtroEspeciesVacio, leerNumero, type FiltroEspecies } from '@/domain/formularios/filtroEspecies';
 import { describirRespuestas, etiquetaRegistro } from '@/domain/formularios/detalle';
 import { FORMULARIOS } from '@/config';
 import { mostrarAviso } from '@/ui/shared/aviso';
@@ -39,6 +40,7 @@ interface Filtros {
   tecnico: string;
   desde: string;
   hasta: string;
+  observado: FiltroEspecies;
 }
 
 /**
@@ -61,12 +63,14 @@ export function montarRegistrosMapa(opts: {
   const poligonos = new Map<string, L.Polygon>();
   let areaResaltada: string | null = null;
   let registros: ResumenRegistro[] = [];
+  let opciones: OpcionesFiltro = { especies: [], estadios: [] };
+  let especiesAbierto = false;
   let truncado = false;
   let cargando = false;
   let errorCarga: string | null = null;
   let ultimaCarga: Date | null = null;
   let primeraVez = true;
-  const filtros: Filtros = { estados: new Set<Estado>(['BORRADOR', 'COMPLETO', 'VALIDADO']), tecnico: '', desde: '', hasta: '' };
+  const filtros: Filtros = { estados: new Set<Estado>(['BORRADOR', 'COMPLETO', 'VALIDADO']), tecnico: '', desde: '', hasta: '', observado: filtroEspeciesVacio() };
 
   // Detalle abierto (null = se ve la lista con los filtros)
   let seleccion: { id: string; detalle: DetalleNube | null; error: string | null; vista: VistaDetalle | null } | null = null;
@@ -80,11 +84,12 @@ export function montarRegistrosMapa(opts: {
       if (!filtros.estados.has(r.estado)) return false;
       if (filtros.tecnico && r.tecnico_email !== filtros.tecnico) return false;
       const t = new Date(r.fecha_hora).getTime();
-      return (desde === null || t >= desde) && (hasta === null || t <= hasta);
+      if (!((desde === null || t >= desde) && (hasta === null || t <= hasta))) return false;
+      return cumpleEspecies(r.filas, filtros.observado);
     });
   }
   const filtrosActivos = (): number =>
-    (filtros.estados.size < ESTADOS.length ? 1 : 0) + (filtros.tecnico ? 1 : 0) + (filtros.desde || filtros.hasta ? 1 : 0);
+    (filtros.estados.size < ESTADOS.length ? 1 : 0) + (filtros.tecnico ? 1 : 0) + (filtros.desde || filtros.hasta ? 1 : 0) + criteriosActivos(filtros.observado);
 
   // ── Mapa ──
   function pintarPines(lista: ResumenRegistro[]): void {
@@ -223,6 +228,83 @@ export function montarRegistrosMapa(opts: {
     }
   }
 
+  /** Especie, estadio y densidad. Solo salen las opciones que existen en los registros cargados. */
+  function filtrosObservado(): HTMLElement[] {
+    const f = filtros.observado;
+    const presentes = new Set(registros.flatMap((r) => r.filas.map((x) => x.clave)));
+    const estadiosPresentes = new Set(registros.flatMap((r) => r.filas.map((x) => x.estadio).filter((e): e is string => e !== null)));
+    const salida: HTMLElement[] = [];
+    const conmutar = <T>(set: Set<T>, v: T): void => {
+      if (set.has(v)) set.delete(v);
+      else set.add(v);
+      aplicarFiltros();
+    };
+
+    // Especies detectadas: lista desplegable con casillas, por grupo
+    const esp = opciones.especies.filter((o) => presentes.has(o.clave));
+    if (esp.length) {
+      const det = el('details', 'filtro-desplegable');
+      det.open = especiesAbierto || f.especies.size > 0;
+      det.addEventListener('toggle', () => (especiesAbierto = det.open));
+      det.append(el('summary', undefined, f.especies.size ? `Especies detectadas (${f.especies.size})` : 'Especies detectadas'));
+      const caja = el('div', 'filtro-checks');
+      let grupo = '';
+      for (const o of [...esp].sort((a, b) => a.grupo.localeCompare(b.grupo, 'es') || a.etiqueta.localeCompare(b.etiqueta, 'es'))) {
+        if (o.grupo !== grupo) {
+          grupo = o.grupo;
+          caja.append(el('div', 'filtro-grupo', grupo));
+        }
+        const l = el('label', 'filtro-check');
+        const c = el('input');
+        c.type = 'checkbox';
+        c.checked = f.especies.has(o.clave);
+        c.addEventListener('change', () => conmutar(f.especies, o.clave));
+        l.append(c, el('span', undefined, o.etiqueta));
+        caja.append(l);
+      }
+      det.append(caja);
+      salida.push(det);
+    }
+
+    // Estadio (saltamontes)
+    const est = opciones.estadios.filter((o) => estadiosPresentes.has(o.codigo));
+    if (est.length) {
+      salida.push(el('div', 'filtro-grupo', 'Estadio'));
+      const chips = el('div', 'det-chips');
+      for (const o of est) {
+        const b = el('button', 'opcion-cap mini', o.etiqueta);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(f.estadios.has(o.codigo)));
+        b.addEventListener('click', () => conmutar(f.estadios, o.codigo));
+        chips.append(b);
+      }
+      salida.push(chips);
+    }
+
+    // Densidad por especie (ind/m²)
+    if (registros.some((r) => r.filas.some((x) => x.densidad !== null))) {
+      salida.push(el('div', 'filtro-grupo', 'Densidad (ind/m²)'));
+      const fila = el('div', 'fila-campo');
+      const numero = (valor: number | null, etiqueta: string, alCambiar: (n: number | null) => void): HTMLInputElement => {
+        const i = el('input', 'campo-texto');
+        i.type = 'text';
+        i.inputMode = 'decimal';
+        i.placeholder = etiqueta;
+        i.setAttribute('aria-label', `Densidad ${etiqueta.toLowerCase()}`);
+        i.value = valor === null ? '' : String(valor).replace('.', ',');
+        i.addEventListener('change', () => {
+          alCambiar(leerNumero(i.value));
+          aplicarFiltros();
+        });
+        return i;
+      };
+      fila.append(numero(f.densMin, 'Mínima', (n) => (f.densMin = n)), numero(f.densMax, 'Máxima', (n) => (f.densMax = n)));
+      salida.push(fila);
+      if (criteriosActivos(f) > 1) salida.push(el('p', 'nota', 'Especie, estadio y densidad se aplican a la misma especie observada.'));
+    }
+    return salida;
+  }
+
   function pintarLista(): void {
     const cab = el('div', 'seccion-cab');
     cab.append(el('h3', 'etiqueta-sec', 'Registros'));
@@ -292,7 +374,7 @@ export function montarRegistrosMapa(opts: {
       campoFecha(filtros.desde, 'Desde', (v) => ((filtros.desde = v), aplicarFiltros())),
       campoFecha(filtros.hasta, 'Hasta', (v) => ((filtros.hasta = v), aplicarFiltros())),
     );
-    panel.cuerpo.append(estados, selTecnico, fechas);
+    panel.cuerpo.append(estados, selTecnico, fechas, ...filtrosObservado());
     if (filtrosActivos() > 0) {
       const limpiar = el('button', 'btn btn-suave btn-mini', 'Quitar filtros');
       limpiar.type = 'button';
@@ -301,6 +383,7 @@ export function montarRegistrosMapa(opts: {
         filtros.tecnico = '';
         filtros.desde = '';
         filtros.hasta = '';
+        filtros.observado = filtroEspeciesVacio();
         aplicarFiltros();
       });
       panel.cuerpo.append(limpiar);
@@ -354,6 +437,7 @@ export function montarRegistrosMapa(opts: {
       const r = await listarRegistros();
       registros = r.registros;
       truncado = r.truncado;
+      opciones = r.opciones;
       ultimaCarga = new Date();
       if (seleccion && !registros.some((r) => r.id === seleccion!.id)) volver(); // el que se miraba ya no existe (borrado)
       pintarPines(visibles());

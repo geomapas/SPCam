@@ -60,3 +60,6 @@ El acceso a SQL usa la identidad administrada de la Function: no hay contraseña
 - `GET /api/registros/{id}/historial` — cambios del registro con su instantánea previa (solo gestor).
 - `POST /api/registros/{id}/restaurar` `{ "n": id_historial }` — vuelve a como estaba antes de ese cambio (solo gestor).
 Requiere ejecutar antes `db/016_historico.sql`.
+
+### 0.10.0
+`GET /api/registros` añade `filas` (especies detectadas con estadio y densidad) por registro y `opciones` (etiquetas de especies y estadios) para los filtros del mapa.
