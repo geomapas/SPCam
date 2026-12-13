@@ -13,6 +13,8 @@ export interface CuerpoRegistro {
   id_formulario: string;
   version: number;
   nombre_punto: string | null;
+  /** Solo lo pone la web del gestor al editar: esas ediciones (y no las de la app de campo) quedan en el histórico. */
+  origen?: 'web';
   fecha_hora: string;
   lat: number | null;
   lon: number | null;

@@ -62,6 +62,7 @@ export function montarEdicionFicha(app: MapaApp): { editar(id: string): Promise<
     async enviar(id, cuerpo) {
       await registrosApi.enviar(id, {
         ...cuerpo,
+        origen: 'web', // solo las ediciones desde la web quedan en el histórico
         estado: estadoOriginal === 'VALIDADO' ? 'VALIDADO' : cuerpo.estado,
         // las fotos que ya están en la nube viajan solo con sus datos (sin el archivo); las quitadas no viajan y se borran
         fotos: cuerpo.fotos.map((f) => {

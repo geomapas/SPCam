@@ -55,3 +55,8 @@ El acceso a SQL usa la identidad administrada de la Function: no hay contraseña
     npm run build
 
 `dist/` y `node_modules/` no se suben al repositorio (están en `.gitignore`).
+
+### Histórico (0.9.0)
+- `GET /api/registros/{id}/historial` — cambios del registro con su instantánea previa (solo gestor).
+- `POST /api/registros/{id}/restaurar` `{ "n": id_historial }` — vuelve a como estaba antes de ese cambio (solo gestor).
+Requiere ejecutar antes `db/016_historico.sql`.

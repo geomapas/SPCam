@@ -1,5 +1,6 @@
 import { loginConfigurado } from '@/data/auth/entra';
 import type { RespuestaNube } from '@/domain/formularios/detalle';
+import type { EntradaHistorial } from '@/domain/formularios/historial';
 import type { DefinicionFormulario } from '@/domain/formularios/tipos';
 import { apiArchivo, apiLlamar, ErrorApi, ErrorRed, SinAcceso, SinSesion } from './cliente';
 
@@ -98,5 +99,26 @@ export async function archivoFoto(idRegistro: string, idFoto: string): Promise<B
     return await apiArchivo(`/registros/${idRegistro}/fotos/${idFoto}`);
   } catch (e) {
     throw traducir(e, 'la foto');
+  }
+}
+
+/** Histórico de cambios de un registro (solo el gestor): lo más reciente primero. */
+export async function historialNube(id: string): Promise<EntradaHistorial[]> {
+  try {
+    return (await apiLlamar<{ entradas: EntradaHistorial[] }>('GET', `/registros/${id}/historial`, undefined, 60_000)).entradas;
+  } catch (e) {
+    if (e instanceof SinAcceso) throw new Error('Solo un gestor puede ver el historial.');
+    throw traducir(e, 'el historial');
+  }
+}
+
+/** Vuelve a como estaba el registro antes del cambio `n` del histórico. */
+export async function restaurarNube(id: string, n: number): Promise<void> {
+  try {
+    await apiLlamar<unknown>('POST', `/registros/${id}/restaurar`, { n }, 60_000);
+  } catch (e) {
+    if (e instanceof SinAcceso) throw new Error('Solo un gestor puede restaurar versiones.');
+    if (e instanceof ErrorRed) throw new Error('Sin conexión con el servidor.');
+    throw new Error('No se pudo restaurar esa versión.');
   }
 }

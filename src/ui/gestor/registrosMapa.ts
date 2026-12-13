@@ -6,6 +6,7 @@ import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoFiltros, iconoSync } from '@/ui/shared/iconos';
 import { iconoPin, type MapaApp } from '@/ui/shared/mapa';
 import { crearFichaDetalle, type VistaDetalle } from './fichaDetalle';
+import { abrirHistorial } from './historialFicha';
 import type { PanelLateral } from './panelLateral';
 import { estadoVacio } from './vacio';
 
@@ -182,7 +183,7 @@ export function montarRegistrosMapa(opts: {
       const d = await detalleRegistro(id);
       if (mia !== numeroPeticion || !seleccion) return;
       seleccion.detalle = d;
-      seleccion.vista = crearFichaDetalle(d, { alVolver: volver, alVerArea: resaltarArea, alEditar: () => window.dispatchEvent(new CustomEvent('spcam:editar-registro', { detail: id })) });
+      seleccion.vista = crearFichaDetalle(d, { alVolver: volver, alVerArea: resaltarArea, alEditar: () => window.dispatchEvent(new CustomEvent('spcam:editar-registro', { detail: id })), alHistorial: () => void abrirHistorial(id, { alCambiar: () => window.dispatchEvent(new CustomEvent('spcam:registros-cambiados')) }) });
       pintarAreas(d);
       if (d.registro.lat !== null && !areas.getLayers().some((l) => l instanceof L.Polygon)) centrar(d.registro);
     } catch (e) {

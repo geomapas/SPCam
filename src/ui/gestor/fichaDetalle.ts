@@ -1,6 +1,6 @@
 import { archivoFoto, type DetalleNube, type FotoNube } from '@/data/api/lecturaApi';
 import { describirRespuestas, etiquetaRegistro, type CampoDetalle } from '@/domain/formularios/detalle';
-import { iconoCerrar, iconoLapiz, iconoMira } from '@/ui/shared/iconos';
+import { iconoCerrar, iconoLapiz, iconoMira, iconoReloj } from '@/ui/shared/iconos';
 import { abrirVisorFotos, type FotoVisor } from './visorFotos';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto?: string): HTMLElementTagNameMap[K] {
@@ -53,7 +53,7 @@ export interface VistaDetalle {
  * Ficha de un registro de la nube para el gestor: datos del punto, las respuestas por bloques (con etiquetas, no códigos)
  * y las fotos. Las fotos se piden a la API con el token (no hay enlaces públicos) y se muestran al llegar.
  */
-export function crearFichaDetalle(d: DetalleNube, opts: { alVolver(): void; alVerArea(clave: string): string | null; alEditar(): void }): VistaDetalle {
+export function crearFichaDetalle(d: DetalleNube, opts: { alVolver(): void; alVerArea(clave: string): string | null; alEditar?(): void; alHistorial?(): void; textoVolver?: string }): VistaDetalle {
   const r = d.registro;
   const raiz = el('div', 'det');
   const urls: string[] = [];
@@ -64,15 +64,22 @@ export function crearFichaDetalle(d: DetalleNube, opts: { alVolver(): void; alVe
   const cab = el('div', 'det-cab');
   const volver = el('button', 'btn btn-suave btn-mini');
   volver.type = 'button';
-  volver.textContent = '‹ Registros';
+  volver.textContent = opts.textoVolver ?? '‹ Registros';
   volver.addEventListener('click', opts.alVolver);
   const [claseChip, textoChip] = CHIP[r.estado] ?? ['borrador', r.estado];
-  const editar = el('button', 'btn btn-suave btn-mini det-editar');
-  editar.type = 'button';
-  editar.insertAdjacentHTML('beforeend', iconoLapiz(14));
-  editar.append(el('span', undefined, 'Editar'));
-  editar.addEventListener('click', opts.alEditar);
-  cab.append(volver, el('span', `chip-estado ${claseChip}`, textoChip), editar);
+  cab.append(volver, el('span', `chip-estado ${claseChip}`, textoChip));
+  const accionesCab = el('div', 'det-acciones');
+  const boton = (texto: string, icono: string, alPulsar: () => void, clase = 'det-editar'): void => {
+    const b = el('button', `btn btn-suave btn-mini ${clase}`);
+    b.type = 'button';
+    b.insertAdjacentHTML('beforeend', icono);
+    b.append(el('span', undefined, texto));
+    b.addEventListener('click', alPulsar);
+    accionesCab.append(b);
+  };
+  if (opts.alHistorial) boton('Historial', iconoReloj(14), opts.alHistorial, 'det-historial');
+  if (opts.alEditar) boton('Editar', iconoLapiz(14), opts.alEditar);
+  if (accionesCab.childElementCount) cab.append(accionesCab);
   const titulo = el('div', 'det-titulo');
   titulo.append(el('div', 'det-nombre', etiquetaRegistro(r)), el('div', 'nota', `${d.definicion?.nombre ?? r.id_formulario} · versión ${r.version}`));
   raiz.append(cab, titulo);

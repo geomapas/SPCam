@@ -769,4 +769,12 @@ button.fila { width: 100%; text-align: left; }
 .datos-mini-tabla th, .datos-mini-tabla td { white-space: normal; }
 .datos-observado span { white-space: normal; max-width: 200px; }
 .g-pagina.datos-pagina { max-width: min(1440px, 100%); }
-.det-editar { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+.det-acciones { margin-left: auto; display: flex; gap: 6px; }
+.det-editar, .det-historial { display: inline-flex; align-items: center; gap: 4px; }
+.hist-lista { display: flex; flex-direction: column; gap: 10px; max-height: min(60vh, 520px); overflow-y: auto; }
+.hist-item { background: var(--tarjeta); border-radius: var(--r-xl); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.hist-item-cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.hist-accion { font-weight: 600; color: var(--texto); }
+.hist-cambios { margin: 0; padding-left: 18px; font-size: 13px; color: var(--texto); }
+.hist-botones { display: flex; gap: 8px; flex-wrap: wrap; }
+.hist-ver { max-height: min(70vh, 640px); overflow-y: auto; }
