@@ -3,7 +3,9 @@ import { describirRespuestas, especiesObservadas, etiquetaRegistro, type FilaEsp
 import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoBaseDatos, iconoCheck, iconoFlechaDer, iconoLapiz, iconoDescargar, iconoMira, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
+import { controlesObservado, copiarFiltros, crearFiltros, cumpleFiltros, ESTADOS_WEB, type FiltrosRegistros } from './filtrosRegistros';
 import { estadoVacio } from './vacio';
+import type { OpcionesFiltro } from '@/data/api/lecturaApi';
 
 type Estado = ResumenRegistro['estado'];
 type Columna = 'punto' | 'fecha' | 'tecnico' | 'estado' | 'observado' | 'fotos' | 'enviada';
@@ -99,23 +101,18 @@ export function montarVistaDatos(): HTMLElement {
   let cargando = false;
   let cargado = false;
   let error: string | null = null;
-  const filtros = { texto: '', estados: new Set<Estado>(['BORRADOR', 'COMPLETO', 'VALIDADO']), tecnico: '', desde: '', hasta: '' };
+  let texto = '';
+  let filtros: FiltrosRegistros = crearFiltros();
+  let opciones: OpcionesFiltro = { especies: [], estadios: [] };
+  const controles = { especiesAbierto: false };
   let orden: { col: Columna; asc: boolean } = { col: 'fecha', asc: false };
   /** Filas desplegadas y las especies ya pedidas de cada una (null = no se pudo cargar). */
   const abiertas = new Set<string>();
   const especies = new Map<string, FilaEspecie[] | null>();
 
   const visibles = (): ResumenRegistro[] => {
-    const t = filtros.texto.trim().toLowerCase();
-    const desde = filtros.desde ? new Date(`${filtros.desde}T00:00:00`).getTime() : null;
-    const hasta = filtros.hasta ? new Date(`${filtros.hasta}T23:59:59.999`).getTime() : null;
-    const lista = registros.filter((r) => {
-      if (!filtros.estados.has(r.estado)) return false;
-      if (filtros.tecnico && r.tecnico_email !== filtros.tecnico) return false;
-      const f = new Date(r.fecha_hora).getTime();
-      if ((desde !== null && f < desde) || (hasta !== null && f > hasta)) return false;
-      return !t || `${etiquetaRegistro(r)} ${r.tecnico_email} ${r.nombre_punto ?? ''}`.toLowerCase().includes(t);
-    });
+    const t = texto.trim().toLowerCase();
+    const lista = registros.filter((r) => cumpleFiltros(r, filtros) && (!t || `${etiquetaRegistro(r)} ${r.tecnico_email} ${r.nombre_punto ?? ''}`.toLowerCase().includes(t)));
     const dir = orden.asc ? 1 : -1;
     return lista.sort((a, b) => {
       const x = clave(a, orden.col);
@@ -130,7 +127,9 @@ export function montarVistaDatos(): HTMLElement {
     error = null;
     pintar();
     try {
-      registros = (await listarRegistros()).registros;
+      const r = await listarRegistros();
+      registros = r.registros;
+      opciones = r.opciones;
       especies.clear(); // lo cargado puede haber cambiado
       cargado = true;
       if (manual) mostrarAviso(`${registros.length} registros cargados.`);
@@ -297,13 +296,13 @@ export function montarVistaDatos(): HTMLElement {
     buscar.type = 'search';
     buscar.placeholder = 'Buscar por punto o técnico';
     buscar.setAttribute('aria-label', 'Buscar');
-    buscar.value = filtros.texto;
+    buscar.value = texto;
     buscar.addEventListener('input', () => {
-      filtros.texto = buscar.value;
+      texto = buscar.value;
       pintarTabla();
     });
     const estados = el('div', 'det-chips');
-    for (const e of ESTADOS) {
+    for (const e of ESTADOS_WEB) {
       const b = el('button', 'opcion-cap mini', e.texto);
       b.type = 'button';
       b.setAttribute('aria-pressed', String(filtros.estados.has(e.id)));
@@ -339,6 +338,12 @@ export function montarVistaDatos(): HTMLElement {
       fecha(filtros.hasta, 'Hasta', (v) => ((filtros.hasta = v), pintarTabla())),
     );
     tarjeta.append(barra);
+    const observado = controlesObservado({ filtros, registros, opciones, estado: controles, alCambiar: pintar });
+    if (observado.length) {
+      const caja = el('div', 'datos-filtro-observado');
+      caja.append(...observado);
+      tarjeta.append(caja);
+    }
 
     // ── Acciones sobre lo filtrado ──
     const acciones = el('div', 'datos-acciones');
@@ -471,6 +476,12 @@ export function montarVistaDatos(): HTMLElement {
   }
 
   // Carga al abrir la pestaña (y cuando el mapa avisa de cambios)
+  // Desde el mapa: «Ver estos N en la pestaña Datos» trae los mismos filtros
+  window.addEventListener('spcam:ver-en-datos', (ev) => {
+    filtros = copiarFiltros((ev as CustomEvent<FiltrosRegistros>).detail);
+    texto = '';
+    if (cargado) pintar();
+  });
   window.addEventListener('spcam:pestana', (ev) => {
     if ((ev as CustomEvent<string>).detail === 'datos') void cargar();
   });

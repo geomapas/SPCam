@@ -30,6 +30,7 @@ const app = crearMapa(document.getElementById('mapa')!);
 const registrosMapa = montarRegistrosMapa({ app, panel: escritorio.panelFiltros,
     detalle: escritorio.panelDetalle, fijarFiltrosActivos: (n) => escritorio.paneles.fijarFiltrosActivos(n) });
 // «Abrir en el mapa» desde la pestaña Datos
+window.addEventListener('spcam:ver-en-datos', () => escritorio.mostrar('datos'));
 window.addEventListener('spcam:abrir-registro', (ev) => {
   escritorio.mostrar('mapa');
   registrosMapa.abrirRegistro((ev as CustomEvent<string>).detail);

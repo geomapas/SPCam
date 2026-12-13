@@ -105,3 +105,6 @@ Tabla `SPCMTHISTO`: una fila por edición desde la web (el PUT lleva `origen: 'w
 
 ## Filtros del mapa por lo observado (API 0.10.0)
 El panel Filtros suma a estado, técnico y fechas: **especies detectadas** (casillas por grupo, solo las que existen en los datos), **estadio** y **densidad** mínima/máxima por especie (ind/m²). Especie, estadio y densidad se aplican a **la misma fila observada** (`domain/formularios/filtroEspecies.ts`). `GET /api/registros` devuelve por registro `filas: [{clave, estadio, densidad}]` (`clave` = «pregunta:código») y, aparte, `opciones` con las etiquetas leídas de las definiciones.
+
+### Filtros compartidos mapa ↔ Datos
+`ui/gestor/filtrosRegistros.ts` reúne los filtros (estado, técnico, fechas, especie/estadio/densidad) y los usan el panel Filtros del mapa y la pestaña Datos (esta añade además la búsqueda por texto). «Ver estos N en la pestaña Datos» (mapa) lanza `spcam:ver-en-datos` con una copia de los filtros y cambia de pestaña; en Datos se pueden retocar y exportar a CSV. El estado «Borrador» no se ofrece en la web: un control sin completar en el móvil no llega a la nube.
