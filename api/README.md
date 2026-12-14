@@ -74,7 +74,7 @@ Requiere `db/005_tracks_posiciones.sql` ejecutado y el rol «Storage Table Data 
 ### 0.12.0 — Login propio (sustituye a Microsoft Entra)
 - `POST /api/auth/login` `{email, password}` → `{access_token (1 h), refresh_token (90 días), expires_in}`. Siempre el mismo error 401 (no distingue «no existe», «contraseña mala» ni «bloqueado»). 5 fallos seguidos bloquean la cuenta 15 minutos.
 - `POST /api/auth/refresh` `{refresh_token}` → acceso nuevo. `POST /api/auth/logout` `{refresh_token}` → revoca la sesión de ese dispositivo.
-- `GET/POST /api/usuarios`, `PUT /api/usuarios/{correo}` `{nombre?, rol?, activo?, password?}` — solo el superusuario. Un superusuario no se puede desactivar ni cambiar de rol; cambiar la contraseña o desactivar cierra sus sesiones.
+- `GET/POST /api/usuarios`, `PUT /api/usuarios/{correo}` `{nombre?, rol?, activo?, password?}` — solo el superusuario. «Gestor superusuario» = rol gestor + `es_superusuario` (se manda `es_superusuario:true` con `rol:'gestor'`). Nadie puede cambiar su propio rol, superusuario ni activo (siempre queda un superusuario); cambiar la contraseña o desactivar cierra sus sesiones.
 - Contraseñas: solo se guarda su huella scrypt (`api/src/auth/password.ts`). Mínimo 10 caracteres.
 - Primer acceso: `node api/tools/poner-password.mjs correo` genera el `UPDATE` SQL que pone la contraseña al superusuario sembrado.
 Requiere `db/017_login_propio.sql`.

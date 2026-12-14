@@ -9,7 +9,10 @@ const ROLES: Array<{ id: UsuarioGestion['rol']; texto: string }> = [
   { id: 'colaborador', texto: 'Colaborador' },
   { id: 'gestor', texto: 'Gestor' },
 ];
-const textoRol = (r: string): string => ROLES.find((x) => x.id === r)?.texto ?? r;
+/** Opciones del selector: «Gestor superusuario» = rol gestor + superusuario. */
+const OPCIONES: Array<{ id: string; texto: string }> = [...ROLES.map((r) => ({ id: r.id, texto: r.texto })), { id: 'gestor_super', texto: 'Gestor superusuario' }];
+const valorRol = (u: UsuarioGestion | null): string => (u?.es_superusuario ? 'gestor_super' : (u?.rol ?? 'tecnico'));
+const textoRol = (u: UsuarioGestion): string => OPCIONES.find((x) => x.id === valorRol(u))?.texto ?? u.rol;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -23,6 +26,11 @@ export function generarClave(): string {
   const letras = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const b = crypto.getRandomValues(new Uint8Array(14));
   return Array.from(b, (x) => letras[x % letras.length]).join('');
+}
+
+/** «gestor_super» → rol gestor + superusuario. */
+function rolDe(v: string): { rol: UsuarioGestion['rol']; es_superusuario: boolean } {
+  return v === 'gestor_super' ? { rol: 'gestor', es_superusuario: true } : { rol: v as UsuarioGestion['rol'], es_superusuario: false };
 }
 
 function campo(etiqueta: string, control: HTMLElement): HTMLElement {
@@ -65,7 +73,7 @@ export function montarUsuariosGestion(contenedor: HTMLElement, yo: string): void
     for (const u of usuarios) {
       const f = el('tr');
       f.append(el('td', undefined, u.nombre), el('td', undefined, u.email));
-      f.append(el('td', undefined, u.es_superusuario ? `${textoRol(u.rol)} (superusuario)` : textoRol(u.rol)));
+      f.append(el('td', undefined, textoRol(u)));
       const estado = el('td');
       estado.append(el('span', `chip-estado ${u.activo && u.tiene_password ? 'enviada' : 'rechazada'}`, !u.activo ? 'Desactivado' : u.tiene_password ? 'Activo' : 'Sin contraseña'));
       f.append(estado);
@@ -96,8 +104,8 @@ export function montarUsuariosGestion(contenedor: HTMLElement, yo: string): void
     nombre.value = u?.nombre ?? '';
     nombre.autocomplete = 'off';
     const rol = el('select', 'campo-texto');
-    for (const r of ROLES) rol.append(new Option(r.texto, r.id, false, r.id === (u?.rol ?? 'tecnico')));
-    rol.disabled = Boolean(u && (u.es_superusuario || u.email === yo));
+    for (const r of OPCIONES) rol.append(new Option(r.texto, r.id, false, r.id === valorRol(u)));
+    rol.disabled = Boolean(u && u.email === yo);
     const clave = el('input', 'campo-texto');
     clave.type = 'text';
     clave.autocomplete = 'off';
@@ -112,7 +120,7 @@ export function montarUsuariosGestion(contenedor: HTMLElement, yo: string): void
     const activo = el('input');
     activo.type = 'checkbox';
     activo.checked = u?.activo ?? true;
-    activo.disabled = Boolean(u && (u.es_superusuario || u.email === yo));
+    activo.disabled = Boolean(u && u.email === yo);
     const filaActivo = el('label', 'filtro-check');
     filaActivo.append(activo, el('span', undefined, 'Usuario activo (puede entrar)'));
     const error = el('div', 'login-error');
@@ -139,11 +147,11 @@ export function montarUsuariosGestion(contenedor: HTMLElement, yo: string): void
             boton.disabled = true;
             try {
               if (!u) {
-                await crearUsuarioNube({ email: correo.value.trim(), nombre: nombre.value.trim(), rol: rol.value as UsuarioGestion['rol'], password: clave.value });
+                await crearUsuarioNube({ email: correo.value.trim(), nombre: nombre.value.trim(), ...rolDe(rol.value), password: clave.value });
               } else {
                 const cambios: Parameters<typeof actualizarUsuarioNube>[1] = {};
                 if (nombre.value.trim() !== u.nombre) cambios.nombre = nombre.value.trim();
-                if (!rol.disabled && rol.value !== u.rol) cambios.rol = rol.value as UsuarioGestion['rol'];
+                if (!rol.disabled && rol.value !== valorRol(u)) Object.assign(cambios, rolDe(rol.value));
                 if (!activo.disabled && activo.checked !== u.activo) cambios.activo = activo.checked;
                 if (clave.value) cambios.password = clave.value;
                 if (Object.keys(cambios).length === 0) return cerrar();

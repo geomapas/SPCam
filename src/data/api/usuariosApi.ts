@@ -10,7 +10,7 @@ export interface UsuarioGestion {
   tiene_password: boolean;
   creado_en: string;
 }
-export type CambiosUsuario = Partial<{ nombre: string; rol: UsuarioGestion['rol']; activo: boolean; password: string }>;
+export type CambiosUsuario = Partial<{ nombre: string; rol: UsuarioGestion['rol']; es_superusuario: boolean; activo: boolean; password: string }>;
 
 function traducir(e: unknown): Error {
   if (e instanceof SinSesion) return new Error('La sesión ha caducado. Vuelve a entrar.');
@@ -19,7 +19,7 @@ function traducir(e: unknown): Error {
   if (e instanceof ErrorApi) {
     if (e.status === 409) return new Error('Ya existe un usuario con ese correo.');
     if (e.status === 400) return new Error('Datos no válidos. Revisa el correo y que la contraseña tenga al menos 10 caracteres.');
-    if (e.status === 403) return new Error('Esa acción no está permitida (un superusuario no se puede desactivar ni cambiar de rol).');
+    if (e.status === 403) return new Error('Esa acción no está permitida (no puedes cambiar el rol, el superusuario ni desactivar tu propia cuenta).');
     if (e.status === 404) return new Error('El usuario ya no existe.');
     return new Error(`El servidor no pudo completar la acción (${e.status}).`);
   }
@@ -34,7 +34,7 @@ export async function listarUsuariosNube(): Promise<UsuarioGestion[]> {
   }
 }
 
-export async function crearUsuarioNube(d: { email: string; nombre: string; rol: UsuarioGestion['rol']; password: string }): Promise<void> {
+export async function crearUsuarioNube(d: { email: string; nombre: string; rol: UsuarioGestion['rol']; es_superusuario?: boolean; password: string }): Promise<void> {
   try {
     await apiLlamar<unknown>('POST', '/usuarios', d, 30_000);
   } catch (e) {
