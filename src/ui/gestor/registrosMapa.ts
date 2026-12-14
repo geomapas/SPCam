@@ -267,8 +267,9 @@ export function montarRegistrosMapa(opts: {
     const aviso = truncado ? ' · hay más registros de los que se cargan; afina con la fecha' : '';
     cont.append(el('p', 'nota', `${lista.length} de ${registros.length} registros · actualizado a las ${hora}${aviso}`));
     if (lista.length > 0) {
-      const aDatos = el('button', 'btn btn-suave btn-mini');
+      const aDatos = el('button', 'btn btn-acento btn-bloque');
       aDatos.type = 'button';
+      aDatos.style.margin = '14px 0 16px';
       aDatos.textContent = `Ver ${lista.length === 1 ? 'este control' : `estos ${lista.length}`} en la pestaña Datos`;
       aDatos.addEventListener('click', () => window.dispatchEvent(new CustomEvent('spcam:ver-en-datos', { detail: copiarFiltros(filtros) })));
       cont.append(aDatos);
@@ -279,7 +280,7 @@ export function montarRegistrosMapa(opts: {
       fila.type = 'button';
       const izq = el('div', 'fila-izq');
       const textos = el('div');
-      textos.append(el('div', 'fila-nombre', etiquetaRegistro(r)), el('div', 'fila-sub', `${dia(r.fecha_hora)} · ${r.tecnico_email}`));
+      textos.append(el('div', 'fila-nombre', etiquetaRegistro(r)), el('div', 'fila-sub', `${dia(r.fecha_hora)} · ${r.tecnico_nombre}`));
       izq.append(textos);
       const der = el('div', 'fila-der');
       const [clase, texto] = r.estado === 'BORRADOR' ? ['borrador', 'Borrador'] : r.estado === 'VALIDADO' ? ['enviada', 'Validada'] : ['completo', 'Completa'];

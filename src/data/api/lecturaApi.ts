@@ -12,6 +12,8 @@ export interface ResumenRegistro {
   version: number;
   nombre_punto: string | null;
   tecnico_email: string;
+  /** Nombre del técnico (lo que se enseña en la interfaz; el correo solo identifica) */
+  tecnico_nombre: string;
   fecha_hora: string;
   lat: number | null;
   lon: number | null;

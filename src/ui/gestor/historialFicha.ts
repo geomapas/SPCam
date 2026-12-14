@@ -49,8 +49,8 @@ export async function abrirHistorial(id: string, opts: { alCambiar(): void }): P
       item.append(cab);
       if (e.detalle) item.append(el('div', 'nota', e.detalle));
       if (e.instantanea) {
-        const antes = detalleDesdeInstantanea(id, e.instantanea, e.en, actual.definicion);
-        const despues = siguiente?.instantanea ? detalleDesdeInstantanea(id, siguiente.instantanea, siguiente.en, actual.definicion) : actual;
+        const antes = detalleDesdeInstantanea(id, e.instantanea, e.en, actual.definicion, actual.registro.tecnico_nombre);
+        const despues = siguiente?.instantanea ? detalleDesdeInstantanea(id, siguiente.instantanea, siguiente.en, actual.definicion, actual.registro.tecnico_nombre) : actual;
         const cambios = resumirCambios(antes, despues);
         if (cambios.length) {
           const ulc = el('ul', 'hist-cambios');

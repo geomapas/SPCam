@@ -83,8 +83,8 @@ void Promise.all([crearGestorCapas(), crearGestorProyecto()]).then(([gestor, pro
     superficie: escritorio.panelCapas,
     cerrarAlElegir: false,
     alZoom: (id) => void app.zoomACapa(id),
+    filasFijas: (cuerpo) => montarCapasSeguimiento({ app, cuerpo }),
   });
-  montarCapasSeguimiento({ app, cuerpo: escritorio.panelCapas.cuerpo });
   // Número de capas visibles en el botón
   const contar = (): void =>
     escritorio.paneles.fijarCapasVisibles(gestor.estado.activas.length + proyecto.capasEnPanel.filter((c) => c.visible).length);

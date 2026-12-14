@@ -89,7 +89,7 @@ export function crearFichaDetalle(d: DetalleNube, opts: { alVolver(): void; alVe
   const fila = (k: string, v: string, mono = false): void => {
     datos.append(el('dt', undefined, k), el('dd', mono ? 'dato-mono' : undefined, v));
   };
-  fila('Técnico', r.tecnico_email);
+  fila('Técnico', r.tecnico_nombre);
   fila('Fecha y hora', fechaHora(r.fecha_hora));
   if (r.lat !== null && r.lon !== null) fila('Posición', `${r.lat.toFixed(6)}, ${r.lon.toFixed(6)}`, true);
   if (r.precision_m !== null) fila('Precisión', `${Math.round(r.precision_m)} m`, true);

@@ -48,7 +48,7 @@ function clave(r: ResumenRegistro, c: Columna): string | number {
   switch (c) {
     case 'punto': return etiquetaRegistro(r).toLowerCase();
     case 'fecha': return r.fecha_hora;
-    case 'tecnico': return r.tecnico_email.toLowerCase();
+    case 'tecnico': return r.tecnico_nombre.toLowerCase();
     case 'estado': return ESTADOS.findIndex((e) => e.id === r.estado);
     case 'observado': return r.grupos.length;
     case 'fotos': return r.fotos;
@@ -69,7 +69,7 @@ const fechaExcel = (iso: string): string => new Date(iso).toLocaleString('es-ES'
 export function aCsv(lista: ResumenRegistro[]): string {
   const cab = ['Punto', 'Fecha y hora', 'Técnico', 'Estado', 'Grupos observados', 'Formulario', 'Versión', 'Latitud', 'Longitud', 'Fotos', 'Enviada', 'Id'];
   const filas = lista.map((r) => [
-    etiquetaRegistro(r), fechaExcel(r.fecha_hora), r.tecnico_email, TEXTO_ESTADO[r.estado].texto, r.grupos.map(nombreGrupo).join(', '), r.id_formulario, r.version,
+    etiquetaRegistro(r), fechaExcel(r.fecha_hora), r.tecnico_nombre, TEXTO_ESTADO[r.estado].texto, r.grupos.map(nombreGrupo).join(', '), r.id_formulario, r.version,
     r.lat, r.lon, r.fotos, r.enviado_en ? fechaExcel(r.enviado_en) : '', r.id,
   ]);
   return '﻿' + [cab, ...filas].map((f) => f.map(celdaCsv).join(';')).join('\r\n');
@@ -111,7 +111,7 @@ export function montarVistaDatos(): HTMLElement {
 
   const visibles = (): ResumenRegistro[] => {
     const t = texto.trim().toLowerCase();
-    const lista = registros.filter((r) => cumpleFiltros(r, filtros) && (!t || `${etiquetaRegistro(r)} ${r.tecnico_email} ${r.nombre_punto ?? ''}`.toLowerCase().includes(t)));
+    const lista = registros.filter((r) => cumpleFiltros(r, filtros) && (!t || `${etiquetaRegistro(r)} ${r.tecnico_nombre} ${r.nombre_punto ?? ''}`.toLowerCase().includes(t)));
     const dir = orden.asc ? 1 : -1;
     return lista.sort((a, b) => {
       const x = clave(a, orden.col);
@@ -381,7 +381,7 @@ export function montarVistaDatos(): HTMLElement {
           observado.append(el('span', 'nota', '—'));
         }
         const celdas: (string | HTMLElement)[] = [
-          etiquetaRegistro(r), fechaCorta(r.fecha_hora), r.tecnico_email, chip, observado,
+          etiquetaRegistro(r), fechaCorta(r.fecha_hora), r.tecnico_nombre, chip, observado,
           String(r.fotos), fechaCorta(r.enviado_en),
         ];
         celdas.forEach((v, i) => {

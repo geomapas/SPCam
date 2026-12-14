@@ -22,7 +22,7 @@ export function crearPanelLateral(opts: {
   titulo: string;
   /** SVG del icono de la cabecera. */
   icono: string;
-  /** Botón de la barra que lo abre y lo cierra. Sin botón, el panel lo abre y lo cierra el código (y lleva su propia X). */
+  /** Botón de la barra que lo abre y lo cierra. Todos llevan su X para cerrarse sin ir a la barra. */
   boton?: HTMLButtonElement;
   /** Clase extra del <aside> (p. ej. para apilarlo sobre otro). */
   clase?: string;
@@ -33,7 +33,7 @@ export function crearPanelLateral(opts: {
   aside.className = `g-panel g-panel-${lado}${opts.clase ? ` ${opts.clase}` : ''}`;
   aside.setAttribute('aria-label', titulo);
   aside.innerHTML = `
-    <div class="g-panel-cab"><span class="g-panel-titulo">${icono}<span class="g-panel-titulo-texto"></span></span>${boton ? '' : '<button class="btn-cerrar g-panel-x" type="button" aria-label="Cerrar" title="Cerrar"></button>'}</div>
+    <div class="g-panel-cab"><span class="g-panel-titulo">${icono}<span class="g-panel-titulo-texto"></span></span><button class="btn-cerrar g-panel-x" type="button" aria-label="Cerrar" title="Cerrar"></button></div>
     <div class="g-panel-cuerpo"></div>`;
   aside.querySelector('.g-panel-titulo-texto')!.textContent = titulo;
   const cuerpo = aside.querySelector<HTMLElement>('.g-panel-cuerpo')!;

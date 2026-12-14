@@ -21,6 +21,7 @@ export interface CuerpoPosicion {
 export interface TrackNube {
   id: string;
   tecnico_email: string;
+  tecnico_nombre: string;
   nombre: string | null;
   inicio: string | null;
   fin: string | null;
@@ -29,6 +30,7 @@ export interface TrackNube {
 }
 export interface PosicionNube {
   email: string;
+  nombre: string;
   lat: number;
   lon: number;
   precision_m: number | null;

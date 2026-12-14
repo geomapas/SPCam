@@ -43,7 +43,7 @@ export const TEXTO_ACCION: Record<EntradaHistorial['accion'], string> = {
 };
 
 /** La instantánea como un detalle completo (el mismo que se ve en la ficha), para enseñar «cómo estaba». */
-export function detalleDesdeInstantanea(id: string, i: Instantanea, en: string, def: DefinicionFormulario | null): DetalleNube {
+export function detalleDesdeInstantanea(id: string, i: Instantanea, en: string, def: DefinicionFormulario | null, tecnicoNombre?: string): DetalleNube {
   return {
     registro: {
       id,
@@ -51,6 +51,7 @@ export function detalleDesdeInstantanea(id: string, i: Instantanea, en: string, 
       version: i.version,
       nombre_punto: i.nombre_punto ?? null,
       tecnico_email: i.tecnico_email,
+      tecnico_nombre: tecnicoNombre ?? i.tecnico_email,
       fecha_hora: utc(i.fecha_hora) ?? en,
       lat: i.lat ?? null,
       lon: i.lon ?? null,

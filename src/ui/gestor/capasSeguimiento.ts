@@ -4,8 +4,13 @@ import { puede } from '@/domain/permisos';
 import { leerGpx } from '@/domain/tracks/gpx';
 import { porTramos } from '@/domain/tracks/geo';
 import { mostrarAviso } from '@/ui/shared/aviso';
-import { iconoFiltros, iconoSync } from '@/ui/shared/iconos';
-import { iconoPin, type MapaApp } from '@/ui/shared/mapa';
+import { entregarArchivo } from '@/data/files/compartir';
+import { exportarCapa } from '@/data/files/exportarCapa';
+import { iconoArchivoKml, iconoArchivoZip, iconoDescargar, iconoFiltros, iconoSync } from '@/ui/shared/iconos';
+import type { MapaApp } from '@/ui/shared/mapa';
+import { abrirModal } from '@/ui/shared/modal';
+import type { FeatureCollection } from 'geojson';
+import { strToU8 } from 'fflate';
 import { defFecha, defTecnicos, localISO, montarDesplegables, type DefFiltro } from './filtrosRegistros';
 
 /**
@@ -26,7 +31,6 @@ export function colorTecnico(email: string): string {
   for (const c of email.toLowerCase()) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return PALETA[h % PALETA.length]!;
 }
-const nombreCorto = (email: string): string => email.split('@')[0] ?? email;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -70,6 +74,15 @@ function hace(ms: number): string {
   const h = Math.floor(min / 60);
   return h < 24 ? `hace ${h} h ${min % 60} min` : `hace ${Math.floor(h / 24)} d`;
 }
+/** Icono de técnico: círculo con un busto, para distinguirlo de las chinchetas de los controles. */
+function iconoTecnico(color: string): L.DivIcon {
+  return L.divIcon({
+    html: `<svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" viewBox="0 0 34 34" style="filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))"><circle cx="17" cy="17" r="15" fill="${color}" stroke="white" stroke-width="2"/><circle cx="17" cy="13" r="4.6" fill="white"/><path d="M8.5 25.5c0-4.7 3.8-7.5 8.5-7.5s8.5 2.8 8.5 7.5z" fill="white"/></svg>`,
+    className: '',
+    iconSize: [34, 34],
+    iconAnchor: [17, 17],
+  });
+}
 function tooltip(lineas: string[]): HTMLElement {
   const d = el('div');
   lineas.forEach((t, i) => d.append(...(i ? [document.createElement('br')] : []), document.createTextNode(t)));
@@ -80,12 +93,8 @@ export function montarCapasSeguimiento(opts: { app: MapaApp; cuerpo: HTMLElement
   if (!puede('ver_pestana_mapa')) return;
   const mapa = opts.app.map;
 
-  const sec = el('div', 'seccion');
-  const cab = el('div', 'seccion-cab');
-  cab.append(el('span', 'etiqueta-sec', 'Seguimiento de técnicos'));
-  const lista = el('div', 'lista-div');
-  sec.append(cab, lista);
-  opts.cuerpo.append(sec);
+  // Las filas se dibujan dentro de «Capas del proyecto», como cualquier otra capa
+  const lista = opts.cuerpo;
 
   const aviso = (e: unknown): void => mostrarAviso(e instanceof Error ? e.message : String(e), 'error');
 
@@ -100,9 +109,10 @@ export function montarCapasSeguimiento(opts: { app: MapaApp; cuerpo: HTMLElement
 
   const filaT = el('div', 'fila');
   const izqT = el('div', 'fila-izq');
-  const puntoT = el('span', 'punto punto-cuadrado');
+  const puntoT = el('span', 'punto');
   puntoT.style.background = PALETA[0]!;
-  izqT.append(puntoT, nombreIr('Recorridos', 'Ir a los recorridos', () => encuadrarTracks()));
+  puntoT.style.boxShadow = `0 0 0 2px ${PALETA[0]!}`;
+  izqT.append(puntoT, nombreIr('Recorridos de técnicos', 'Ir a los recorridos', () => encuadrarTracks()));
   const derT = el('div', 'fila-der');
   const barraT = el('div', 'filtros-barra seg-barra');
   barraT.hidden = true;
@@ -112,6 +122,7 @@ export function montarCapasSeguimiento(opts: { app: MapaApp; cuerpo: HTMLElement
     barraT.hidden = !barraT.hidden;
     btnFiltros.classList.toggle('activo', !barraT.hidden || filtrosActivos());
   });
+  const btnDescargarT = boton('Descargar la geometría de los recorridos', iconoDescargar(16), () => abrirDescarga());
   const btnRecargarT = boton('Actualizar recorridos', iconoSync(16), () => void cargarTracks());
   const encuadrarTracks = (): void => {
     const b = L.latLngBounds([]);
@@ -129,7 +140,7 @@ export function montarCapasSeguimiento(opts: { app: MapaApp; cuerpo: HTMLElement
     notaT.hidden = !v;
     derT.classList.toggle('seg-activa', v);
   });
-  derT.append(btnFiltros, btnRecargarT, swT);
+  derT.append(btnFiltros, btnRecargarT, btnDescargarT, swT);
   filaT.append(izqT, derT);
   lista.append(filaT, barraT, notaT);
 
@@ -146,7 +157,7 @@ export function montarCapasSeguimiento(opts: { app: MapaApp; cuerpo: HTMLElement
 
   let actualizarBotones: (() => void) | null = null;
   function construirBarra(): void {
-    const tecnicos = [...new Set(tracks.map((t) => t.tecnico_email))].sort();
+    const tecnicos = [...new Map(tracks.map((t) => [t.tecnico_email, t.tecnico_nombre] as const))].map(([valor, etiqueta]) => ({ valor, etiqueta })).sort((a, b) => a.etiqueta.localeCompare(b.etiqueta, 'es'));
     const defs: DefFiltro[] = [defFecha(filtros), defTecnicos(filtros.tecnicos, tecnicos)];
     barraT.replaceChildren();
     actualizarBotones = montarDesplegables(barraT, defs, () => {
@@ -200,7 +211,7 @@ export function montarCapasSeguimiento(opts: { app: MapaApp; cuerpo: HTMLElement
           }
           if (mia !== ronda) return;
           const color = colorTecnico(t.tecnico_email);
-          const tip = tooltip([nombreCorto(t.tecnico_email), fechaHora(t.inicio), km(t.distancia_m)].filter(Boolean));
+          const tip = tooltip([t.tecnico_nombre, fechaHora(t.inicio), km(t.distancia_m)].filter(Boolean));
           for (const tr of tramos) {
             if (tr.length < 2) continue;
             L.polyline(tr, { color, weight: 4, opacity: 0.9 }).bindTooltip(tip.cloneNode(true) as HTMLElement, { sticky: true }).addTo(grupoTracks);
@@ -220,6 +231,107 @@ export function montarCapasSeguimiento(opts: { app: MapaApp; cuerpo: HTMLElement
     actualizarBotones?.();
   }
 
+  // ───────────────────────── Descarga de la geometría ─────────────────────────
+  const MAX_DESCARGA = 1000;
+
+  /** Tramos de un track (los baja si aún no están en memoria). */
+  async function tramosDe(t: TrackNube): Promise<Array<Array<[number, number]>>> {
+    let tramos = cacheGpx.get(t.id);
+    if (!tramos) {
+      tramos = porTramos(leerGpx(await gpxDeTrackNube(t.id))).map((tr) => tr.map((p): [number, number] => [p.lat, p.lon]));
+      cacheGpx.set(t.id, tramos);
+    }
+    return tramos;
+  }
+
+  async function geometrias(lista: TrackNube[], progreso: (hechos: number) => void): Promise<FeatureCollection> {
+    const features: FeatureCollection['features'] = [];
+    let siguiente = 0;
+    let hechos = 0;
+    const trabajador = async (): Promise<void> => {
+      for (;;) {
+        const i = siguiente++;
+        const t = lista[i];
+        if (!t) return;
+        const lineas = (await tramosDe(t)).filter((tr) => tr.length >= 2).map((tr) => tr.map(([la, lo]) => [lo, la]));
+        if (lineas.length) {
+          features[i] = {
+            type: 'Feature',
+            properties: { tecnico: t.tecnico_nombre, inicio: t.inicio ?? '', fin: t.fin ?? '', dist_km: t.distancia_m === null ? null : Math.round(t.distancia_m / 10) / 100, id: t.id },
+            geometry: lineas.length === 1 ? { type: 'LineString', coordinates: lineas[0]! } : { type: 'MultiLineString', coordinates: lineas },
+          };
+        }
+        progreso(++hechos);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(SIMULTANEOS, lista.length) }, trabajador));
+    return { type: 'FeatureCollection', features: features.filter(Boolean) };
+  }
+
+  function abrirDescarga(): void {
+    if (tracks.length === 0) return aviso(new Error('Todavía no hay recorridos cargados. Activa la capa y vuelve a probar.'));
+    const filtrados = tracks.filter(cumple);
+    const cont = el('div');
+    cont.style.cssText = 'display:flex;flex-direction:column;gap:16px';
+    const alcance = el('div');
+    alcance.style.cssText = 'display:flex;flex-direction:column;gap:8px';
+    const opciones: Array<[string, string, TrackNube[]]> = [
+      ['filtrados', `Los recorridos filtrados (${filtrados.length})`, filtrados],
+      ['todos', `Todos los recorridos (${tracks.length})`, tracks],
+    ];
+    let elegido = filtrados.length > 0 || tracks.length === 0 ? 'filtrados' : 'todos';
+    for (const [valor, texto] of opciones) {
+      const l = el('label', 'filtro-check');
+      const r = el('input');
+      r.type = 'radio';
+      r.name = 'alcance-recorridos';
+      r.checked = valor === elegido;
+      r.addEventListener('change', () => (elegido = valor));
+      l.append(r, el('span', undefined, texto));
+      alcance.append(l);
+    }
+    const estado = el('p', 'nota');
+    const rejilla = el('div', 'rejilla-3');
+    const botones: HTMLButtonElement[] = [];
+    const formatos: Array<['kml' | 'shp' | 'geojson', string, string]> = [
+      ['kml', 'KML', iconoArchivoKml(22)],
+      ['shp', 'SHP', iconoArchivoZip(22)],
+      ['geojson', 'GeoJSON', iconoDescargar(22)],
+    ];
+    for (const [formato, texto, icono] of formatos) {
+      const b = el('button', 'btn btn-suave');
+      b.type = 'button';
+      b.style.cssText = 'flex-direction:column;gap:4px;min-height:60px';
+      b.innerHTML = `<span class="icono-acento" style="display:inline-flex">${icono}</span>`;
+      b.append(el('span', undefined, texto));
+      b.addEventListener('click', async () => {
+        const lista = (opciones.find((o) => o[0] === elegido) ?? opciones[0]!)[2];
+        if (lista.length === 0) return void (estado.textContent = 'No hay recorridos que descargar con esta elección.');
+        const usar = lista.slice(0, MAX_DESCARGA);
+        botones.forEach((x) => (x.disabled = true));
+        try {
+          const fc = await geometrias(usar, (n) => (estado.textContent = `Preparando… ${n} de ${usar.length}`));
+          if (fc.features.length === 0) throw new Error('Los recorridos elegidos no tienen geometría que descargar.');
+          const base = `Recorridos_${localISO(new Date())}`;
+          if (formato === 'geojson') await entregarArchivo(`${base}.geojson`, strToU8(JSON.stringify(fc)), 'application/geo+json', base);
+          else {
+            const a = exportarCapa(formato, base, fc);
+            await entregarArchivo(a.nombre, a.bytes, a.mime, base);
+          }
+          estado.textContent = lista.length > usar.length ? `Descargados los ${usar.length} más recientes (el máximo por archivo).` : `Descargados ${fc.features.length} recorridos.`;
+        } catch (e) {
+          estado.textContent = e instanceof Error ? e.message : String(e);
+        } finally {
+          botones.forEach((x) => (x.disabled = false));
+        }
+      });
+      botones.push(b);
+      rejilla.append(b);
+    }
+    cont.append(alcance, rejilla, estado);
+    abrirModal({ etiqueta: 'Descargar', titulo: 'Geometría de los recorridos', contenido: cont });
+  }
+
   // ───────────────────────── Posiciones ─────────────────────────
   const grupoPos = L.layerGroup();
   let posOn = false;
@@ -230,6 +342,7 @@ export function montarCapasSeguimiento(opts: { app: MapaApp; cuerpo: HTMLElement
   const izqP = el('div', 'fila-izq');
   const puntoP = el('span', 'punto');
   puntoP.style.background = PALETA[1]!;
+  puntoP.style.boxShadow = `0 0 0 2px ${PALETA[1]!}`;
   izqP.append(puntoP, nombreIr('Posición de técnicos', 'Ir a las posiciones', () => encuadrarPosiciones()));
   const derP = el('div', 'fila-der');
   const notaP = el('p', 'nota seg-nota');
@@ -280,8 +393,8 @@ export function montarCapasSeguimiento(opts: { app: MapaApp; cuerpo: HTMLElement
       const edad = ahora - p.t;
       const apagada = !p.grabando || edad > VIEJA_MS;
       if (!apagada) activos++;
-      const m = L.marker([p.lat, p.lon], { icon: iconoPin(apagada ? '#8a8f98' : colorTecnico(p.email)), opacity: apagada ? 0.7 : 1, keyboard: false });
-      m.bindTooltip(tooltip([nombreCorto(p.email), p.grabando ? `${hace(edad)} (${hora(new Date(p.t))})` : `Recorrido terminado ${hace(edad)}`]), { direction: 'top', offset: [0, -28] });
+      const m = L.marker([p.lat, p.lon], { icon: iconoTecnico(apagada ? '#8a8f98' : colorTecnico(p.email)), opacity: apagada ? 0.75 : 1, keyboard: false });
+      m.bindTooltip(tooltip([p.nombre, p.grabando ? `${hace(edad)} (${hora(new Date(p.t))})` : `Recorrido terminado ${hace(edad)}`]), { direction: 'top', offset: [0, -16] });
       m.addTo(grupoPos);
     }
     notaP.textContent = posiciones.length

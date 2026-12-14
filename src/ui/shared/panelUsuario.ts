@@ -48,7 +48,7 @@ export function montarPanelUsuario(opts: {
   function pintar(): void {
     const u = usuarioActual();
     nombre.textContent = u.nombre;
-    detalle.textContent = u.email ? `${u.email} · ${u.rol}` : '';
+    detalle.textContent = u.email ? u.rol : '';
     detalle.hidden = !u.email;
     zona.replaceChildren();
     if (confirmando) {

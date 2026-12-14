@@ -56,6 +56,8 @@ export function montarPanelCapas(opts: {
   superficie?: Superficie & { cuerpo: HTMLElement };
   /** Cerrar el panel al ir a una capa o al añadir una (hoja: sí; desplegable de escritorio: no). */
   cerrarAlElegir?: boolean;
+  /** Filas fijas que se dibujan al principio de «Capas del proyecto» (p. ej. recorridos y posición de los técnicos). */
+  filasFijas?: (contenedor: HTMLElement) => void;
 }): void {
   const { gestor, proyecto, boton, alZoom, cerrarAlElegir = true } = opts;
   const verCapas = puede('ver_capas_tematicas');
@@ -117,7 +119,10 @@ export function montarPanelCapas(opts: {
     const cab = el('div', 'seccion-cab');
     const contador = el('span', 'chip-mono');
     cab.append(el('span', 'etiqueta-sec', 'Capas del proyecto'), contador);
+    const fijas = el('div', 'lista-div');
     const lista = el('div', 'lista-div');
+    opts.filasFijas?.(fijas);
+    const hayFijas = fijas.childElementCount > 0;
 
     const anadir = el('button', 'btn btn-suave btn-bloque');
     anadir.type = 'button';
@@ -126,7 +131,7 @@ export function montarPanelCapas(opts: {
     const textoAnadir = el('span', undefined, 'Añadir capa');
     anadir.append(textoAnadir);
     anadir.hidden = !puede('anadir_capas_proyecto');
-    sec.append(cab, lista, anadir);
+    sec.append(cab, fijas, lista, anadir);
     cuerpo.append(sec);
 
     /** Carga archivos nuevos (SHP, GeoJSON, KML) y encuadra el mapa en la última capa añadida. */
@@ -211,7 +216,7 @@ export function montarPanelCapas(opts: {
       const capas = proyecto.capasEnPanel;
       contador.textContent = String(capas.length);
       lista.replaceChildren();
-      if (capas.length === 0) lista.append(el('div', 'vacio', 'No hay capas del proyecto.'));
+      if (capas.length === 0 && !hayFijas) lista.append(el('div', 'vacio', 'No hay capas del proyecto.'));
       else for (const c of capas) lista.append(fila(c));
     };
     proyecto.suscribir(pintarProyecto);

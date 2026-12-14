@@ -119,13 +119,14 @@ const lista = (set: Set<string>, nombre: (k: string) => string): string | null =
   set.size === 0 ? null : set.size === 1 ? nombre([...set][0]!) : `${set.size}`;
 
 /** Filtro «Técnico»: varios a la vez. `todos` = los técnicos que se pueden elegir. */
-export function defTecnicos(elegidos: Set<string>, todos: string[]): DefFiltro {
+export function defTecnicos(elegidos: Set<string>, todos: Array<{ valor: string; etiqueta: string }>): DefFiltro {
+  const nombre = new Map(todos.map((t) => [t.valor, t.etiqueta]));
   return {
     id: 'tecnico',
     etiqueta: 'Técnico',
-    resumen: () => lista(elegidos, (k) => k.split('@')[0] ?? k),
+    resumen: () => lista(elegidos, (k) => nombre.get(k) ?? k),
     construir: (c, cambio) => {
-      for (const t of todos) c.append(filaCheck(t, elegidos.has(t), (v) => (conmutar(elegidos, t, v), cambio())));
+      for (const t of todos) c.append(filaCheck(t.etiqueta, elegidos.has(t.valor), (v) => (conmutar(elegidos, t.valor, v), cambio())));
     },
     quitar: () => elegidos.clear(),
   };
@@ -199,7 +200,7 @@ export function crearBarraFiltros(opts: {
 
   const fila = filaCheck;
   const o = f.observado;
-  const tecnicos = [...new Set(registros.map((r) => r.tecnico_email))].sort();
+  const tecnicos = [...new Map(registros.map((r) => [r.tecnico_email, r.tecnico_nombre] as const))].map(([valor, etiqueta]) => ({ valor, etiqueta })).sort((a, b) => a.etiqueta.localeCompare(b.etiqueta, 'es'));
   const presentes = new Set(registros.flatMap((r) => r.filas.map((x) => x.clave)));
   const estadiosPresentes = new Set(registros.flatMap((r) => r.filas.map((x) => x.estadio).filter((e): e is string => e !== null)));
   const espOpc = opciones.especies.filter((x) => presentes.has(x.clave));
