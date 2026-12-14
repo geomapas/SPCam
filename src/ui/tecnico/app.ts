@@ -1,3 +1,4 @@
+import { crearGestorFormularios } from '@/domain/formularios';
 import { crearGestorCapas, crearGestorProyecto, type GestorProyecto } from '@/domain/capas';
 import { pedirPersistencia } from '@/domain/tracks/repositorio';
 import { enviarPosicion, seguimientoDisponible, subirTrack } from '@/data/api/seguimientoApi';
@@ -18,14 +19,16 @@ import { montarPanelCapas } from '@/ui/shared/panelCapas';
 import { montarPanelUsuario } from '@/ui/shared/panelUsuario';
 import { montarSelectorBase } from '@/ui/shared/selectorBase';
 import { montarSincronizacionAuto } from '@/ui/shared/sincronizacion';
+import { montarControlesMovil } from './controlesMovil';
 import { montarPanelFichas } from './panelFichas';
 import { montarPanelTrack } from './panelTrack';
 
 const { botonUsuario, botonUbicacion, botonTrack } = montarCabecera({ conTrack: true });
 const dock = montarDock();
 montarPanelAjustes({ boton: dock.botonAjustes });
-let medicion: HerramientaMedir | null = null; // se crea cuando existe el mapa
-montarPanelHerramientas({ boton: dock.botonHerramientas, alPulsar: { medir: () => medicion?.iniciar() } });
+let medicion: HerramientaMedir | null = null; // se crean cuando existe el mapa
+let unir: { iniciar(): void } | null = null;
+montarPanelHerramientas({ boton: dock.botonHerramientas, alPulsar: { medir: () => medicion?.iniciar(), control: () => unir?.iniciar() } });
 montarPanelUsuario({
   boton: botonUsuario,
   motivoBloqueo: () =>
@@ -35,7 +38,9 @@ montarPanelUsuario({
 const app = crearMapa(document.getElementById('mapa')!);
 if (botonUbicacion) montarBotonUbicacion({ boton: botonUbicacion, app });
 const mapa = app.map;
-montarPanelFichas({ boton: dock.botonControl, mapa, suspenderConsulta: (s) => app.suspenderConsulta(s) });
+const fichas = crearGestorFormularios();
+montarPanelFichas({ boton: dock.botonControl, mapa, gestor: fichas, suspenderConsulta: (s) => app.suspenderConsulta(s) });
+unir = montarControlesMovil({ app, fichas }).herramienta;
 let proyectoActual: GestorProyecto | null = null;
 medicion = montarMedicion({ app, proyecto: () => proyectoActual });
 const trazaEnCurso = new Traza(mapa); // coral: el recorrido que se está grabando

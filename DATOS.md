@@ -4,6 +4,8 @@ Objetivo: que los datos queden **bien estructurados desde el dispositivo**, que 
 Sustituye a la v1 (fichas fijas con una tabla por ficha, y Firestore). Referencias: el modelo de SIGINTER (formularios, preguntas, opciones, respuestas) y el prototipo `spcam_sistema_de_prospecciones…html` (ficha de saltamontes).
 Marcado como **[PENDIENTE]** lo que falta decidir o confirmar con el cliente.
 
+**Cambios del 14-12-2026:** polígonos de control implementados (§6): cualquiera puede crearlos por ahora, permiso `fusionar_controles` (`db/018`), endpoints `/api/controles`. Sin tablas nuevas.
+
 **Cambios de la v2.1 (8-12-2026):** modelo ya creado en Azure con `db/006`–`009`; nuevo tipo de respuesta `GEOMETRIA`; ficha única `LANGOSTA_2026` (§4b; v2 = Kobo + recuento en 20 m² con densidad calculada; `SALTAMONTES_20M2` retirada el 8-12-2026); detalles reales de columnas (`excluyente`, condición de bloque, `fotos.fila`, `fotos.eliminado_en`); convivencia con las tablas antiguas de `002` y `004` (§7); pendientes actualizados (§9).
 
 ## 1. Principios
@@ -123,7 +125,9 @@ Obligatorias (las del asterisco de Kobo, más la presencia): cuadrícula, especi
 - **Fusión:** el polígono es un **conjunto de puntos unidos**, no un área que se mide. Se crea una fila en `controles` y se anota su `id_control` en cada registro que contiene. Un punto solo puede estar en un polígono. Los datos de los puntos no se tocan, así que una fusión se puede deshacer.
 - **Densidad de un polígono, por especie:** se suman los animales de esa especie en los puntos donde aparece y se divide entre la suma de la superficie de los transectos de esos puntos (especie en 2 de 4 puntos de 20 m² → suma de individuos / 40 m²). Es decir: animales totales de la especie / (nº de prospecciones donde aparece × 20 m²). Se calcula al exportar, no se guarda definitivamente. Regla confirmada; la suma de densidades por especie puede superar la densidad total del polígono (es lo esperado).
 - **Otras especies:** unión. Aparece en el polígono si estuvo en algún punto.
-- **Quién crea los polígonos [EN PAUSA]:** (1) el gestor a mano, (2) gestor o técnico, o (3) herramienta de escritorio con buffer que detecta vecinos y propone polígonos que se aceptan. El modelo de datos es el mismo en los tres casos.
+- **Quién crea los polígonos (decidido el 14-12-2026):** por ahora **cualquiera** con el permiso `fusionar_controles` (hoy todos «sí»), en la web y en el móvil; cuando se asignen funcionalidades por roles se decidirá quién puede. Un gestor une y ve todos los puntos; cualquier otro, solo los suyos.
+- **Cómo se crea:** herramienta «Control» (como Medir): se dibuja un contorno en el mapa y se unen los puntos libres de dentro (se pueden desmarcar antes de confirmar). Mínimo 2 puntos, máximo 500; solo fichas COMPLETO/VALIDADO (un borrador no llega a la nube); un punto ya en otro control no entra. El contorno es solo el conjunto de puntos unidos: su área no se mide ni se guarda como dato. **Deshacer** = `eliminado_en` en `controles` y `id_control` vacío en sus puntos (los datos de los puntos no se tocan). Quien lo creó o un gestor puede deshacerlo.
+- **API (`db/018`, API 0.15.0):** `GET /api/controles` (control + puntos + resumen con la densidad por especie, calculada al leer), `PUT /api/controles/{id}` (crea o actualiza; idempotente por UUID; todo o nada) y `DELETE /api/controles/{id}`. Permiso `fusionar_controles`. El resumen usa la superficie guardada de cada punto (`superficie_m2`; 20 m² si falta). En el móvil el control se guarda en el dispositivo (Dexie v7, tabla `controles`) y sube cuando todas sus fichas ya están en la nube.
 
 ## 7. Dónde se guarda
 Dispositivo (IndexedDB) → cola de envío → API → **Azure SQL** (tablas anteriores) y **Blob Storage** (fotos `fotos/{id_registro}/{id_foto}.jpg`, tracks `tracks/{id_track}.gpx`, capas `capas/…`). Fotos en cola aparte; al subir, se actualiza la ruta. Conflictos: gana la última edición con la hora del servidor. Las tablas definitivas se crean con `db/006_formularios.sql` y las fichas se cargan con `db/007` (saltamontes; retirada después con `011`), `008` (tipo `GEOMETRIA`) y `009` (langosta v1), ejecutados en Azure el 8-12-2026; `db/012` publica `LANGOSTA_2026` v2 y retira la v1. Las tablas antiguas de `002_formularios.sql` (`formularios`, `formulario_versiones`, `formulario_asignaciones`) y las de `004_muestreos.sql` quedan **sin usar**: se retirarán con un script nuevo cuando el código deje de leerlas (no se editan los scripts ya aplicados). `db/definiciones/*.json` guarda cada definición como referencia; la fuente de verdad es SQL.
@@ -163,7 +167,7 @@ Dispositivo (IndexedDB) → cola de envío → API → **Azure SQL** (tablas ant
 
 ## 9. Por decidir
 - Nombre del punto único (`año-cuadrícula-secuencial`) con varios técnicos sin conexión.
-- Forma de crear polígonos (sección 6; en pausa).
+- Quién puede crear polígonos cuando haya permisos por rol (hoy, cualquiera; sección 6).
 - Decidido: sin vínculo con SIGPAC (la capa de Recintos es solo carga de prueba).
 - Comportamiento y nivel de daño: fuera de la ficha salvo que se indique lo contrario.
 - Datos meteorológicos de días anteriores (temperaturas máx/mín): se obtendrán más adelante desde una API, probablemente al construir modelos de predicción; no se añade ninguna columna por ahora (`registros` y `respuestas` ya admiten datos nuevos sin cambiar la base de datos).

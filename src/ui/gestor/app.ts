@@ -13,6 +13,7 @@ import { pedirDestinoMedicion } from './guardarMedicion';
 import { montarHudMapa } from './hudMapa';
 import { montarEdicionFicha } from './edicionFicha';
 import { montarRegistrosMapa } from './registrosMapa';
+import { montarControlesWeb } from './controlesWeb';
 
 // Estructura de escritorio: barra con pestañas, herramientas, Capas | Filtros, ajustes y usuario, y paneles laterales
 const escritorio = montarEscritorio();
@@ -24,7 +25,11 @@ const hud = montarHudMapa();
 
 let medicion: HerramientaMedir | null = null; // se crea cuando existe el mapa
 // Herramienta «Medir» de la barra: alterna la medición
-escritorio.herramientas.botonMedir.addEventListener('click', () => (medicion?.activa ? medicion.detener() : medicion?.iniciar()));
+escritorio.herramientas.botonMedir.addEventListener('click', () => {
+  if (medicion?.activa) return medicion.detener();
+  controles.herramienta.detener(); // una herramienta de dibujo a la vez
+  medicion?.iniciar();
+});
 
 const app = crearMapa(document.getElementById('mapa')!);
 // Registros de la nube: chinchetas en el mapa y, en el panel de Filtros, la lista y la ficha de cada uno
@@ -35,6 +40,11 @@ window.addEventListener('spcam:ver-en-datos', () => escritorio.mostrar('datos'))
 window.addEventListener('spcam:abrir-registro', (ev) => {
   escritorio.mostrar('mapa');
   registrosMapa.abrirRegistro((ev as CustomEvent<string>).detail);
+});
+// «Ver en el mapa» un control desde la pestaña Datos
+window.addEventListener('spcam:ver-control', (ev) => {
+  escritorio.mostrar('mapa');
+  controles.irA((ev as CustomEvent<string>).detail);
 });
 // Editar una ficha: se muestra en el mapa (con sus áreas) y se abre el editor encima
 const edicion = montarEdicionFicha(app);
@@ -54,11 +64,26 @@ medicion = montarMedicion({
   alGuardar: pedirDestinoMedicion,
   alCambiar: (activa) => escritorio.herramientas.marcarMedir(activa),
 });
+// Herramienta «Control»: unir puntos en un polígono de control (dibuja el contorno; los puntos de dentro quedan unidos)
+const controles = montarControlesWeb({
+  app,
+  registros: () => registrosMapa.visibles(),
+  opciones: () => registrosMapa.opciones(),
+  alCambiar: (activa) => escritorio.herramientas.marcarControl(activa),
+});
+escritorio.herramientas.botonControl.addEventListener('click', () => {
+  if (controles.herramienta.activa) controles.herramienta.detener();
+  else {
+    medicion?.detener(); // una herramienta de dibujo a la vez
+    controles.herramienta.iniciar();
+  }
+});
 // Herramienta «Zoom a caja» (un solo uso): se puede usar en mitad de una medición sin perder los puntos
 const zoomCaja = montarZoomCaja({ mapa: app.map, alCambiar: (activa) => escritorio.herramientas.marcarZoomCaja(activa) });
 escritorio.herramientas.botonZoomCaja.addEventListener('click', () => (zoomCaja.activa ? zoomCaja.detener() : zoomCaja.iniciar()));
 escritorio.alSalirDelMapa(() => {
   medicion?.detener();
+  controles.herramienta.detener();
   zoomCaja.detener();
 });
 

@@ -1,9 +1,9 @@
 import { mostrarAviso } from './aviso';
-import { iconoInfo, iconoMira, iconoRegla } from './iconos';
+import { iconoControl, iconoInfo, iconoMira, iconoRegla } from './iconos';
 import { crearPopover, type Anclaje } from './superficies';
 
 export interface Herramienta {
-  id: 'medir' | 'consulta' | 'xyz';
+  id: 'medir' | 'consulta' | 'xyz' | 'control';
   texto: string;
 }
 
@@ -21,6 +21,7 @@ export function montarPanelHerramientas(opts: {
   rejilla.className = 'herramientas-grid';
   const def: (Herramienta & { icono: string; color: string })[] = [
     { id: 'medir', texto: 'Medir', icono: iconoRegla(16), color: 'var(--acento-tinta)' },
+    { id: 'control', texto: 'Unir puntos', icono: iconoControl(16), color: 'var(--ambar-vivo)' },
     { id: 'consulta', texto: 'Consulta', icono: iconoInfo(16), color: 'var(--cielo)' },
     { id: 'xyz', texto: 'Ir a XYZ', icono: iconoMira(16), color: 'var(--ambar-vivo)' },
   ];

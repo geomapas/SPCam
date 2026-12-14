@@ -1,0 +1,130 @@
+import { controlesDisponibles, crearControlNube, deshacerControlNube, listarControles } from '@/data/api/controlesApi';
+import type { ResumenRegistro, OpcionesFiltro } from '@/data/api/lecturaApi';
+import type { ControlNube, PuntoUnible } from '@/domain/controles/tipos';
+import { nuevoUid, textoAPoligono } from '@/domain/formularios';
+import { etiquetaRegistro } from '@/domain/formularios/detalle';
+import { mostrarAviso } from '@/ui/shared/aviso';
+import { montarCapaControles } from '@/ui/shared/capaControles';
+import { pedirDatosControl } from '@/ui/shared/confirmarControl';
+import { montarControl, type HerramientaControl } from '@/ui/shared/herramientaControl';
+import type { MapaApp } from '@/ui/shared/mapa';
+import { abrirModal } from '@/ui/shared/modal';
+import { resumenEnUnaLinea, tablaEspecies } from './resumenControl';
+
+/**
+ * Controles (polígonos) en la web del gestor: herramienta «Control» de la barra, polígonos sobre el mapa y, al pulsar uno, su resumen
+ * (densidad por especie) con «Deshacer unión». Se hace en línea: crear o deshacer llama a la API y avisa a las demás vistas
+ * con «spcam:controles-cambiados».
+ */
+export function montarControlesWeb(opts: {
+  app: MapaApp;
+  /** Los registros que se ven ahora en el mapa (con los filtros puestos). */
+  registros: () => ResumenRegistro[];
+  opciones: () => OpcionesFiltro;
+  alCambiar: (activa: boolean) => void;
+}): { herramienta: HerramientaControl; recargar(): Promise<void>; irA(id: string): void } {
+  const { app } = opts;
+  let controles: ControlNube[] = [];
+
+  const etiquetaEspecie = (codigo: string): string => opts.opciones().especies.find((e) => e.clave === `especie:${codigo}`)?.etiqueta ?? codigo;
+
+  const capa = montarCapaControles({ mapa: app.map, alPulsar: (id) => abrirControl(id) });
+
+  function pintar(): void {
+    capa.pintar(
+      controles.flatMap((c) => {
+        const v = textoAPoligono(JSON.stringify(c.geometria));
+        return v ? [{ id: c.id, rotulo: c.nombre ?? 'Control', vertices: v, detalle: resumenEnUnaLinea(c) }] : [];
+      }),
+    );
+  }
+
+  async function recargar(): Promise<void> {
+    if (!controlesDisponibles) return;
+    try {
+      controles = await listarControles();
+      pintar();
+    } catch {
+      /* sin conexión o sin permiso: el mapa sigue sin polígonos */
+    }
+  }
+
+  function abrirControl(id: string): void {
+    const c = controles.find((x) => x.id === id);
+    if (!c) return;
+    const cont = document.createElement('div');
+    cont.className = 'control-detalle';
+    const p = (t: string): HTMLElement => Object.assign(document.createElement('p'), { className: 'nota', textContent: t });
+    cont.append(
+      p(`${resumenEnUnaLinea(c)}. Creado por ${c.creado_por_nombre} el ${new Date(c.creado_en).toLocaleDateString('es-ES')}.`),
+      tablaEspecies(c.resumen, etiquetaEspecie),
+    );
+    if (c.resumen.otros_grupos.length > 0) cont.append(p(`Otras especies observadas en algún punto: ${c.resumen.otros_grupos.join(', ')}.`));
+    if (c.parcial) cont.append(p('Este control tiene puntos de otros técnicos que no ves: el resumen solo cuenta los tuyos.'));
+    abrirModal({
+      etiqueta: 'Control',
+      titulo: c.nombre ?? 'Control',
+      contenido: cont,
+      botones: [
+        { texto: 'Cerrar', clase: 'suave' },
+        {
+          texto: 'Deshacer unión',
+          clase: 'coral',
+          alPulsar: async (cerrar) => {
+            try {
+              await deshacerControlNube(id);
+              mostrarAviso('Unión deshecha: los puntos vuelven a estar sueltos.');
+              cerrar();
+              await recargar();
+              window.dispatchEvent(new CustomEvent('spcam:controles-cambiados'));
+            } catch (e) {
+              mostrarAviso(e instanceof Error ? e.message : 'No se pudo deshacer.', 'error');
+            }
+          },
+        },
+      ],
+    });
+  }
+
+  const puntos = async (): Promise<PuntoUnible[]> => {
+    await recargar(); // el estado de cada punto debe ser el de ahora
+    const enControl = new Set(controles.flatMap((c) => c.registros));
+    return opts
+      .registros()
+      .filter((r) => r.lat !== null && r.lon !== null)
+      .map((r) => ({
+        id: r.id,
+        lat: r.lat as number,
+        lon: r.lon as number,
+        etiqueta: etiquetaRegistro(r),
+        fecha: Date.parse(r.fecha_hora),
+        estado: enControl.has(r.id) ? 'EN_CONTROL' : r.estado === 'BORRADOR' ? 'NO_ENVIABLE' : 'LIBRE',
+      }));
+  };
+
+  const herramienta = montarControl({
+    app,
+    puntos,
+    valorEnBarra: true,
+    alCambiar: opts.alCambiar,
+    alGuardar: async (contorno) => {
+      const r = await pedirDatosControl(contorno);
+      if (!r) return false;
+      try {
+        await crearControlNube(nuevoUid(), { nombre: r.nombre, geometria: JSON.parse(contorno.geometria) as unknown, registros: r.ids });
+      } catch (e) {
+        mostrarAviso(e instanceof Error ? e.message : 'No se pudo crear el control.', 'error');
+        return false; // el contorno sigue abierto para reintentar
+      }
+      mostrarAviso(`Control creado con ${r.ids.length} puntos.`);
+      await recargar();
+      window.dispatchEvent(new CustomEvent('spcam:controles-cambiados'));
+      return true;
+    },
+  });
+
+  window.addEventListener('spcam:registros-cambiados', () => void recargar());
+  window.addEventListener('spcam:controles-cambiados', () => void recargar());
+  void recargar();
+  return { herramienta, recargar, irA: (id) => capa.irA(id) };
+}

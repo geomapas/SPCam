@@ -46,7 +46,7 @@ export function montarRegistrosMapa(opts: {
   panel: PanelLateral;
   detalle: PanelLateral;
   fijarFiltrosActivos: (n: number) => void;
-}): { abrirRegistro(id: string): void } {
+}): { abrirRegistro(id: string): void; visibles(): ResumenRegistro[]; opciones(): OpcionesFiltro } {
   const { app, panel, detalle } = opts;
   const mapa = app.map;
 
@@ -345,5 +345,5 @@ export function montarRegistrosMapa(opts: {
       if (seleccion) void seleccionar(seleccion.id); // la ficha que se está mirando se vuelve a leer (puede haberse editado)
     });
   });
-  return { abrirRegistro: (id) => void seleccionar(id) };
+  return { abrirRegistro: (id) => void seleccionar(id), visibles, opciones: () => opciones };
 }

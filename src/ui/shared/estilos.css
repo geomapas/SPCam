@@ -803,3 +803,12 @@ button.fila { width: 100%; text-align: left; }
 .btn-icono.activo { color: var(--acento); }
 .login-campo { display: flex; flex-direction: column; gap: 6px; }
 .login-campo .campo-texto { min-height: var(--tap); }
+
+/* ── Controles: unir puntos en un polígono de control (herramientaControl.ts, confirmarControl.ts, vistaDatos.ts) ── */
+body.uniendo-control .leaflet-marker-icon { pointer-events: none !important; } /* mientras se dibuja el contorno, tocar una chincheta no abre su ficha */
+.control-confirmar { display: flex; flex-direction: column; gap: 12px; }
+.control-campo { display: flex; flex-direction: column; gap: 6px; }
+.control-lista { max-height: 220px; overflow-y: auto; border: 1px solid var(--linea); border-radius: var(--r-xl); padding: 4px 12px; background: var(--hoja); }
+.control-detalle { display: flex; flex-direction: column; gap: 12px; max-width: 100%; overflow-x: auto; }
+.datos-controles { display: flex; flex-direction: column; gap: 8px; margin-top: 24px; }
+.g-subtitulo { margin: 0; font-size: 14px; font-weight: 600; color: var(--texto); }

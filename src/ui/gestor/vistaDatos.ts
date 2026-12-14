@@ -3,12 +3,15 @@ import { describirRespuestas, especiesObservadas, etiquetaRegistro, type FilaEsp
 import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoBaseDatos, iconoCheck, iconoFlechaDer, iconoLapiz, iconoDescargar, iconoMira, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
+import { controlesDisponibles, deshacerControlNube, listarControles } from '@/data/api/controlesApi';
+import type { ControlNube } from '@/domain/controles/tipos';
 import { copiarFiltros, crearBarraFiltros, crearFiltros, cumpleFiltros, type FiltrosRegistros } from './filtrosRegistros';
+import { densidad, numero, resumenEnUnaLinea, tablaEspecies } from './resumenControl';
 import { estadoVacio } from './vacio';
 import type { OpcionesFiltro } from '@/data/api/lecturaApi';
 
 type Estado = ResumenRegistro['estado'];
-type Columna = 'punto' | 'fecha' | 'tecnico' | 'estado' | 'observado' | 'fotos' | 'enviada';
+type Columna = 'punto' | 'fecha' | 'tecnico' | 'estado' | 'control' | 'observado' | 'fotos' | 'enviada';
 
 const ESTADOS: { id: Estado; texto: string; clase: string }[] = [
   { id: 'BORRADOR', texto: 'Borrador', clase: 'borrador' },
@@ -22,6 +25,7 @@ const COLUMNAS: { id: Columna; texto: string; numerica?: boolean }[] = [
   { id: 'fecha', texto: 'Fecha' },
   { id: 'tecnico', texto: 'Técnico' },
   { id: 'estado', texto: 'Estado' },
+  { id: 'control', texto: 'Control' },
   { id: 'observado', texto: 'Observado' },
   { id: 'fotos', texto: 'Fotos', numerica: true },
   { id: 'enviada', texto: 'Enviada' },
@@ -44,12 +48,13 @@ const GRUPOS: Record<string, string> = {
 const nombreGrupo = (c: string): string => GRUPOS[c] ?? c.charAt(0) + c.slice(1).toLowerCase();
 
 /** Valor de ordenación de una columna. */
-function clave(r: ResumenRegistro, c: Columna): string | number {
+function clave(r: ResumenRegistro, c: Columna, nombreControl: (id: string) => string): string | number {
   switch (c) {
     case 'punto': return etiquetaRegistro(r).toLowerCase();
     case 'fecha': return r.fecha_hora;
     case 'tecnico': return r.tecnico_nombre.toLowerCase();
     case 'estado': return ESTADOS.findIndex((e) => e.id === r.estado);
+    case 'control': return nombreControl(r.id).toLowerCase();
     case 'observado': return r.grupos.length;
     case 'fotos': return r.fotos;
     case 'enviada': return r.enviado_en ?? '';
@@ -66,10 +71,10 @@ const celdaCsv = (v: string | number | null): string => {
 const fechaExcel = (iso: string): string => new Date(iso).toLocaleString('es-ES');
 
 /** CSV para Excel en español: separador «;», decimales con coma y BOM para que reconozca las tildes. */
-export function aCsv(lista: ResumenRegistro[]): string {
-  const cab = ['Punto', 'Fecha y hora', 'Técnico', 'Estado', 'Grupos observados', 'Formulario', 'Versión', 'Latitud', 'Longitud', 'Fotos', 'Enviada', 'Id'];
+export function aCsv(lista: ResumenRegistro[], nombreControl: (id: string) => string = () => ''): string {
+  const cab = ['Punto', 'Fecha y hora', 'Técnico', 'Estado', 'Control', 'Grupos observados', 'Formulario', 'Versión', 'Latitud', 'Longitud', 'Fotos', 'Enviada', 'Id'];
   const filas = lista.map((r) => [
-    etiquetaRegistro(r), fechaExcel(r.fecha_hora), r.tecnico_nombre, TEXTO_ESTADO[r.estado].texto, r.grupos.map(nombreGrupo).join(', '), r.id_formulario, r.version,
+    etiquetaRegistro(r), fechaExcel(r.fecha_hora), r.tecnico_nombre, TEXTO_ESTADO[r.estado].texto, nombreControl(r.id), r.grupos.map(nombreGrupo).join(', '), r.id_formulario, r.version,
     r.lat, r.lon, r.fotos, r.enviado_en ? fechaExcel(r.enviado_en) : '', r.id,
   ]);
   return '﻿' + [cab, ...filas].map((f) => f.map(celdaCsv).join(';')).join('\r\n');
@@ -98,6 +103,11 @@ export function montarVistaDatos(): HTMLElement {
   document.body.append(vista);
 
   let registros: ResumenRegistro[] = [];
+  /** Polígonos de control vigentes y, por registro, el control al que pertenece. */
+  let controles: ControlNube[] = [];
+  let controlDe = new Map<string, ControlNube>();
+  const abiertosControl = new Set<string>();
+  const nombreControl = (id: string): string => (controlDe.get(id) ? controlDe.get(id)!.nombre ?? 'Control' : '');
   let cargando = false;
   let cargado = false;
   let error: string | null = null;
@@ -114,8 +124,8 @@ export function montarVistaDatos(): HTMLElement {
     const lista = registros.filter((r) => cumpleFiltros(r, filtros) && (!t || `${etiquetaRegistro(r)} ${r.tecnico_nombre} ${r.nombre_punto ?? ''}`.toLowerCase().includes(t)));
     const dir = orden.asc ? 1 : -1;
     return lista.sort((a, b) => {
-      const x = clave(a, orden.col);
-      const y = clave(b, orden.col);
+      const x = clave(a, orden.col, nombreControl);
+      const y = clave(b, orden.col, nombreControl);
       return (x < y ? -1 : x > y ? 1 : 0) * dir;
     });
   };
@@ -130,6 +140,12 @@ export function montarVistaDatos(): HTMLElement {
       registros = r.registros;
       opciones = r.opciones;
       especies.clear(); // lo cargado puede haber cambiado
+      try {
+        controles = controlesDisponibles ? await listarControles() : [];
+      } catch {
+        controles = []; // sin permiso o sin conexión con los controles: la tabla de registros sigue funcionando
+      }
+      controlDe = new Map(controles.flatMap((c) => c.registros.map((id) => [id, c] as const)));
       cargado = true;
       if (manual) mostrarAviso(`${registros.length} registros cargados.`);
     } catch (e) {
@@ -189,7 +205,7 @@ export function montarVistaDatos(): HTMLElement {
   }
 
   function exportar(lista: ResumenRegistro[]): void {
-    const url = URL.createObjectURL(new Blob([aCsv(lista)], { type: 'text/csv;charset=utf-8' }));
+    const url = URL.createObjectURL(new Blob([aCsv(lista, nombreControl)], { type: 'text/csv;charset=utf-8' }));
     const a = el('a');
     a.href = url;
     const d = new Date();
@@ -381,7 +397,7 @@ export function montarVistaDatos(): HTMLElement {
           observado.append(el('span', 'nota', '—'));
         }
         const celdas: (string | HTMLElement)[] = [
-          etiquetaRegistro(r), fechaCorta(r.fecha_hora), r.tecnico_nombre, chip, observado,
+          etiquetaRegistro(r), fechaCorta(r.fecha_hora), r.tecnico_nombre, chip, nombreControl(r.id) || '—', observado,
           String(r.fotos), fechaCorta(r.enviado_en),
         ];
         celdas.forEach((v, i) => {
@@ -427,6 +443,107 @@ export function montarVistaDatos(): HTMLElement {
       envoltorio.append(tabla);
     }
     pintarTabla();
+    if (controles.length > 0) tarjeta.append(seccionControles());
+  }
+
+  // ── Polígonos de control ──
+  const etiquetaEspecie = (codigo: string): string => opciones.especies.find((e) => e.clave === `especie:${codigo}`)?.etiqueta ?? codigo;
+
+  /** CSV de los controles: una fila por control y especie (y una de totales), con la densidad calculada ahora. */
+  function controlesACsv(): string {
+    const cab = ['Control', 'Creado por', 'Puntos', 'Especie', 'Puntos con la especie', 'Individuos', 'Superficie (m²)', 'Densidad (ind/m²)', 'Id'];
+    const filas: Array<Array<string | number | null>> = [];
+    for (const c of controles) {
+      const r = c.resumen;
+      filas.push([c.nombre ?? 'Control', c.creado_por_nombre, r.puntos, '(total)', r.puntos, r.animales_total, r.superficie_m2, r.densidad_ind_m2, c.id]);
+      for (const e of r.especies) filas.push([c.nombre ?? 'Control', c.creado_por_nombre, r.puntos, etiquetaEspecie(e.especie), e.puntos, e.animales, e.superficie_m2, e.densidad_ind_m2, c.id]);
+    }
+    return '﻿' + [cab, ...filas].map((f) => f.map(celdaCsv).join(';')).join('\r\n');
+  }
+
+  function seccionControles(): HTMLElement {
+    const caja = el('section', 'datos-controles');
+    const cab = el('div', 'datos-acciones');
+    cab.append(el('h2', 'g-subtitulo', `Polígonos de control (${controles.length})`));
+    const exp = el('button', 'btn btn-suave btn-mini');
+    exp.type = 'button';
+    exp.insertAdjacentHTML('beforeend', iconoDescargar(14));
+    exp.append(el('span', undefined, 'Exportar controles CSV'));
+    exp.addEventListener('click', () => {
+      const url = URL.createObjectURL(new Blob([controlesACsv()], { type: 'text/csv;charset=utf-8' }));
+      const a = el('a');
+      a.href = url;
+      const d = new Date();
+      a.download = `poligonos de control ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.csv`;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+    });
+    cab.append(exp);
+    caja.append(cab, el('p', 'nota', 'Un polígono es un conjunto de puntos unidos. Densidad de una especie = individuos de la especie / superficie de los puntos donde aparece; la suma de las densidades por especie puede superar la total.'));
+
+    const marco = el('div', 'datos-tabla-marco');
+    const tabla = el('table', 'datos-tabla');
+    const fila0 = el('tr');
+    for (const [i, h] of ['Control', 'Creado por', 'Puntos', 'Individuos', 'Densidad total (ind/m²)'].entries()) {
+      const th = el('th', i >= 2 ? 'num' : undefined, h);
+      th.scope = 'col';
+      fila0.append(th);
+    }
+    fila0.append(el('th', undefined, ''));
+    const cabeza = el('thead');
+    cabeza.append(fila0);
+    tabla.append(cabeza);
+    const cuerpo = el('tbody');
+    for (const c of controles) {
+      const tr = el('tr');
+      const abierta = abiertosControl.has(c.id);
+      const nom = el('div', 'datos-observado');
+      const flecha = el('button', 'btn-icono datos-flecha');
+      flecha.type = 'button';
+      flecha.title = abierta ? 'Ocultar las especies' : 'Ver la densidad por especie';
+      flecha.setAttribute('aria-label', flecha.title);
+      flecha.setAttribute('aria-expanded', String(abierta));
+      flecha.innerHTML = iconoFlechaDer(14);
+      flecha.addEventListener('click', () => {
+        if (!abiertosControl.delete(c.id)) abiertosControl.add(c.id);
+        pintar();
+      });
+      nom.append(flecha, el('span', undefined, c.nombre ?? 'Control'));
+      [nom, c.creado_por_nombre, numero(c.resumen.puntos), numero(c.resumen.animales_total), densidad(c.resumen.densidad_ind_m2)].forEach((v, i) => {
+        const td = el('td', i >= 2 ? 'num' : undefined);
+        td.append(v);
+        tr.append(td);
+      });
+      const ac = el('td', 'datos-fila-acciones');
+      ac.append(
+        botonIcono('Ver en el mapa', iconoMira(16), () => window.dispatchEvent(new CustomEvent('spcam:ver-control', { detail: c.id }))),
+        botonIcono('Deshacer unión', iconoPapelera(16), () =>
+          confirmar('¿Deshacer esta unión?', `${c.nombre ?? 'El control'} dejará de existir y sus ${c.resumen.puntos} puntos volverán a estar sueltos. Los datos de los puntos no cambian.`, 'Deshacer unión', 'coral', async () => {
+            await deshacerControlNube(c.id);
+            mostrarAviso('Unión deshecha.');
+            window.dispatchEvent(new CustomEvent('spcam:controles-cambiados'));
+            await cargar();
+          }), 'peligro'),
+      );
+      tr.append(ac);
+      cuerpo.append(tr);
+      if (abierta) {
+        const det = el('tr', 'datos-detalle');
+        const td = el('td');
+        td.colSpan = 6;
+        const mini = el('div', 'datos-mini');
+        mini.append(el('p', 'nota', resumenEnUnaLinea(c) + (c.parcial ? ' (solo cuentan los puntos que ves)' : '')), tablaEspecies(c.resumen, etiquetaEspecie));
+        td.append(mini);
+        det.append(td);
+        cuerpo.append(det);
+      }
+    }
+    tabla.append(cuerpo);
+    marco.append(tabla);
+    caja.append(marco);
+    return caja;
   }
 
   // Carga al abrir la pestaña (y cuando el mapa avisa de cambios)
@@ -440,6 +557,9 @@ export function montarVistaDatos(): HTMLElement {
     if ((ev as CustomEvent<string>).detail === 'datos') void cargar();
   });
   window.addEventListener('spcam:registros-cambiados', () => {
+    if (!vista.hidden) void cargar();
+  });
+  window.addEventListener('spcam:controles-cambiados', () => {
     if (!vista.hidden) void cargar();
   });
   pintar();

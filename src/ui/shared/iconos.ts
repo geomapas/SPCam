@@ -55,3 +55,7 @@ export const iconoFlechaIzq = (s = 16) => ph('<path d="M165.66,202.34a8,8,0,0,1-
 export const iconoFlechaDer = (s = 16) => ph('<path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"/>', s);
 
 export const iconoReloj = (s = 16) => ph('<path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm64-88a8,8,0,0,1-8,8H128a8,8,0,0,1-8-8V72a8,8,0,0,1,16,0v48h48A8,8,0,0,1,192,128Z"/>', s);
+
+/** «Unir puntos en un control»: un contorno discontinuo con tres puntos dentro. */
+export const iconoControl = (s = 16): string =>
+  `<svg width="${s}" height="${s}" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M44 88l72-48 96 28 8 84-76 56-92-24z" stroke-dasharray="22 16"/><circle cx="96" cy="108" r="11" fill="currentColor"/><circle cx="150" cy="96" r="11" fill="currentColor"/><circle cx="128" cy="150" r="11" fill="currentColor"/></svg>`;

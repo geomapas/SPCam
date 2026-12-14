@@ -33,6 +33,8 @@ export const PERMISOS = [
   'editar_formularios',
   // App del técnico: fichas de muestreo (formularios asignados)
   'rellenar_formularios',
+  // Controles: unir puntos en un polígono de control (crear, ver, deshacer)
+  'fusionar_controles',
 ] as const;
 export type Permiso = (typeof PERMISOS)[number];
 
@@ -61,6 +63,7 @@ const TABLA: Record<Permiso, Record<Perfil, boolean>> = {
   asignar_formularios: { ...TODOS },
   editar_formularios: { ...TODOS },
   rellenar_formularios: { ...TODOS },
+  fusionar_controles: { ...TODOS },
 };
 
 // Hasta que exista el login, el perfil depende del destino de build.
