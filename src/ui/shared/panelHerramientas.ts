@@ -1,19 +1,20 @@
 import { mostrarAviso } from './aviso';
-import { iconoControl, iconoInfo, iconoMira, iconoRegla } from './iconos';
+import { hayNavegacion } from './herramientaNavegar';
+import { iconoControl, iconoInfo, iconoMira, iconoNavegar, iconoRegla } from './iconos';
 import { crearPopover, type Anclaje } from './superficies';
 
 export interface Herramienta {
-  id: 'medir' | 'consulta' | 'xyz' | 'control';
+  id: 'medir' | 'consulta' | 'xyz' | 'control' | 'navegar';
   texto: string;
 }
 
 /** Herramientas que se ofrecen en el móvil. «Consulta» e «Ir a XYZ» están definidas pero apagadas por ahora: para volver a ofrecerlas, añadir su id aquí. */
-const VISIBLES: ReadonlyArray<Herramienta['id']> = ['medir', 'control'];
+const VISIBLES: ReadonlyArray<Herramienta['id']> = ['medir', 'control', 'navegar'];
 /** Tamaño de los iconos (px): grandes, para que se distingan los dibujos con un vistazo. */
 const TAM_ICONO = 32;
 
 /**
- * Herramientas del mapa en el móvil (de momento «Medir» y «Unir puntos»). Para activar una, se pasa su `alPulsar` desde fuera.
+ * Herramientas del mapa en el móvil (de momento «Medir», «Unir puntos» y, solo en Android, «Ir con Google Maps»). Para activar una, se pasa su `alPulsar` desde fuera.
  */
 export function montarPanelHerramientas(opts: {
   boton: HTMLButtonElement;
@@ -26,11 +27,12 @@ export function montarPanelHerramientas(opts: {
   const def: (Herramienta & { icono: string; color: string })[] = [
     { id: 'medir', texto: 'Medir', icono: iconoRegla(TAM_ICONO), color: 'var(--acento-tinta)' },
     { id: 'control', texto: 'Unir puntos', icono: iconoControl(TAM_ICONO), color: 'var(--ambar-vivo)' },
+    { id: 'navegar', texto: 'Ir con Google Maps', icono: iconoNavegar(TAM_ICONO), color: 'var(--cielo)' },
     { id: 'consulta', texto: 'Consulta', icono: iconoInfo(TAM_ICONO), color: 'var(--cielo)' },
     { id: 'xyz', texto: 'Ir a XYZ', icono: iconoMira(TAM_ICONO), color: 'var(--ambar-vivo)' },
   ];
   const pop = crearPopover({ boton: opts.boton, zona: opts.anclado ? 'anclado' : 'dock', anclado: opts.anclado, alinear: opts.anclado ? 'inicio' : 'centro', etiqueta: 'Herramientas', contenido: rejilla, ancho: 'ancho-herramientas' });
-  for (const h of def.filter((x) => VISIBLES.includes(x.id))) {
+  for (const h of def.filter((x) => VISIBLES.includes(x.id) && (x.id !== 'navegar' || hayNavegacion()))) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'herramienta';

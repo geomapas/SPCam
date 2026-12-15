@@ -14,6 +14,7 @@ import { montarDock } from '@/ui/shared/dock';
 import { montarMedicion, type HerramientaMedir } from '@/ui/shared/herramientaMedir';
 import { crearMapa, Traza } from '@/ui/shared/mapa';
 import { montarPanelAjustes } from '@/ui/shared/panelAjustes';
+import { montarNavegar, type HerramientaNavegar } from '@/ui/shared/herramientaNavegar';
 import { montarPanelHerramientas } from '@/ui/shared/panelHerramientas';
 import { crearCapasSeguimiento } from '@/ui/gestor/capasSeguimiento';
 import { montarPanelCapas } from '@/ui/shared/panelCapas';
@@ -28,8 +29,26 @@ const { botonUsuario, botonUbicacion, botonTrack } = montarCabecera({ conTrack: 
 const dock = montarDock();
 montarPanelAjustes({ boton: dock.botonAjustes });
 let medicion: HerramientaMedir | null = null; // se crean cuando existe el mapa
-let unir: { iniciar(): void } | null = null;
-montarPanelHerramientas({ boton: dock.botonHerramientas, alPulsar: { medir: () => medicion?.iniciar(), control: () => unir?.iniciar() } });
+let unir: { iniciar(): void; detener(): void } | null = null;
+let navegar: HerramientaNavegar | null = null;
+montarPanelHerramientas({
+  boton: dock.botonHerramientas,
+  alPulsar: {
+    medir: () => {
+      navegar?.detener();
+      medicion?.iniciar();
+    },
+    control: () => {
+      navegar?.detener();
+      unir?.iniciar();
+    },
+    navegar: () => {
+      medicion?.detener(); // una sola herramienta a la vez
+      unir?.detener();
+      navegar?.iniciar();
+    },
+  },
+});
 montarPanelUsuario({
   boton: botonUsuario,
   motivoBloqueo: () =>
@@ -44,6 +63,7 @@ montarPanelFichas({ boton: dock.botonControl, mapa, gestor: fichas, suspenderCon
 unir = montarControlesMovil({ app, fichas }).herramienta;
 let proyectoActual: GestorProyecto | null = null;
 medicion = montarMedicion({ app, proyecto: () => proyectoActual });
+navegar = montarNavegar({ app });
 const trazaEnCurso = new Traza(mapa); // coral: el recorrido que se está grabando
 const trazaGuardada = new Traza(mapa, '#38bdf8'); // azul: un recorrido guardado que se consulta
 

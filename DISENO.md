@@ -129,3 +129,6 @@ Una herramienta más, como Medir: en el móvil, en Herramientas → **Unir punto
 
 ## Gestión · Formularios y técnicos
 - Tabla técnicos (filas) × formularios (columnas) con `.casilla`; cada casilla se guarda al momento y vuelve atrás con aviso de error si falla. Reutiliza `.datos-tarjeta` / `.datos-tabla`.
+
+## Herramienta «Ir con Google Maps» (solo Android)
+- Misma barra superior que Medir (`.medir-barra`, título «Navegar», solo botón cerrar). Al tocar el mapa: marca lima + popup (`.popup-navegar`: coordenadas en mono y botón de acento de 44 px «Ir a Google Maps»). Al pulsarlo se abre Google Maps y la herramienta se cierra (barra, marca, popup). Icono `iconoNavegar` (flecha sólida gruesa). Solo se ofrece con `hayNavegacion()`.
