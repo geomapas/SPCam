@@ -1,7 +1,7 @@
 import { app, type HttpRequest, type HttpResponseInit } from '@azure/functions';
 import { protegida } from '../auth/sesion';
 import { archivoDeFoto, detalleRegistro, listarRegistros } from '../domain/lectura';
-import { borrarRegistro, cambiarEstado, esUuid, guardarRegistro, MAX_BYTES_REGISTRO } from '../domain/registros';
+import { borrarRegistro, cambiarEstado, esUuid, guardarRegistro, historialRegistro, MAX_BYTES_REGISTRO, restaurarVersion } from '../domain/registros';
 
 const SIN_CACHE = { 'Cache-Control': 'no-store' };
 const fallo = (status: number, error: string): HttpResponseInit => ({ status, headers: SIN_CACHE, jsonBody: { error } });
@@ -139,5 +139,43 @@ app.http('registrosEstado', {
     const r = await cambiarEstado(ids.map((i) => i.toLowerCase()), estado, u, (m) => c.warn(m));
     if (r.tipo === 'prohibido') return fallo(403, 'prohibido');
     return { status: 200, headers: SIN_CACHE, jsonBody: { actualizados: r.actualizados } };
+  }),
+});
+
+/** GET /api/registros/{id}/historial — cambios del registro con cómo estaba antes de cada uno. Solo el gestor. */
+app.http('registrosHistorial', {
+  methods: ['GET'],
+  authLevel: 'anonymous',
+  route: 'registros/{id}/historial',
+  handler: protegida('ver_pestana_mapa', async (p, _c, u) => {
+    const id = p.params['id']?.toLowerCase();
+    if (!esUuid(id)) return fallo(400, 'peticion_no_valida');
+    const r = await historialRegistro(id, u);
+    if (r.tipo === 'prohibido') return fallo(403, 'prohibido');
+    return { status: 200, headers: SIN_CACHE, jsonBody: { entradas: r.entradas } };
+  }),
+});
+
+/** POST /api/registros/{id}/restaurar  { n } — vuelve a como estaba el registro antes del cambio n del histórico. Solo el gestor. */
+app.http('registrosRestaurar', {
+  methods: ['POST'],
+  authLevel: 'anonymous',
+  route: 'registros/{id}/restaurar',
+  handler: protegida('rellenar_formularios', async (p, c, u) => {
+    const id = p.params['id']?.toLowerCase();
+    const cuerpo = await cuerpoJson(p, 10_000);
+    const n = cuerpo && typeof cuerpo === 'object' ? (cuerpo as Record<string, unknown>)['n'] : undefined;
+    if (!esUuid(id) || typeof n !== 'number' || !Number.isInteger(n) || n < 1) return fallo(400, 'peticion_no_valida');
+    const r = await restaurarVersion(id, n, u, (m) => c.warn(m));
+    switch (r.tipo) {
+      case 'ok':
+        return { status: 200, headers: SIN_CACHE, jsonBody: { id, modificado: r.modificado } };
+      case 'invalido':
+        return fallo(400, 'peticion_no_valida');
+      case 'prohibido':
+        return fallo(403, 'prohibido');
+      case 'no_encontrada':
+        return fallo(404, 'no_encontrada');
+    }
   }),
 });

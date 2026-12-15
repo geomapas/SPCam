@@ -374,10 +374,25 @@ export function validarRegistro(
 
 // ───────────────────────── Guardado (todo o nada) ─────────────────────────
 /**
+ * Fragmento SQL: guarda en la variable `v` (nvarchar(max)) cómo está AHORA el registro @idr (cabecera, respuestas y fotos vivas)
+ * en JSON, con un orden fijo para poder comparar dos instantáneas. Sirve para el histórico (tabla SPCMTHISTO, db/016).
+ */
+export const sqlInstantanea = (v: string): string => `
+SET ${v} = (SELECT r.id_formulario, r.version, r.nombre_punto, r.tecnico_email, r.fecha_hora, r.lat, r.lon, r.altitud_m, r.precision_m, r.estado,
+    JSON_QUERY((SELECT id_respuesta AS id, pregunta, fila, valor_opcion, valor_numero, valor_texto, valor_fecha
+                  FROM dbo.SPCMTRESPU WHERE id_registro = r.id_registro AND eliminado_en IS NULL
+                 ORDER BY pregunta, fila, valor_opcion, id_respuesta FOR JSON PATH)) AS respuestas,
+    JSON_QUERY((SELECT id_foto AS id, pregunta, fila, fecha_hora, lat, lon, orientacion_grados
+                  FROM dbo.SPCMTFOTOS WHERE id_registro = r.id_registro AND eliminado_en IS NULL
+                 ORDER BY id_foto FOR JSON PATH)) AS fotos
+  FROM dbo.SPCMTREGIS r WHERE r.id_registro = @idr FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);`;
+
+/**
  * Un solo lote SQL en una transacción: registro + respuestas + fotos, o nada. Es idempotente por UUID:
  * reenviar el mismo registro actualiza en vez de duplicar. Lo que ya no viene en el envío se marca con
  * `eliminado_en` (no se borra). Errores de negocio con THROW: 50403 prohibido, 50404 no existe, 50400/50409 conflicto.
- * Parámetros: @id, @email, @gestor (bit), @reg, @resp, @fotos (JSON). Si cambia este texto, regenerar db/pruebas/.
+ * Parámetros: @id, @email, @gestor (bit), @accion (EDITADO | RESTAURADO), @detalle, @registrar (bit: solo las ediciones desde la web dejan histórico), @reg, @resp, @fotos (JSON).
+ * Si el registro ya existía y el envío cambia algo, deja una fila en el histórico (SPCMTHISTO) con cómo estaba antes. Si cambia este texto, regenerar db/pruebas/.
  */
 export const LOTE_GUARDAR_REGISTRO = `
 SET XACT_ABORT ON;
@@ -390,6 +405,7 @@ SELECT @idf = idf, @ver = ver, @punto = punto, @fecha = fecha, @lat = lat, @lon 
 BEGIN TRANSACTION;
 
 DECLARE @tecnico nvarchar(320), @estadoPrevio nvarchar(10), @idfPrevio nvarchar(50), @verPrevia int, @borrado datetime2(3);
+DECLARE @antes nvarchar(max) = NULL, @despues nvarchar(max) = NULL;
 SELECT @tecnico = tecnico_email, @estadoPrevio = estado, @idfPrevio = id_formulario, @verPrevia = version, @borrado = eliminado_en
   FROM dbo.SPCMTREGIS WITH (UPDLOCK, HOLDLOCK) WHERE id_registro = @idr;
 
@@ -398,6 +414,10 @@ BEGIN
   IF @borrado IS NOT NULL THROW 50404, N'no_encontrada', 1;
   IF @gestor = 0 AND (@tecnico <> @email OR @estadoPrevio = N'VALIDADO') THROW 50403, N'prohibido', 1;
   IF @idfPrevio <> @idf OR @verPrevia <> @ver THROW 50400, N'formulario_distinto', 1;
+  IF @registrar = 1
+  BEGIN
+${sqlInstantanea('@antes')}
+  END;
   UPDATE dbo.SPCMTREGIS
      SET nombre_punto = @punto, fecha_hora = @fecha, lat = @lat, lon = @lon, altitud_m = @alt, precision_m = @prec,
          estado = @est, modificado_en = SYSUTCDATETIME(), enviado_en = SYSUTCDATETIME()
@@ -443,6 +463,14 @@ WHEN MATCHED THEN UPDATE SET pregunta = s.pregunta, fila = s.fila, ruta_almacena
 WHEN NOT MATCHED THEN INSERT (id_foto, id_registro, pregunta, fila, ruta_almacenamiento, fecha_hora, lat, lon, orientacion_grados)
      VALUES (s.id, @idr, s.pregunta, s.fila, s.ruta, s.fecha_hora, s.lat, s.lon, s.rumbo);
 
+-- Histórico: solo ediciones hechas desde la web (@registrar) sobre un registro existente que cambian algo
+IF @antes IS NOT NULL
+BEGIN
+${sqlInstantanea('@despues')}
+  IF @antes <> ISNULL(@despues, N'')
+    INSERT INTO dbo.SPCMTHISTO (id_registro, accion, usuario_email, detalle, instantanea) VALUES (@idr, @accion, @email, @detalle, @antes);
+END;
+
 COMMIT TRANSACTION;
 SELECT modificado_en FROM dbo.SPCMTREGIS WHERE id_registro = @idr;
 `;
@@ -458,6 +486,14 @@ function numeroError(e: unknown): number | undefined {
   return typeof n === 'number' ? n : undefined;
 }
 
+/** Opciones internas de un guardado: restaurar una versión del histórico usa `accion`, `detalle` y `fotosBorradasOk`. */
+export interface OpcionesGuardado {
+  accion?: 'EDITADO' | 'RESTAURADO';
+  detalle?: string;
+  /** Al restaurar una versión anterior también valen las fotos quitadas después (el archivo sigue en Storage). */
+  fotosBorradasOk?: boolean;
+}
+
 /**
  * Guarda un registro completo (respuestas + fotos). Orden: validar todo → comprobar permisos → subir las fotos
  * (misma ruta por foto: reintentar no duplica) → una sola transacción SQL. Si algo falla antes del SQL no queda nada
@@ -468,6 +504,7 @@ export async function guardarRegistro(
   usuario: UsuarioActual,
   cuerpo: unknown,
   log: (mensaje: string) => void,
+  opciones: OpcionesGuardado = {},
 ): Promise<ResultadoGuardado> {
   const cab = leerCabecera(cuerpo);
   if (!cab) {
@@ -519,8 +556,9 @@ export async function guardarRegistro(
     previo
       ? (
           await consultar<{ id_foto: string }>(
-            `SELECT id_foto FROM dbo.SPCMTFOTOS WHERE id_registro = @id AND eliminado_en IS NULL`,
-            { id },
+            // al restaurar una versión anterior también valen las fotos quitadas después (el archivo sigue en Storage)
+            `SELECT id_foto FROM dbo.SPCMTFOTOS WHERE id_registro = @id AND (eliminado_en IS NULL OR @borradas = 1)`,
+            { id, borradas: Boolean(opciones.fotosBorradasOk) },
           )
         ).map((f) => String(f.id_foto).toLowerCase())
       : [],
@@ -553,6 +591,9 @@ export async function guardarRegistro(
       id,
       email: usuario.email,
       gestor,
+      registrar: gestor && (opciones.accion === 'RESTAURADO' || (cuerpo as Record<string, unknown>)['origen'] === 'web'),
+      accion: opciones.accion ?? 'EDITADO',
+      detalle: opciones.detalle ?? null,
       reg: new TextoLargo(JSON.stringify(entrada.reg)),
       resp: new TextoLargo(JSON.stringify(entrada.respuestas)),
       fotos: new TextoLargo(JSON.stringify(entrada.fotos.map((f) => f.fila))),
@@ -603,12 +644,19 @@ export async function borrarRegistro(id: string, usuario: UsuarioActual, log: (m
   }
   await consultar(
     `SET XACT_ABORT ON;
+     DECLARE @idr uniqueidentifier = CAST(@id AS uniqueidentifier);
+     DECLARE @antes nvarchar(max) = NULL;
      BEGIN TRANSACTION;
-     UPDATE dbo.SPCMTREGIS SET eliminado_en = SYSUTCDATETIME(), modificado_en = SYSUTCDATETIME() WHERE id_registro = @id AND eliminado_en IS NULL;
-     UPDATE dbo.SPCMTRESPU SET eliminado_en = SYSUTCDATETIME() WHERE id_registro = @id AND eliminado_en IS NULL;
-     UPDATE dbo.SPCMTFOTOS SET eliminado_en = SYSUTCDATETIME() WHERE id_registro = @id AND eliminado_en IS NULL;
+     IF EXISTS (SELECT 1 FROM dbo.SPCMTREGIS WHERE id_registro = @idr AND eliminado_en IS NULL)
+     BEGIN
+${sqlInstantanea('@antes')}
+       INSERT INTO dbo.SPCMTHISTO (id_registro, accion, usuario_email, instantanea) VALUES (@idr, N'BORRADO', @email, @antes);
+     END;
+     UPDATE dbo.SPCMTREGIS SET eliminado_en = SYSUTCDATETIME(), modificado_en = SYSUTCDATETIME() WHERE id_registro = @idr AND eliminado_en IS NULL;
+     UPDATE dbo.SPCMTRESPU SET eliminado_en = SYSUTCDATETIME() WHERE id_registro = @idr AND eliminado_en IS NULL;
+     UPDATE dbo.SPCMTFOTOS SET eliminado_en = SYSUTCDATETIME() WHERE id_registro = @idr AND eliminado_en IS NULL;
      COMMIT TRANSACTION;`,
-    { id },
+    { id, email: usuario.email },
   );
   log(`Registro borrado: ${id} por ${usuario.email}`);
   return { tipo: 'ok' };
@@ -630,12 +678,158 @@ export async function cambiarEstado(
   }
   const desde = estado === 'VALIDADO' ? 'COMPLETO' : 'VALIDADO';
   const filas = await consultar<{ n: number }>(
-    `UPDATE dbo.SPCMTREGIS SET estado = @hasta, modificado_en = SYSUTCDATETIME()
-     WHERE eliminado_en IS NULL AND estado = @desde AND id_registro IN (SELECT CAST([value] AS uniqueidentifier) FROM OPENJSON(@ids));
-     SELECT @@ROWCOUNT AS n;`,
-    { ids: JSON.stringify(ids), desde, hasta: estado },
+    `SET XACT_ABORT ON;
+     BEGIN TRANSACTION;
+     INSERT INTO dbo.SPCMTHISTO (id_registro, accion, usuario_email, detalle)
+       SELECT id_registro, @accion, @email, @desde + N' → ' + @hasta FROM dbo.SPCMTREGIS
+        WHERE eliminado_en IS NULL AND estado = @desde AND id_registro IN (SELECT CAST([value] AS uniqueidentifier) FROM OPENJSON(@ids));
+     UPDATE dbo.SPCMTREGIS SET estado = @hasta, modificado_en = SYSUTCDATETIME()
+      WHERE eliminado_en IS NULL AND estado = @desde AND id_registro IN (SELECT CAST([value] AS uniqueidentifier) FROM OPENJSON(@ids));
+     DECLARE @n int = @@ROWCOUNT;
+     COMMIT TRANSACTION;
+     SELECT @n AS n;`,
+    { ids: JSON.stringify(ids), desde, hasta: estado, email: usuario.email, accion: estado === 'VALIDADO' ? 'VALIDADO' : 'REABIERTO' },
   );
   const n = filas[0]?.n ?? 0;
   log(`Estado ${desde} → ${estado}: ${n} registros por ${usuario.email}`);
   return { tipo: 'ok', actualizados: n };
+}
+
+// ───────────────────────── Histórico y restauración (solo el gestor) ─────────────────────────
+const MAX_HISTORIAL = 100;
+
+/** Cómo estaba un registro en el momento de guardar la instantánea (el JSON de `sqlInstantanea`). */
+export interface Instantanea {
+  id_formulario: string;
+  version: number;
+  nombre_punto?: string | null;
+  tecnico_email?: string;
+  fecha_hora: string;
+  lat?: number | null;
+  lon?: number | null;
+  altitud_m?: number | null;
+  precision_m?: number | null;
+  estado: string;
+  respuestas?: Array<{
+    id: string;
+    pregunta: string;
+    fila?: number | null;
+    valor_opcion?: string | null;
+    valor_numero?: number | null;
+    valor_texto?: string | null;
+    valor_fecha?: string | null;
+  }>;
+  fotos?: Array<{
+    id: string;
+    pregunta?: string | null;
+    fila?: number | null;
+    fecha_hora?: string | null;
+    lat?: number | null;
+    lon?: number | null;
+    orientacion_grados?: number | null;
+  }>;
+}
+
+export interface EntradaHistorial {
+  n: number;
+  accion: string;
+  usuario: string;
+  en: string;
+  detalle: string | null;
+  instantanea: Instantanea | null;
+}
+
+function leerInstantanea(t: string | null): Instantanea | null {
+  if (!t) return null;
+  try {
+    const o: unknown = JSON.parse(t);
+    return o && typeof o === 'object' ? (o as Instantanea) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Histórico de un registro (solo el gestor), lo más reciente primero. Sigue funcionando aunque el registro esté borrado. */
+export async function historialRegistro(
+  id: string,
+  usuario: UsuarioActual,
+): Promise<{ tipo: 'prohibido' } | { tipo: 'ok'; entradas: EntradaHistorial[] }> {
+  if (!esGestor(usuario)) return { tipo: 'prohibido' };
+  const filas = await consultar<{
+    id_historial: number | string;
+    accion: string;
+    usuario_email: string;
+    usuario_nombre: string | null;
+    en: Date;
+    detalle: string | null;
+    instantanea: string | null;
+  }>(
+    `SELECT TOP (${MAX_HISTORIAL}) h.id_historial, h.accion, h.usuario_email, un.nombre AS usuario_nombre, h.en, h.detalle, h.instantanea
+       FROM dbo.SPCMTHISTO h LEFT JOIN dbo.usuarios un ON un.email = h.usuario_email
+      WHERE h.id_registro = @id ORDER BY h.id_historial DESC`,
+    { id },
+  );
+  return {
+    tipo: 'ok',
+    entradas: filas.map((f) => ({
+      n: Number(f.id_historial),
+      accion: f.accion,
+      usuario: f.usuario_nombre ?? f.usuario_email,
+      en: new Date(f.en).toISOString(),
+      detalle: f.detalle,
+      instantanea: leerInstantanea(f.instantanea),
+    })),
+  };
+}
+
+const sinZ = <T extends string | null | undefined>(t: T): T | string => (typeof t === 'string' && !/[zZ]|[+-]\d\d:?\d\d$/.test(t) ? `${t}Z` : t);
+
+/** Convierte una instantánea guardada en el cuerpo de un PUT (las fechas de SQL llevan UTC sin «Z»). */
+export function cuerpoDesdeInstantanea(i: Instantanea): Record<string, unknown> {
+  return {
+    id_formulario: i.id_formulario,
+    version: i.version,
+    nombre_punto: i.nombre_punto ?? null,
+    fecha_hora: sinZ(i.fecha_hora),
+    lat: i.lat ?? null,
+    lon: i.lon ?? null,
+    altitud_m: i.altitud_m ?? null,
+    precision_m: i.precision_m ?? null,
+    estado: i.estado,
+    respuestas: (i.respuestas ?? []).map((r) => ({
+      id: r.id,
+      pregunta: r.pregunta,
+      fila: r.fila ?? null,
+      valor: r.valor_opcion ?? r.valor_numero ?? r.valor_texto ?? sinZ(r.valor_fecha) ?? null,
+    })),
+    fotos: (i.fotos ?? []).map((f) => ({
+      id: f.id,
+      pregunta: f.pregunta ?? null,
+      fila: f.fila ?? null,
+      fecha_hora: sinZ(f.fecha_hora) ?? null,
+      lat: f.lat ?? null,
+      lon: f.lon ?? null,
+      orientacion_grados: f.orientacion_grados ?? null,
+    })),
+  };
+}
+
+/**
+ * Vuelve a como estaba un registro antes de un cambio del histórico (solo el gestor). Es un guardado normal (se valida igual) que
+ * a su vez queda en el histórico como RESTAURADO, así que restaurar también se puede deshacer.
+ */
+export async function restaurarVersion(id: string, n: number, usuario: UsuarioActual, log: (mensaje: string) => void): Promise<ResultadoGuardado> {
+  if (!esGestor(usuario)) return { tipo: 'prohibido' };
+  const filas = await consultar<{ instantanea: string | null }>(
+    `SELECT instantanea FROM dbo.SPCMTHISTO WHERE id_registro = @id AND id_historial = @n AND instantanea IS NOT NULL AND accion <> N'BORRADO'`,
+    { id, n },
+  );
+  const inst = leerInstantanea(filas[0]?.instantanea ?? null);
+  if (!inst) return { tipo: 'no_encontrada' };
+  log(`Restaurando ${id} a la versión previa al cambio ${n} (${usuario.email})`);
+  return guardarRegistro(id, usuario, cuerpoDesdeInstantanea(inst), log, {
+    accion: 'RESTAURADO',
+    detalle: `Vuelve a como estaba antes del cambio ${n}`,
+    fotosBorradasOk: true,
+  });
 }
