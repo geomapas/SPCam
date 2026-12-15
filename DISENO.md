@@ -126,3 +126,6 @@ Una herramienta más, como Medir: en el móvil, en Herramientas → **Unir punto
 ## Herramientas e iconos
 - Iconos de herramientas más grandes y de trazo grueso: 24 px en la barra web, 32 px en el panel móvil (cuadrícula de botones en columna, mín. 92 px).
 - En el móvil solo se ofrecen **Medir** y **Unir puntos** (`VISIBLES` en `panelHerramientas.ts`; para reactivar otras, añadir su id).
+
+## Gestión · Formularios y técnicos
+- Tabla técnicos (filas) × formularios (columnas) con `.casilla`; cada casilla se guarda al momento y vuelve atrás con aviso de error si falla. Reutiliza `.datos-tarjeta` / `.datos-tabla`.

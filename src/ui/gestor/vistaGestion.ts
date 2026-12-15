@@ -1,6 +1,7 @@
 import { puede, type Permiso } from '@/domain/permisos';
 import { usuarioActual } from '@/domain/sesion';
 import { iconoEditorFichas, iconoFicha, iconoUsuarios } from '@/ui/shared/iconos';
+import { montarAsignacionesGestion } from './asignacionesGestion';
 import { montarUsuariosGestion } from './usuariosGestion';
 import { estadoVacio } from './vacio';
 
@@ -27,10 +28,10 @@ const SECCIONES: Seccion[] = [
   },
   {
     id: 'asignacion',
-    rotulo: 'Formularios asignados',
+    rotulo: 'Formularios y técnicos',
     icono: iconoFicha(16),
     permiso: 'asignar_formularios',
-    titulo: 'Formularios asignados',
+    titulo: 'Formularios y técnicos',
     texto: 'Aquí podrás elegir qué formularios tiene disponibles cada técnico.',
   },
   {
@@ -66,6 +67,7 @@ export function montarVistaGestion(): HTMLElement {
     cab.textContent = s.titulo;
     contenido.append(cab);
     if (s.id === 'roles') return montarUsuariosGestion(contenido, usuarioActual().email);
+    if (s.id === 'asignacion') return montarAsignacionesGestion(contenido);
     contenido.append(estadoVacio({ icono: s.icono.replace(/width="\d+"/, 'width="28"').replace(/height="\d+"/, 'height="28"'), titulo: 'Sin configurar todavía', texto: s.texto }));
   };
 
