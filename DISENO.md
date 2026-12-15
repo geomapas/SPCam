@@ -132,8 +132,3 @@ Una herramienta más, como Medir: en el móvil, en Herramientas → **Unir punto
 
 ## Herramienta «Ir con Google Maps» (solo Android)
 - Misma barra superior que Medir (`.medir-barra`, título «Navegar», solo botón cerrar). Al tocar el mapa: marca lima + popup (`.popup-navegar`: coordenadas en mono y botón de acento de 44 px «Ir a Google Maps»). Al pulsarlo se abre Google Maps y la herramienta se cierra (barra, marca, popup). Icono `iconoNavegar` (flecha sólida gruesa). Solo se ofrece con `hayNavegacion()`.
-
-## Escritorio: panel «Técnicos», paneles a pantalla completa y mapa base en Ajustes (15-12-2026)
-- Módulo de la barra: **Capas | Técnicos | Filtros**. «Técnicos» abre un panel a la IZQUIERDA con Recorridos y Posición de técnicos (filtros, descarga y refresco incluidos); comparte lado con Capas, así que abrir uno cierra el otro. Solo en escritorio: en el móvil esas dos capas siguen en «Capas temáticas».
-- Los paneles laterales llegan hasta el borde inferior (`bottom: var(--margen)`), sin tope de alto.
-- El selector Ortofoto | Mapa ya no flota sobre el mapa en escritorio: es una fila «Mapa base» en Ajustes (la ruletita; `crearFilaMapaBase`). `hudMapa.ts` queda sin usar (se puede borrar). En el móvil no cambia.
