@@ -3,8 +3,8 @@ import L from 'leaflet';
 import { iconoCerrar, iconoNavegar } from './iconos';
 import type { MapaApp } from './mapa';
 
-/** true solo en la app de Android (esta herramienta no se ofrece en la web ni en el escritorio). */
-export const hayNavegacion = (): boolean => Capacitor.getPlatform() === 'android';
+/** true en la versión móvil (APK o web del técnico). En el escritorio del gestor no se ofrece. En el APK abre la app de Google Maps; en un navegador del móvil, Google Maps en otra pestaña. */
+export const hayNavegacion = (): boolean => __DESTINO__ === 'tecnico';
 
 export interface HerramientaNavegar {
   /** Abre la barra y espera a que se toque el mapa. */

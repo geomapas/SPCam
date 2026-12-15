@@ -10,8 +10,8 @@ export interface Herramienta {
 
 /** Herramientas que se ofrecen en el móvil. «Consulta» e «Ir a XYZ» están definidas pero apagadas por ahora: para volver a ofrecerlas, añadir su id aquí. */
 const VISIBLES: ReadonlyArray<Herramienta['id']> = ['medir', 'control', 'navegar'];
-/** Tamaño de los iconos (px): grandes, para que se distingan los dibujos con un vistazo. */
-const TAM_ICONO = 32;
+/** Tamaño de los iconos (px): los mismos que los de la barra del escritorio: se distinguen sin desentonar con el resto de iconos. */
+const TAM_ICONO = 24;
 
 /**
  * Herramientas del mapa en el móvil (de momento «Medir», «Unir puntos» y, solo en Android, «Ir con Google Maps»). Para activar una, se pasa su `alPulsar` desde fuera.
