@@ -1,4 +1,4 @@
-import { iconoCapas, iconoFiltros } from '@/ui/shared/iconos';
+import { iconoCapas, iconoFiltros, iconoUsuarios } from '@/ui/shared/iconos';
 
 /**
  * Botón de un módulo de la barra superior. Tiene el mismo formato que las pestañas (Mapa · Base de datos · Gestión):
@@ -31,13 +31,15 @@ export interface ModuloPaneles {
   elemento: HTMLElement;
   botonCapas: HTMLButtonElement;
   botonFiltros: HTMLButtonElement;
+  /** Botón «Técnicos» (recorridos y posiciones); oculto si no hay nada que mostrar. */
+  botonTecnicos: HTMLButtonElement;
   /** Número de capas visibles que se muestra en el botón «Capas». */
   fijarCapasVisibles(n: number): void;
   /** Número de filtros activos que se muestra en el botón «Filtros» (0 = sin número). */
   fijarFiltrosActivos(n: number): void;
 }
 
-/** Módulo «Capas | Filtros» de la barra superior: cada botón abre y cierra su panel lateral, de forma independiente. */
+/** Módulo «Capas | Técnicos | Filtros» de la barra superior: cada botón abre y cierra su panel lateral, de forma independiente. */
 export function crearModuloPaneles(): ModuloPaneles {
   const elemento = document.createElement('div');
   elemento.className = 'segmentado g-modulo';
@@ -47,12 +49,14 @@ export function crearModuloPaneles(): ModuloPaneles {
   const capas = crearBotonModulo({ rotulo: 'Capas', icono: iconoCapas(16), chip: {} });
   const filtros = crearBotonModulo({ rotulo: 'Filtros', icono: iconoFiltros(16), chip: { ambar: true } });
   filtros.chip!.hidden = true;
-  elemento.append(capas.boton, filtros.boton);
+  const tecnicos = crearBotonModulo({ rotulo: 'Técnicos', icono: iconoUsuarios(16) });
+  elemento.append(capas.boton, tecnicos.boton, filtros.boton);
 
   return {
     elemento,
     botonCapas: capas.boton,
     botonFiltros: filtros.boton,
+    botonTecnicos: tecnicos.boton,
     fijarCapasVisibles(n) {
       capas.chip!.textContent = String(n);
     },

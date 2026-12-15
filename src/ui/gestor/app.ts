@@ -6,11 +6,10 @@ import { montarPanelAjustes } from '@/ui/shared/panelAjustes';
 import { montarPanelCapas } from '@/ui/shared/panelCapas';
 import { crearCapasSeguimiento } from './capasSeguimiento';
 import { montarPanelUsuario } from '@/ui/shared/panelUsuario';
-import { montarSelectorBase } from '@/ui/shared/selectorBase';
+import { crearFilaMapaBase } from '@/ui/shared/selectorBase';
 import { montarSincronizacionAuto } from '@/ui/shared/sincronizacion';
 import { montarEscritorio } from './escritorio';
 import { pedirDestinoMedicion } from './guardarMedicion';
-import { montarHudMapa } from './hudMapa';
 import { montarEdicionFicha } from './edicionFicha';
 import { montarRegistrosMapa } from './registrosMapa';
 import { montarControlesWeb } from './controlesWeb';
@@ -18,10 +17,7 @@ import { montarControlesWeb } from './controlesWeb';
 // Estructura de escritorio: barra con pestañas, herramientas, Capas | Filtros, ajustes y usuario, y paneles laterales
 const escritorio = montarEscritorio();
 montarPanelUsuario({ boton: escritorio.botonUsuario });
-montarPanelAjustes({ boton: escritorio.botonAjustes, anclado: { anclaje: escritorio.anclajeAjustes } });
-
-// Sobre el mapa solo flota el selector de mapa base (abajo a la derecha)
-const hud = montarHudMapa();
+const ajustes = montarPanelAjustes({ boton: escritorio.botonAjustes, anclado: { anclaje: escritorio.anclajeAjustes } });
 
 let medicion: HerramientaMedir | null = null; // se crea cuando existe el mapa
 // Herramienta «Medir» de la barra: alterna la medición
@@ -32,6 +28,17 @@ escritorio.herramientas.botonMedir.addEventListener('click', () => {
 });
 
 const app = crearMapa(document.getElementById('mapa')!);
+// Recorridos y posición de técnicos: tienen su propio panel («Técnicos») en vez de ir entre las capas
+const seguimiento = crearCapasSeguimiento({ app });
+if (seguimiento.length === 0) {
+  escritorio.paneles.botonTecnicos.hidden = true;
+  escritorio.panelTecnicos.cerrar();
+} else {
+  const lista = document.createElement('div');
+  lista.className = 'lista-div';
+  for (const capa of seguimiento) lista.append(capa.fila);
+  escritorio.panelTecnicos.cuerpo.append(lista);
+}
 // Registros de la nube: chinchetas en el mapa y, en el panel de Filtros, la lista y la ficha de cada uno
 const registrosMapa = montarRegistrosMapa({ app, panel: escritorio.panelFiltros,
     detalle: escritorio.panelDetalle, fijarFiltrosActivos: (n) => escritorio.paneles.fijarFiltrosActivos(n) });
@@ -94,12 +101,9 @@ void Promise.all([crearGestorCapas(), crearGestorProyecto()]).then(([gestor, pro
   app.conectar(gestor);
   app.conectarProyecto(proyecto);
   proyectoActual = proyecto;
-  montarSelectorBase({
-    gestor,
-    boton: hud.botonBase,
-    pintarBoton: hud.pintarBase,
-    anclado: { anclaje: hud.anclajeBase, arriba: true },
-  });
+  // El mapa base (Ortofoto | Mapa) se elige en Ajustes
+  const filaBase = crearFilaMapaBase(gestor);
+  if (filaBase) ajustes.anadir(filaBase);
   // El panel de capas es el panel lateral izquierdo: se abre con el botón «Capas» de la barra y el mapa se estrecha
   montarPanelCapas({
     gestor,
@@ -108,7 +112,6 @@ void Promise.all([crearGestorCapas(), crearGestorProyecto()]).then(([gestor, pro
     superficie: escritorio.panelCapas,
     cerrarAlElegir: false,
     alZoom: (id) => void app.zoomACapa(id),
-    capasExtra: crearCapasSeguimiento({ app }),
   });
   // Número de capas visibles en el botón
   const contar = (): void =>

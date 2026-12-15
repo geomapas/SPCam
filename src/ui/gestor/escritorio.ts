@@ -1,5 +1,5 @@
 import { puede, type Permiso } from '@/domain/permisos';
-import { iconoAjustes, iconoBaseDatos, iconoCapas, iconoFicha, iconoGestion, iconoLogo, iconoMapaPlegado, iconoUsuario } from '@/ui/shared/iconos';
+import { iconoAjustes, iconoBaseDatos, iconoCapas, iconoFicha, iconoGestion, iconoLogo, iconoMapaPlegado, iconoUsuario, iconoUsuarios } from '@/ui/shared/iconos';
 import { crearModuloPaneles, type ModuloPaneles } from './botonesBarra';
 import { crearModuloHerramientas, type ModuloHerramientas } from './herramientasMapa';
 import { crearPanelLateral, type PanelLateral } from './panelLateral';
@@ -35,6 +35,8 @@ export interface Escritorio {
   /** Panel lateral izquierdo (Capas) y derecho (Filtros): se abren con sus botones de la barra. */
   panelCapas: PanelLateral;
   panelFiltros: PanelLateral;
+  /** Panel «Técnicos» (recorridos y posiciones): a la izquierda, en el mismo sitio que Capas (al abrir uno se cierra el otro). */
+  panelTecnicos: PanelLateral;
   /** Ficha de un registro: ventana flotante propia, a la derecha, encima de Filtros. Sin botón en la barra (se abre al elegir un registro). */
   panelDetalle: PanelLateral;
   /** Se llama al salir de la pestaña del mapa (p. ej. para cerrar una medición en curso). */
@@ -43,7 +45,7 @@ export interface Escritorio {
 }
 
 /**
- * Estructura de escritorio del gestor. Barra superior en tres zonas: a la izquierda el logo y el módulo Capas | Filtros;
+ * Estructura de escritorio del gestor. Barra superior en tres zonas: a la izquierda el logo y el módulo Capas | Técnicos | Filtros;
  * en el centro las pestañas (Datos · Mapa · Gestión; arranca en Mapa); a la derecha un único banner con las herramientas
  * (Medir, Zoom a caja; solo iconos), una separación sutil, los ajustes y el usuario. Capas y Filtros abren paneles flotantes
  * (izquierda y derecha) sobre el mapa; las vistas de datos y gestión lo cubren. Capas, Filtros, las herramientas y los paneles
@@ -100,12 +102,16 @@ export function montarEscritorio(): Escritorio {
   grupo.prepend(herramientas.elemento);
   barra.querySelector('.g-barra-izq')!.append(paneles.elemento);
   const panelCapas = crearPanelLateral({ lado: 'izq', titulo: 'Capas', icono: iconoCapas(16), boton: paneles.botonCapas, abierto: false });
+  const panelTecnicos = crearPanelLateral({ lado: 'izq', titulo: 'Técnicos', icono: iconoUsuarios(16), boton: paneles.botonTecnicos, abierto: false });
+  // Capas y Técnicos comparten el lado izquierdo: abrir uno cierra el otro
+  panelCapas.alCambiar((abierto) => abierto && panelTecnicos.cerrar());
+  panelTecnicos.alCambiar((abierto) => abierto && panelCapas.cerrar());
   const panelFiltros = montarPanelFiltros(paneles.botonFiltros); // abierto por defecto, como antes
   const panelDetalle = crearPanelLateral({ lado: 'der', titulo: 'Registro', icono: iconoFicha(16), clase: 'g-panel-detalle', abierto: false });
   const vistaDatos = montarVistaDatos();
   const vistaGestion = montarVistaGestion();
   const vistas: Record<Pestana, HTMLElement[]> = {
-    mapa: [panelCapas.elemento, panelFiltros.elemento, panelDetalle.elemento],
+    mapa: [panelCapas.elemento, panelTecnicos.elemento, panelFiltros.elemento, panelDetalle.elemento],
     datos: [vistaDatos],
     gestion: [vistaGestion],
   };
@@ -157,6 +163,7 @@ export function montarEscritorio(): Escritorio {
     paneles,
     panelCapas,
     panelFiltros,
+    panelTecnicos,
     panelDetalle,
     alSalirDelMapa: (fn) => salidasDelMapa.push(fn),
     mostrar,
