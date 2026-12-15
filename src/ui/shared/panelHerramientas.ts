@@ -7,9 +7,13 @@ export interface Herramienta {
   texto: string;
 }
 
+/** Herramientas que se ofrecen en el móvil. «Consulta» e «Ir a XYZ» están definidas pero apagadas por ahora: para volver a ofrecerlas, añadir su id aquí. */
+const VISIBLES: ReadonlyArray<Herramienta['id']> = ['medir', 'control'];
+/** Tamaño de los iconos (px): grandes, para que se distingan los dibujos con un vistazo. */
+const TAM_ICONO = 32;
+
 /**
- * Herramientas del mapa (las tres del diseño de referencia). Todavía no tienen función: al pulsar una avisan
- * de ello. Para activar una, se pasa su `alPulsar` desde fuera y se retira el aviso.
+ * Herramientas del mapa en el móvil (de momento «Medir» y «Unir puntos»). Para activar una, se pasa su `alPulsar` desde fuera.
  */
 export function montarPanelHerramientas(opts: {
   boton: HTMLButtonElement;
@@ -20,13 +24,13 @@ export function montarPanelHerramientas(opts: {
   const rejilla = document.createElement('div');
   rejilla.className = 'herramientas-grid';
   const def: (Herramienta & { icono: string; color: string })[] = [
-    { id: 'medir', texto: 'Medir', icono: iconoRegla(16), color: 'var(--acento-tinta)' },
-    { id: 'control', texto: 'Unir puntos', icono: iconoControl(16), color: 'var(--ambar-vivo)' },
-    { id: 'consulta', texto: 'Consulta', icono: iconoInfo(16), color: 'var(--cielo)' },
-    { id: 'xyz', texto: 'Ir a XYZ', icono: iconoMira(16), color: 'var(--ambar-vivo)' },
+    { id: 'medir', texto: 'Medir', icono: iconoRegla(TAM_ICONO), color: 'var(--acento-tinta)' },
+    { id: 'control', texto: 'Unir puntos', icono: iconoControl(TAM_ICONO), color: 'var(--ambar-vivo)' },
+    { id: 'consulta', texto: 'Consulta', icono: iconoInfo(TAM_ICONO), color: 'var(--cielo)' },
+    { id: 'xyz', texto: 'Ir a XYZ', icono: iconoMira(TAM_ICONO), color: 'var(--ambar-vivo)' },
   ];
   const pop = crearPopover({ boton: opts.boton, zona: opts.anclado ? 'anclado' : 'dock', anclado: opts.anclado, alinear: opts.anclado ? 'inicio' : 'centro', etiqueta: 'Herramientas', contenido: rejilla, ancho: 'ancho-herramientas' });
-  for (const h of def) {
+  for (const h of def.filter((x) => VISIBLES.includes(x.id))) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'herramienta';

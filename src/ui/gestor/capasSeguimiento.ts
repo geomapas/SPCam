@@ -8,22 +8,32 @@ import { entregarArchivo } from '@/data/files/compartir';
 import { exportarCapa } from '@/data/files/exportarCapa';
 import { iconoArchivoKml, iconoArchivoZip, iconoDescargar, iconoFiltros, iconoSync } from '@/ui/shared/iconos';
 import type { MapaApp } from '@/ui/shared/mapa';
+import type { CapaExtra } from '@/ui/shared/panelCapas';
 import { abrirModal } from '@/ui/shared/modal';
 import type { FeatureCollection } from 'geojson';
 import { strToU8 } from 'fflate';
 import { defFecha, defTecnicos, localISO, montarDesplegables, type DefFiltro } from './filtrosRegistros';
 
 /**
- * Capas de seguimiento del mapa del gestor: «Recorridos» (los tracks cerrados que los técnicos suben solos, con filtro por días y
+ * Capas de seguimiento (web del gestor y móvil): «Recorridos» (los tracks cerrados que los técnicos suben solos, con filtro por días y
  * técnicos) y «Posición de técnicos» (la última posición que envía el móvil cada 5 min mientras graba un recorrido).
+ * Viven en «Capas temáticas» como las demás: se eligen con la ruletita (casilla de cada capa) y se encienden con su interruptor.
  * Las posiciones se refrescan solas cada 5 min mientras la capa está visible, y también con el botón de actualizar.
+ * Posición: verde = en línea (graba y ha enviado hace menos de 15 min); gris = sin conexión.
  */
 const CADA_MS = 5 * 60_000;
 const MAX_TRACKS_DIBUJADOS = 100;
 const SIMULTANEOS = 4;
 /** A partir de aquí la posición se considera «vieja» (se pinta apagada) */
 const VIEJA_MS = 15 * 60_000;
+/** Técnico sin conexión: grabando hace más de 15 min o con el recorrido terminado. */
+const GRIS_SIN_CONEXION = '#8a8f98';
 const PALETA = ['#e4572e', '#17bebb', '#ffc914', '#76b041', '#7b5cd6', '#f28cb1', '#2e86ab', '#c1666b'];
+
+/** Un token de color del tema (--ok…) como valor real, para pintar iconos SVG. */
+function colorToken(token: string, defecto: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(token).trim() || defecto;
+}
 
 /** Color estable por técnico: el mismo en recorridos y posiciones, y el mismo siempre. */
 export function colorTecnico(email: string): string {
@@ -54,14 +64,14 @@ function nombreIr(texto: string, titulo: string, alPulsar: () => void): HTMLButt
   b.addEventListener('click', alPulsar);
   return b;
 }
-function interruptor(aria: string, alCambiar: (v: boolean) => void): HTMLLabelElement {
+function interruptor(aria: string, alCambiar: (v: boolean) => void): HTMLLabelElement & { input: HTMLInputElement } {
   const caja = el('label', 'interruptor');
   const input = el('input');
   input.type = 'checkbox';
   input.setAttribute('aria-label', aria);
   input.addEventListener('change', () => alCambiar(input.checked));
   caja.append(input, el('span', 'interruptor-pista'));
-  return caja;
+  return Object.assign(caja, { input });
 }
 const hora = (d: Date): string => d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 const fechaHora = (iso: string | null): string =>
@@ -89,12 +99,14 @@ function tooltip(lineas: string[]): HTMLElement {
   return d;
 }
 
-export function montarCapasSeguimiento(opts: { app: MapaApp; cuerpo: HTMLElement }): void {
-  if (!puede('ver_pestana_mapa')) return;
+/** Las dos capas de seguimiento, listas para ofrecerlas en «Capas temáticas» (vacío si el usuario no tiene permiso para el mapa). */
+export function crearCapasSeguimiento(opts: { app: MapaApp }): CapaExtra[] {
+  if (!puede('ver_pestana_mapa')) return [];
   const mapa = opts.app.map;
 
-  // Las filas se dibujan dentro de «Capas del proyecto», como cualquier otra capa
-  const lista = opts.cuerpo;
+  // Cada capa dibuja sus filas en su propio contenedor; el panel de capas lo coloca en «Capas temáticas» y lo oculta si se quita de la lista
+  const contT = el('div');
+  const contP = el('div');
 
   const aviso = (e: unknown): void => mostrarAviso(e instanceof Error ? e.message : String(e), 'error');
 
@@ -142,7 +154,7 @@ export function montarCapasSeguimiento(opts: { app: MapaApp; cuerpo: HTMLElement
   });
   derT.append(btnFiltros, btnRecargarT, btnDescargarT, swT);
   filaT.append(izqT, derT);
-  lista.append(filaT, barraT, notaT);
+  contT.append(filaT, barraT, notaT);
 
   const filtrosActivos = (): boolean => filtros.tecnicos.size > 0 || filtros.hasta !== '' || filtros.desde !== localISO(new Date(Date.now() - 7 * 86_400_000));
 
@@ -341,8 +353,9 @@ export function montarCapasSeguimiento(opts: { app: MapaApp; cuerpo: HTMLElement
   const filaP = el('div', 'fila');
   const izqP = el('div', 'fila-izq');
   const puntoP = el('span', 'punto');
-  puntoP.style.background = PALETA[1]!;
-  puntoP.style.boxShadow = `0 0 0 2px ${PALETA[1]!}`;
+  const verde = colorToken('--ok', '#10b981');
+  puntoP.style.background = verde;
+  puntoP.style.boxShadow = `0 0 0 2px ${verde}`;
   izqP.append(puntoP, nombreIr('Posición de técnicos', 'Ir a las posiciones', () => encuadrarPosiciones()));
   const derP = el('div', 'fila-der');
   const notaP = el('p', 'nota seg-nota');
@@ -367,7 +380,7 @@ export function montarCapasSeguimiento(opts: { app: MapaApp; cuerpo: HTMLElement
   });
   derP.append(btnRecargarP, swP);
   filaP.append(izqP, derP);
-  lista.append(filaP, notaP);
+  contP.append(filaP, notaP);
 
   let ultimaCarga = 0;
   async function cargarPosiciones(): Promise<void> {
@@ -393,12 +406,12 @@ export function montarCapasSeguimiento(opts: { app: MapaApp; cuerpo: HTMLElement
       const edad = ahora - p.t;
       const apagada = !p.grabando || edad > VIEJA_MS;
       if (!apagada) activos++;
-      const m = L.marker([p.lat, p.lon], { icon: iconoTecnico(apagada ? '#8a8f98' : colorTecnico(p.email)), opacity: apagada ? 0.75 : 1, keyboard: false });
-      m.bindTooltip(tooltip([p.nombre, p.grabando ? `${hace(edad)} (${hora(new Date(p.t))})` : `Recorrido terminado ${hace(edad)}`]), { direction: 'top', offset: [0, -16] });
+      const m = L.marker([p.lat, p.lon], { icon: iconoTecnico(apagada ? GRIS_SIN_CONEXION : colorToken('--ok', '#10b981')), opacity: apagada ? 0.85 : 1, keyboard: false });
+      m.bindTooltip(tooltip([p.nombre, apagada ? 'Sin conexión' : 'En línea', p.grabando ? `${hace(edad)} (${hora(new Date(p.t))})` : `Recorrido terminado ${hace(edad)}`]), { direction: 'top', offset: [0, -16] });
       m.addTo(grupoPos);
     }
     notaP.textContent = posiciones.length
-      ? `${activos} en recorrido · ${posiciones.length - activos} sin actualizar · actualizado a las ${hora(new Date(ultimaCarga))}`
+      ? `${activos} en línea (verde) · ${posiciones.length - activos} sin conexión (gris) · actualizado a las ${hora(new Date(ultimaCarga))}`
       : `Ningún técnico ha enviado su posición · actualizado a las ${hora(new Date(ultimaCarga))}`;
   }
 
@@ -409,4 +422,14 @@ export function montarCapasSeguimiento(opts: { app: MapaApp; cuerpo: HTMLElement
   });
   // El «hace X min» se reescribe aunque no haya datos nuevos
   window.setInterval(() => posOn && pintarPosiciones(), 60_000);
+
+  const apagar = (sw: HTMLInputElement): void => {
+    if (!sw.checked) return;
+    sw.checked = false;
+    sw.dispatchEvent(new Event('change'));
+  };
+  return [
+    { id: 'seguimiento.recorridos', nombre: 'Recorridos de técnicos', color: PALETA[0]!, fila: contT, apagar: () => apagar(swT.input) },
+    { id: 'seguimiento.posiciones', nombre: 'Posición de técnicos', color: verde, fila: contP, apagar: () => apagar(swP.input) },
+  ];
 }

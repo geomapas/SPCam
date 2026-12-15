@@ -404,8 +404,8 @@ button.fila-nombre { text-align: left; min-width: 0; }
 .base-mini::after { content: ''; position: absolute; inset: 0; border-radius: 8px; border: 1px solid rgba(128, 128, 128, 0.25); }
 
 .ancho-herramientas { width: 100%; padding: 6px; }
-.herramientas-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-.herramienta { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 8px; border-radius: var(--r-xl); min-width: 0; font-size: 12px; font-weight: 500; color: var(--texto-2); transition: transform .1s, background-color .2s; }
+.herramientas-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; }
+.herramienta { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 92px; padding: 14px 8px; border-radius: var(--r-xl); min-width: 0; font-size: 13px; font-weight: 600; color: var(--texto-2); transition: transform .1s, background-color .2s; }
 .herramienta:active { transform: scale(.95); }
 .herramienta-texto { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) { .herramienta:hover { background: var(--hover); } }
@@ -472,6 +472,7 @@ body.escritorio.midiendo #avisos-flotantes { top: calc(var(--g-barra) + 14px + 6
 .g-grupo { gap: 2px; }
 .g-herr { display: inline-flex; align-items: center; gap: 2px; }
 .g-herr .g-mod-texto { display: none; }
+.g-herr .g-tab { min-width: 48px; justify-content: center; } /* iconos grandes: botón cómodo de pulsar y de reconocer */
 .g-grupo .g-tab { padding: 0 11px; }
 .g-sep { width: 1px; height: 20px; margin: 0 6px; flex-shrink: 0; background: var(--linea); }
 .g-tab { min-height: 36px; padding: 0 14px; font-size: 12px; }

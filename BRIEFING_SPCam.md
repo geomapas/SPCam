@@ -346,3 +346,6 @@ az functionapp config appsettings set --resource-group rg-spcam-dev --name func-
 
 **Probar la sincronización de capas:** cargar una capa en la web → comprobar que llega sola al APK (al abrirlo o al volver a la app) y al revés; editar nombre/color en uno y ver el cambio en el otro; con el móvil sin cobertura, la capa queda pendiente y se sube al volver la conexión.
 - **Lección (11-12-2026):** `DISENO.md`, `config.ts`, `estilos.css`, `editorFicha.ts`, `camposFicha.ts` y `gestor.ts` se tocan en cada entrega de fichas: subir siempre en orden y partir del ZIP más reciente. Las pruebas automáticas con Node usan un bundle (`tests/dist`) que hay que reconstruir antes de ejecutarlas (no están en el repo).
+
+
+- **Paso 12b (14-12-2026): capas de seguimiento en «Capas temáticas»** (ruletita), también en móvil; posición verde en línea / gris sin conexión; iconos de herramientas más grandes; móvil solo con Medir y Unir puntos. Sin cambios de API ni BD. Probado solo en navegador simulado (panel de capas) y compilación; no en móvil real.

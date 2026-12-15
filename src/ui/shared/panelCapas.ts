@@ -6,11 +6,29 @@ import {
   type GestorCapas,
   type GestorProyecto,
 } from '@/domain/capas';
+import { almacenPreferencias } from '@/data/local/preferencias';
 import { puede } from '@/domain/permisos';
 import { mostrarAviso } from './aviso';
 import { iconoAjustes, iconoCompartir, iconoLapiz, iconoMas, iconoCerrar } from './iconos';
 import { abrirAnadirCapa, abrirCompartirCapa, abrirEditorCapa } from './modalesCapa';
 import { crearHoja, type Superficie } from './superficies';
+
+/**
+ * Capa que no es de las precargadas (no tiene URL de teselas) pero se ofrece en «Capas temáticas» como las demás: tiene su casilla en la
+ * rueda de ajustes (para tenerla o no en la lista) y su interruptor, que lleva ella misma (p. ej. recorridos y posición de los técnicos).
+ */
+export interface CapaExtra {
+  id: string;
+  nombre: string;
+  /** Color del cuadradito de la lista y de la rueda de ajustes. */
+  color: string;
+  /** Sus filas ya construidas, con su interruptor; el panel las coloca al final de las capas temáticas. */
+  fila: HTMLElement;
+  /** Se llama al quitarla de la lista (rueda de ajustes): debe apagarse y quitarse del mapa. */
+  apagar(): void;
+}
+
+const CLAVE_EXTRAS_EN_PANEL = 'mapa.capasExtraEnPanel';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -56,8 +74,8 @@ export function montarPanelCapas(opts: {
   superficie?: Superficie & { cuerpo: HTMLElement };
   /** Cerrar el panel al ir a una capa o al añadir una (hoja: sí; desplegable de escritorio: no). */
   cerrarAlElegir?: boolean;
-  /** Filas fijas que se dibujan al principio de «Capas del proyecto» (p. ej. recorridos y posición de los técnicos). */
-  filasFijas?: (contenedor: HTMLElement) => void;
+  /** Capas que se suman a las temáticas (p. ej. recorridos y posición de los técnicos). */
+  capasExtra?: CapaExtra[];
 }): void {
   const { gestor, proyecto, boton, alZoom, cerrarAlElegir = true } = opts;
   const verCapas = puede('ver_capas_tematicas');
@@ -109,6 +127,48 @@ export function montarPanelCapas(opts: {
       lista.append(fila);
       filasTematicas.set(c.id, { fila, input: sw.input });
     }
+    // Capas extra (recorridos y posición de técnicos…): mismas reglas que las precargadas
+    const extras = opts.capasExtra ?? [];
+    const enPanelExtras = new Set<string>(extras.map((x) => x.id)); // por defecto se ofrecen todas
+    const aplicarExtras = (): void => {
+      for (const x of extras) x.fila.hidden = !enPanelExtras.has(x.id);
+    };
+    for (const x of extras) {
+      const opcion = el('label');
+      opcion.append(el('span', undefined, x.nombre));
+      const casilla = el('input', 'casilla');
+      casilla.type = 'checkbox';
+      casilla.checked = true;
+      casilla.addEventListener('change', () => {
+        if (casilla.checked) enPanelExtras.add(x.id);
+        else {
+          enPanelExtras.delete(x.id);
+          x.apagar();
+        }
+        aplicarExtras();
+        void almacenPreferencias.guardar(CLAVE_EXTRAS_EN_PANEL, [...enPanelExtras]).catch(() => undefined);
+      });
+      opcion.append(casilla);
+      caja.append(opcion);
+      opcion.dataset['extra'] = x.id;
+      lista.append(x.fila);
+    }
+    if (extras.length > 0) {
+      void almacenPreferencias
+        .leer(CLAVE_EXTRAS_EN_PANEL)
+        .then((guardado) => {
+          if (!Array.isArray(guardado)) return;
+          enPanelExtras.clear();
+          for (const id of guardado) if (typeof id === 'string' && extras.some((x) => x.id === id)) enPanelExtras.add(id);
+          for (const x of extras) {
+            const c = caja.querySelector<HTMLInputElement>(`label[data-extra="${x.id}"] input`);
+            if (c) c.checked = enPanelExtras.has(x.id);
+            if (!enPanelExtras.has(x.id)) x.apagar();
+          }
+          aplicarExtras();
+        })
+        .catch(() => undefined);
+    }
     sec.append(lista);
     cuerpo.append(sec);
   }
@@ -119,10 +179,7 @@ export function montarPanelCapas(opts: {
     const cab = el('div', 'seccion-cab');
     const contador = el('span', 'chip-mono');
     cab.append(el('span', 'etiqueta-sec', 'Capas del proyecto'), contador);
-    const fijas = el('div', 'lista-div');
     const lista = el('div', 'lista-div');
-    opts.filasFijas?.(fijas);
-    const hayFijas = fijas.childElementCount > 0;
 
     const anadir = el('button', 'btn btn-suave btn-bloque');
     anadir.type = 'button';
@@ -131,7 +188,7 @@ export function montarPanelCapas(opts: {
     const textoAnadir = el('span', undefined, 'Añadir capa');
     anadir.append(textoAnadir);
     anadir.hidden = !puede('anadir_capas_proyecto');
-    sec.append(cab, fijas, lista, anadir);
+    sec.append(cab, lista, anadir);
     cuerpo.append(sec);
 
     /** Carga archivos nuevos (SHP, GeoJSON, KML) y encuadra el mapa en la última capa añadida. */
@@ -216,7 +273,7 @@ export function montarPanelCapas(opts: {
       const capas = proyecto.capasEnPanel;
       contador.textContent = String(capas.length);
       lista.replaceChildren();
-      if (capas.length === 0 && !hayFijas) lista.append(el('div', 'vacio', 'No hay capas del proyecto.'));
+      if (capas.length === 0) lista.append(el('div', 'vacio', 'No hay capas del proyecto.'));
       else for (const c of capas) lista.append(fila(c));
     };
     proyecto.suscribir(pintarProyecto);

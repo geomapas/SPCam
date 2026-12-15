@@ -15,6 +15,7 @@ import { montarMedicion, type HerramientaMedir } from '@/ui/shared/herramientaMe
 import { crearMapa, Traza } from '@/ui/shared/mapa';
 import { montarPanelAjustes } from '@/ui/shared/panelAjustes';
 import { montarPanelHerramientas } from '@/ui/shared/panelHerramientas';
+import { crearCapasSeguimiento } from '@/ui/gestor/capasSeguimiento';
 import { montarPanelCapas } from '@/ui/shared/panelCapas';
 import { montarPanelUsuario } from '@/ui/shared/panelUsuario';
 import { montarSelectorBase } from '@/ui/shared/selectorBase';
@@ -97,7 +98,7 @@ async function arrancar(): Promise<void> {
   app.conectarProyecto(proyecto);
   proyectoActual = proyecto;
   montarSelectorBase({ gestor, boton: dock.botonBase, pintarBoton: dock.pintarBase });
-  montarPanelCapas({ gestor, proyecto, boton: dock.botonCapas, alZoom: (id) => void app.zoomACapa(id) });
+  montarPanelCapas({ gestor, proyecto, boton: dock.botonCapas, alZoom: (id) => void app.zoomACapa(id), capasExtra: crearCapasSeguimiento({ app }) });
   montarSincronizacionAuto(proyecto);
 
   await pedirPersistencia();

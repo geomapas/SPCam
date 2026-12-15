@@ -56,6 +56,10 @@ export const iconoFlechaDer = (s = 16) => ph('<path d="M181.66,133.66l-80,80a8,8
 
 export const iconoReloj = (s = 16) => ph('<path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm64-88a8,8,0,0,1-8,8H128a8,8,0,0,1-8-8V72a8,8,0,0,1,16,0v48h48A8,8,0,0,1,192,128Z"/>', s);
 
-/** «Unir puntos en un control»: un contorno discontinuo con tres puntos dentro. */
+/** «Unir puntos en un control»: un contorno macizo con tres puntos gordos dentro (trazo grueso para que se lea aunque sea pequeño). */
 export const iconoControl = (s = 16): string =>
-  `<svg width="${s}" height="${s}" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M44 88l72-48 96 28 8 84-76 56-92-24z" stroke-dasharray="22 16"/><circle cx="96" cy="108" r="11" fill="currentColor"/><circle cx="150" cy="96" r="11" fill="currentColor"/><circle cx="128" cy="150" r="11" fill="currentColor"/></svg>`;
+  `<svg width="${s}" height="${s}" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M36 92L124 34l96 46-16 118-112 26z"/><circle cx="98" cy="112" r="19" fill="currentColor" stroke="none"/><circle cx="162" cy="102" r="19" fill="currentColor" stroke="none"/><circle cx="130" cy="164" r="19" fill="currentColor" stroke="none"/></svg>`;
+
+/** «Zoom a caja»: un recuadro macizo (la zona que se dibuja) y, al lado, una lupa con «+» (el acercamiento). */
+export const iconoZoomCaja = (s = 16): string =>
+  `<svg width="${s}" height="${s}" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="22" y="22" width="92" height="92" rx="14"/><circle cx="166" cy="166" r="40"/><path d="M196 196l36 36M166 148v36M148 166h36"/></svg>`;

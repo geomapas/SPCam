@@ -110,7 +110,7 @@ El panel Filtros suma a estado, técnico y fechas: **especies detectadas** (casi
 `ui/gestor/filtrosRegistros.ts`: una sola fila de botones con desplegable multiselección, en este orden: [buscador, solo Datos] · Estado · Técnico · Fecha (desde/hasta con atajos Hoy, 7 y 30 días) · Especies (con buscador y grupos) · Estadio · Densidad (mínima/máxima). El botón muestra lo elegido («Técnico: 2») y se pinta de acento si filtra. El desplegable es un panel `fixed` (z 58) que se cierra con Listo, Escape, clic fuera, scroll o redimensionar; elegir opciones repinta solo los resultados, no la barra, para que no se cierre. Especie, estadio y densidad se aplican a la misma especie observada. «Ver estos N en la pestaña Datos» (mapa) lanza `spcam:ver-en-datos` con una copia de los filtros. El estado «Borrador» no se ofrece en la web: un control sin completar en el móvil no llega a la nube.
 
 ## Seguimiento de técnicos (capas del mapa del gestor)
-- Las dos filas viven dentro de «Capas del proyecto» (arriba, antes de las capas del usuario). Los técnicos se muestran siempre por su NOMBRE (el correo solo identifica).
+- Las dos filas (Recorridos y Posición de técnicos) viven en el bloque **«Capas temáticas»**, junto a Recintos SIGPAC, y se ofrecen/ocultan desde su ruletita (`CapaExtra` en `panelCapas.ts`, clave `mapa.capasExtraEnPanel`). Se montan en web **y en el móvil** (`crearCapasSeguimiento`; quién ve posiciones se decidirá por roles). Posición: icono **verde = en línea** (grabando y aviso ≤ 15 min), **gris = sin conexión**. Los técnicos se muestran siempre por su NOMBRE (el correo solo identifica).
 - **Recorridos**: el móvil sube solo cada recorrido al cerrarlo (queda pendiente si no hay cobertura y se reintenta al abrir la app, al volver la conexión o al volver a la app). En el mapa, interruptor + icono de filtro (fecha y técnicos, varios a la vez; por defecto, últimos 7 días). Se dibujan como máximo los 100 más recientes. Cada técnico tiene siempre el mismo color.
 - **Posición de técnicos**: el móvil envía su posición al empezar a grabar y luego cada 5 min mientras graba (también con la pantalla apagada); al parar avisa. En el mapa se actualiza sola cada 5 min mientras la capa está activa, y con el botón de actualizar. Pin de color = en recorrido; gris = recorrido terminado o sin noticias hace más de 15 min.
 
@@ -121,3 +121,8 @@ Una herramienta más, como Medir: en el móvil, en Herramientas → **Unir punto
 - **Móvil sin conexión:** el control se guarda en el dispositivo (tabla `controles`, Dexie v7) y sube solo cuando todas sus fichas ya están en la nube; si una ficha se borra del dispositivo, el control sigue con las que quedan (con menos de 2 se deshace). Deshacer uno ya enviado también se comunica al volver la red.
 - **Pestaña Datos:** columna «Control» en la tabla y, debajo, la sección «Polígonos de control» (una fila por control con flecha que despliega la densidad por especie, ver en el mapa, deshacer unión y «Exportar controles CSV»: una fila por control y especie más una de totales).
 - Permiso `fusionar_controles` (todos «sí» de momento).
+
+
+## Herramientas e iconos
+- Iconos de herramientas más grandes y de trazo grueso: 24 px en la barra web, 32 px en el panel móvil (cuadrícula de botones en columna, mín. 92 px).
+- En el móvil solo se ofrecen **Medir** y **Unir puntos** (`VISIBLES` en `panelHerramientas.ts`; para reactivar otras, añadir su id).

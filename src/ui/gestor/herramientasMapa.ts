@@ -1,9 +1,8 @@
-import { iconoControl, iconoRegla } from '@/ui/shared/iconos';
+import { iconoControl, iconoRegla, iconoZoomCaja } from '@/ui/shared/iconos';
 import { crearBotonModulo } from './botonesBarra';
 
-/** Icono «Zoom a caja»: un recuadro discontinuo (la zona que se dibuja) y una lupa con «+» (el acercamiento). */
-const iconoZoomCaja = (s = 16): string =>
-  `<svg width="${s}" height="${s}" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="28" y="28" width="96" height="96" rx="12" stroke-dasharray="20 16"/><circle cx="160" cy="160" r="44"/><path d="M192 192l32 32M160 142v36M142 160h36"/></svg>`;
+/** Tamaño de los iconos de la barra (px): grandes, para que se distingan los dibujos. */
+const TAM_ICONO = 24;
 
 export interface ModuloHerramientas {
   /** Contenedor para la barra (solo se ve en la pestaña del mapa). Solo iconos: el nombre queda en `title` y `aria-label`. */
@@ -29,9 +28,9 @@ export function crearModuloHerramientas(): ModuloHerramientas {
   elemento.setAttribute('role', 'group');
   elemento.setAttribute('aria-label', 'Herramientas');
 
-  const medir = crearBotonModulo({ rotulo: 'Medir', icono: iconoRegla(16) });
-  const control = crearBotonModulo({ rotulo: 'Control (unir puntos)', icono: iconoControl(16) });
-  const zoomCaja = crearBotonModulo({ rotulo: 'Zoom a caja', icono: iconoZoomCaja(16) });
+  const medir = crearBotonModulo({ rotulo: 'Medir', icono: iconoRegla(TAM_ICONO) });
+  const control = crearBotonModulo({ rotulo: 'Control (unir puntos)', icono: iconoControl(TAM_ICONO) });
+  const zoomCaja = crearBotonModulo({ rotulo: 'Zoom a caja', icono: iconoZoomCaja(TAM_ICONO) });
   elemento.append(medir.boton, control.boton, zoomCaja.boton);
 
   return {
