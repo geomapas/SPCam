@@ -23,6 +23,8 @@ export function montarZoomCaja(opts: {
   mapa: L.Map;
   /** Se llama al activarse y al apagarse (por cualquier causa), p. ej. para marcar el botón de la barra. */
   alCambiar?: (activa: boolean) => void;
+  /** Si se indica, al soltar la caja se llama a esto con el recuadro (en vez de encuadrar el mapa en él). Sirve para reutilizar el gesto, p. ej. al elegir una zona. */
+  alCaja?: (limites: L.LatLngBounds) => void;
 }): HerramientaZoomCaja {
   const { mapa } = opts;
   const contenedor = mapa.getContainer();
@@ -94,7 +96,8 @@ export function montarZoomCaja(opts: {
     if (Math.abs(fin.x - a.x) < MINIMO_PX || Math.abs(fin.y - a.y) < MINIMO_PX) return; // fue un toque: se sigue esperando la caja
     const limites = L.latLngBounds(mapa.containerPointToLatLng(a), mapa.containerPointToLatLng(fin));
     detener();
-    mapa.fitBounds(limites, { animate: true, maxZoom: 21 });
+    if (opts.alCaja) opts.alCaja(limites);
+    else mapa.fitBounds(limites, { animate: true, maxZoom: 21 });
   };
 
   const alCancelarPuntero = (ev: PointerEvent): void => {

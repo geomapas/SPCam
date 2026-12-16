@@ -40,6 +40,8 @@ export interface MapaBase {
   etiqueta: string;
   icono: IconoBase;
   fuente: Fuente;
+  /** Se puede guardar en el móvil para verlo sin conexión (solo APK). Solo para fuentes WMS con licencia que lo permita. */
+  sinConexion?: boolean;
 }
 
 export interface CapaTematica {
@@ -57,6 +59,7 @@ export const MAPAS_BASE: readonly MapaBase[] = [
     nombre: 'Ortofoto',
     etiqueta: 'Orto',
     icono: 'satelite',
+    sinConexion: true,
     // Ortofoto 2024 de la Junta de CLM (misma fuente que GEOmapas). Selector de año: pendiente.
     fuente: {
       tipo: 'wms',

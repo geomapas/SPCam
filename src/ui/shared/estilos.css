@@ -836,3 +836,29 @@ body.navegando .leaflet-marker-icon { pointer-events: none !important; } /* mien
 .seg-tec-nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .seg-tec-edad { flex: none; font-size: 12px; color: var(--suave); }
 @media (hover: hover) { .seg-tec:hover { background: var(--hover); } }
+
+/* ── Ortofoto sin conexión (APK): panel de configuración / progreso y lista de zonas ── */
+.zona-panel {
+  position: fixed; z-index: 20; left: var(--margen); right: var(--margen); bottom: calc(var(--alto-dock) + 8px);
+  max-width: var(--ancho-hud); margin: 0 auto; padding: 14px; border-radius: var(--r-2xl); box-shadow: var(--sombra-2xl);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.zona-panel[hidden] { display: none; }
+.zona-titulo { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--texto); }
+.zona-casilla { display: flex; align-items: flex-start; gap: 8px; min-height: 28px; font-size: 12px; line-height: 16px; color: var(--texto-2); }
+.zona-casilla input { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--acento); }
+.zona-resumen { font-size: 12px; line-height: 16px; color: var(--texto-2); }
+.zona-resumen.zona-error { color: var(--coral); }
+.zona-acciones { display: flex; gap: 8px; }
+.zona-acciones .btn { flex: 1; min-width: 0; min-height: 40px; padding-left: 8px; padding-right: 8px; }
+.zona-acciones .btn-acento { flex: 1.4; }
+.zona-barra { height: 8px; border-radius: 999px; background: var(--tarjeta); overflow: hidden; }
+.zona-barra-relleno { height: 100%; width: 0; border-radius: 999px; background: var(--acento); transition: width .2s; }
+.aj-offline { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--linea); }
+.zonas-lista { display: flex; flex-direction: column; gap: 10px; }
+.zonas-intro { font-size: 12px; line-height: 16px; color: var(--suave); }
+.zona-item { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: var(--r-xl); background: var(--tarjeta); border: 1px solid var(--linea); }
+.zona-item-nombre { font-size: 13px; font-weight: 600; color: var(--texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zona-item-detalle { font-size: 11px; line-height: 16px; color: var(--suave); margin-bottom: 2px; }
+.zona-item-botones { display: flex; gap: 6px; flex-wrap: wrap; }
+.zona-item-botones .btn { min-height: 34px; }

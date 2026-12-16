@@ -141,3 +141,10 @@ Una herramienta más, como Medir: en el móvil, en Herramientas → **Unir punto
 ## Ronda de ajustes (15-12-2026)
 - Panel «Técnicos»: cada filtro de Recorridos ocupa una línea completa (`.seg-barra` en columna); al activar Posición se despliega la lista de técnicos (`.seg-lista`/`.seg-tec`, punto verde/gris + «hace X min»); al pulsar uno el mapa va a su posición. El panel se ajusta a su contenido (`.g-panel-auto`); Capas y Filtros siguen a pantalla completa.
 - Ajustes (escritorio): popover centrado bajo la barra en el eje de las pestañas (`centrado: true`, `--g-centro`), separado 14 px de la barra.
+
+## Ortofoto sin conexión (solo APK, 16-12-2026)
+- **Dónde:** Ajustes (ruletita) → «Ortofoto sin conexión · Zonas» (solo `Capacitor.isNativePlatform()`; ni PWA ni escritorio). Abre una lista de zonas guardadas (nombre, superficie, peso, fecha, «Incompleta · n %») con Ver / Reanudar / Borrar y el botón «Descargar zona nueva».
+- **Elegir zona:** se arrastra un recuadro sobre el mapa (gesto de `herramientaZoomCaja` con `alCaja`) o se pulsa «Pantalla» (lo que se ve). Barra superior `.medir-*` y panel inferior `.zona-panel`: nombre, calidad (Alta 0,8 / Media 0,6 / Baja 0,45 en JPEG), casilla «vistas más alejadas» (zoom 14–18, ≈ +33 %), resumen «N teselas · peso» y Cancelar / Dibujar otra / Descargar.
+- **Peso:** antes de descargar se bajan y recomprimen 8 teselas reales de la zona (`medirMuestra`) y se multiplica; sin red, valores por defecto con «≈». Se avisa si no hay espacio o si pasa de 150 000 teselas.
+- **Almacén:** Dexie v8, tablas `teselas` (clave `ortofoto/z/x/y`, JPEG como ArrayBuffer) y `zonasOffline`. La capa de ortofoto (`capaWmsOffline.ts`) mira primero lo guardado y, si falta, pide a la red. Borrar una zona conserva las teselas compartidas con otra zona solapada.
+- **Descarga:** 6 peticiones a la vez con `CapacitorHttp` (sin CORS), reintentos, comprobación de que la respuesta es imagen, pantalla encendida (wake lock), reanudable (se saltan las teselas ya guardadas); 15 fallos seguidos → «Se perdió la conexión».

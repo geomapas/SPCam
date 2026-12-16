@@ -58,3 +58,29 @@ export const FOTOS = {
     minimapaEsperaMs: 6000,
   },
 } as const;
+
+/** Ortofoto sin conexión (solo en el APK): zonas que el técnico descarga al móvil. */
+export const OFFLINE = {
+  /** Mapa base que se guarda (id del catálogo). */
+  fuente: 'ortofoto',
+  /** Zoom más cercano de la ortofoto (el nativo del servicio). Es el que se descarga siempre. */
+  zoomMax: 19,
+  /** Con «incluir vistas más alejadas»: se guardan también los niveles desde este hasta el máximo-1 (suma ~1/3 más). */
+  zoomMinAlejado: 14,
+  /** Teselas que se piden a la vez al servidor de la Junta (sin pasarse: es un servicio público). */
+  concurrencia: 6,
+  reintentos: 3,
+  /** Fallos seguidos (ya reintentados) tras los cuales se para la descarga por falta de conexión. */
+  fallosSeguidosMax: 15,
+  /** Tope de teselas por zona (~2 GB a calidad alta): por encima hay que dibujar un recuadro menor. */
+  maxTeselasZona: 150_000,
+  /** Teselas que se miden de verdad (descargadas y recomprimidas) para estimar el peso antes de bajar la zona. */
+  muestra: 8,
+  /** Teselas por lote: se comprueba qué falta y se escribe en la base de una vez. */
+  lote: 400,
+  /** Calidad JPEG de la recompresión según lo elegido. «Alta» casi no se nota; «baja» es la más ligera. */
+  calidades: { alta: 0.8, media: 0.6, baja: 0.45 },
+  calidadPorDefecto: 'media',
+  /** Peso medio por tesela (bytes) si no se puede medir la muestra. */
+  bytesPorTeselaDefecto: { alta: 22_000, media: 15_000, baja: 10_000 },
+} as const;

@@ -6,7 +6,7 @@ import { crearPopover, type Anclaje } from './superficies';
 export function montarPanelAjustes(opts: { boton: HTMLButtonElement; /** Escritorio: abrir pegado a un elemento en vez de sobre el dock */ anclado?: Anclaje;
   /** Escritorio: abrir centrado bajo la barra, en el eje de las pestañas (Datos · Mapa · Gestión) */
   centrado?: boolean;
-}): { anadir(bloque: HTMLElement): void } {
+}): { anadir(bloque: HTMLElement): void; cerrar(): void } {
   const cont = document.createElement('div');
   const fila = document.createElement('div');
   fila.className = 'aj-fila';
@@ -35,6 +35,6 @@ export function montarPanelAjustes(opts: { boton: HTMLButtonElement; /** Escrito
 
   const pintar = () => botones.forEach((b, t) => b.setAttribute('aria-pressed', String(t === temaActual())));
   pintar();
-  crearPopover({ boton: opts.boton, zona: opts.centrado ? 'cabecera' : opts.anclado ? 'anclado' : 'dock', anclado: opts.anclado, alinear: opts.centrado ? 'centro' : 'fin', etiqueta: 'Ajustes', contenido: cont, ancho: 'ancho-64', alAbrir: pintar });
-  return { anadir: (bloque) => cont.append(bloque) };
+  const popover = crearPopover({ boton: opts.boton, zona: opts.centrado ? 'cabecera' : opts.anclado ? 'anclado' : 'dock', anclado: opts.anclado, alinear: opts.centrado ? 'centro' : 'fin', etiqueta: 'Ajustes', contenido: cont, ancho: 'ancho-64', alAbrir: pintar });
+  return { anadir: (bloque) => cont.append(bloque), cerrar: () => popover.cerrar() };
 }

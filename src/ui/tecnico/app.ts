@@ -19,6 +19,7 @@ import { montarPanelHerramientas } from '@/ui/shared/panelHerramientas';
 import { crearCapasSeguimiento } from '@/ui/gestor/capasSeguimiento';
 import { montarPanelCapas } from '@/ui/shared/panelCapas';
 import { montarPanelUsuario } from '@/ui/shared/panelUsuario';
+import { montarOrtofotoOffline, type OrtofotoOffline } from './ortofotoOffline';
 import { montarSelectorBase } from '@/ui/shared/selectorBase';
 import { montarSincronizacionAuto } from '@/ui/shared/sincronizacion';
 import { montarControlesMovil } from './controlesMovil';
@@ -27,22 +28,26 @@ import { montarPanelTrack } from './panelTrack';
 
 const { botonUsuario, botonUbicacion, botonTrack } = montarCabecera({ conTrack: true });
 const dock = montarDock();
-montarPanelAjustes({ boton: dock.botonAjustes });
+const ajustes = montarPanelAjustes({ boton: dock.botonAjustes });
 let medicion: HerramientaMedir | null = null; // se crean cuando existe el mapa
 let unir: { iniciar(): void; detener(): void } | null = null;
 let navegar: HerramientaNavegar | null = null;
+let ortofoto: OrtofotoOffline | null = null;
 montarPanelHerramientas({
   boton: dock.botonHerramientas,
   alPulsar: {
     medir: () => {
+      ortofoto?.detenerSeleccion();
       navegar?.detener();
       medicion?.iniciar();
     },
     control: () => {
+      ortofoto?.detenerSeleccion();
       navegar?.detener();
       unir?.iniciar();
     },
     navegar: () => {
+      ortofoto?.detenerSeleccion();
       medicion?.detener(); // una sola herramienta a la vez
       unir?.detener();
       navegar?.iniciar();
@@ -64,6 +69,16 @@ unir = montarControlesMovil({ app, fichas }).herramienta;
 let proyectoActual: GestorProyecto | null = null;
 medicion = montarMedicion({ app, proyecto: () => proyectoActual });
 navegar = montarNavegar({ app });
+// Ortofoto sin conexión (solo APK): descargar zonas al móvil. Su botón vive en Ajustes.
+ortofoto = montarOrtofotoOffline({
+  app,
+  ajustes,
+  detenerOtras: () => {
+    medicion?.detener();
+    unir?.detener();
+    navegar?.detener();
+  },
+});
 const trazaEnCurso = new Traza(mapa); // coral: el recorrido que se está grabando
 const trazaGuardada = new Traza(mapa, '#38bdf8'); // azul: un recorrido guardado que se consulta
 

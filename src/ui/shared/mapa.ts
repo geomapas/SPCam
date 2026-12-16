@@ -16,9 +16,12 @@ import { LIMITE_PINES_ICONO, UMBRAL_PINS_ZOOM } from '@/config';
 import { porTramos } from '@/domain/tracks/geo';
 import type { PosicionActual } from '@/domain/ubicacion';
 import type { TrackPoint } from '@/domain/types';
+import { hayOffline } from '@/data/mapaOffline/almacen';
 import { mostrarAviso } from './aviso';
+import { crearCapaWmsOffline } from './capaWmsOffline';
 
-function crearCapaLeaflet(f: Fuente, zIndex: number): L.TileLayer {
+/** `idOffline`: si se indica (y es el APK), la capa WMS usa antes las teselas guardadas en el móvil. */
+function crearCapaLeaflet(f: Fuente, zIndex: number, idOffline?: string): L.TileLayer {
   if (f.tipo === 'xyz') {
     return L.tileLayer(f.url, {
       maxZoom: f.maxZoom,
@@ -27,7 +30,7 @@ function crearCapaLeaflet(f: Fuente, zIndex: number): L.TileLayer {
       zIndex,
     });
   }
-  return L.tileLayer.wms(f.url, {
+  const opcionesWms: L.WMSOptions = {
     layers: f.capas,
     format: f.formato,
     transparent: f.transparente,
@@ -40,7 +43,8 @@ function crearCapaLeaflet(f: Fuente, zIndex: number): L.TileLayer {
     zIndex,
     ...(f.minZoom !== undefined ? { minZoom: f.minZoom } : {}),
     ...(f.claseCss ? { className: f.claseCss } : {}),
-  });
+  };
+  return idOffline && hayOffline() ? crearCapaWmsOffline(f.url, opcionesWms, idOffline) : L.tileLayer.wms(f.url, opcionesWms);
 }
 
 const esPunto = (f?: Feature) => f?.geometry?.type === 'Point' || f?.geometry?.type === 'MultiPoint';
@@ -198,10 +202,10 @@ export function crearMapa(contenedor: HTMLElement): MapaApp {
   const cache = new Map<string, L.TileLayer>();
   let baseActual: string | null = null;
 
-  const obtener = (clave: string, f: Fuente, z: number): L.TileLayer => {
+  const obtener = (clave: string, f: Fuente, z: number, idOffline?: string): L.TileLayer => {
     let l = cache.get(clave);
     if (!l) {
-      l = crearCapaLeaflet(f, z);
+      l = crearCapaLeaflet(f, z, idOffline);
       cache.set(clave, l);
     }
     return l;
@@ -211,7 +215,7 @@ export function crearMapa(contenedor: HTMLElement): MapaApp {
     if (e.base !== baseActual) {
       if (baseActual) cache.get(`base:${baseActual}`)?.remove();
       const def = MAPAS_BASE.find((m) => m.id === e.base);
-      if (def) obtener(`base:${def.id}`, def.fuente, 1).addTo(map);
+      if (def) obtener(`base:${def.id}`, def.fuente, 1, def.sinConexion ? def.id : undefined).addTo(map);
       baseActual = def ? def.id : null;
     }
     CAPAS_TEMATICAS.forEach((c, i) => {

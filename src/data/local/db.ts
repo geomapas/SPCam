@@ -4,6 +4,7 @@ import type { CapaProyecto } from '@/domain/capas/proyecto';
 import type { ControlLocal } from '@/domain/controles/tipos';
 import type { FormularioLocal, FotoLocal, RegistroLocal } from '@/domain/formularios/tipos';
 import type { TrackRecord } from '@/domain/types';
+import type { ZonaOffline } from '@/domain/mapaOffline/zonas';
 
 export interface Preferencia {
   clave: string;
@@ -21,6 +22,7 @@ export interface Preferencia {
  *  v6: borrados (fichas ya enviadas que se borraron en el dispositivo y falta avisar a la nube)
  *  v5: fotos de las fichas (JPEG comprimidos, hasta enviarse)
  *  v7: controles (polígonos de control creados en el dispositivo, hasta que suben a la nube)
+ *  v8: teselas (ortofoto guardada en el móvil para verla sin conexión) y zonasOffline (qué zonas se han descargado)
  *  v4: formularios (definiciones descargadas, una fila por versión) y registros (fichas de muestreo rellenadas en el dispositivo)
  */
 class GeoCampoDB extends Dexie {
@@ -33,6 +35,8 @@ class GeoCampoDB extends Dexie {
   fotos!: Table<FotoLocal, string>;
   borrados!: Table<{ id: string; en: number }, string>;
   controles!: Table<ControlLocal, string>;
+  teselas!: Table<{ clave: string; datos: ArrayBuffer }, string>;
+  zonasOffline!: Table<ZonaOffline, string>;
 
   constructor() {
     super('geocampo') // nombre interno histórico: NO cambiarlo (se perderían los datos de los móviles);
@@ -86,6 +90,19 @@ class GeoCampoDB extends Dexie {
       fotos: 'id, registro',
       borrados: 'id',
       controles: 'id, creado',
+    });
+    this.version(8).stores({
+      tracks: 'id, status, startedAt',
+      preferencias: 'clave',
+      capasProyecto: 'id, creada',
+      capasProyectoDatos: 'id',
+      formularios: 'clave, id_formulario',
+      registros: 'id, id_formulario, estado, modificado',
+      fotos: 'id, registro',
+      borrados: 'id',
+      controles: 'id, creado',
+      teselas: 'clave',
+      zonasOffline: 'id, creada',
     });
   }
 }
