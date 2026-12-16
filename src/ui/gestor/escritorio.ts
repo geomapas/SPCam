@@ -35,7 +35,7 @@ export interface Escritorio {
   /** Panel lateral izquierdo (Capas) y derecho (Filtros): se abren con sus botones de la barra. */
   panelCapas: PanelLateral;
   panelFiltros: PanelLateral;
-  /** Panel «Técnicos» (recorridos y posiciones): a la izquierda, en el mismo sitio que Capas (al abrir uno se cierra el otro). */
+  /** Panel «Técnicos» (recorridos y posiciones): a la izquierda, con la altura de su contenido, en el mismo sitio que Capas (al abrir uno se cierra el otro). */
   panelTecnicos: PanelLateral;
   /** Ficha de un registro: ventana flotante propia, a la derecha, encima de Filtros. Sin botón en la barra (se abre al elegir un registro). */
   panelDetalle: PanelLateral;
@@ -102,7 +102,7 @@ export function montarEscritorio(): Escritorio {
   grupo.prepend(herramientas.elemento);
   barra.querySelector('.g-barra-izq')!.append(paneles.elemento);
   const panelCapas = crearPanelLateral({ lado: 'izq', titulo: 'Capas', icono: iconoCapas(16), boton: paneles.botonCapas, abierto: false });
-  const panelTecnicos = crearPanelLateral({ lado: 'izq', titulo: 'Técnicos', icono: iconoUsuarios(16), boton: paneles.botonTecnicos, abierto: false });
+  const panelTecnicos = crearPanelLateral({ lado: 'izq', titulo: 'Técnicos', icono: iconoUsuarios(16), boton: paneles.botonTecnicos, clase: 'g-panel-auto', abierto: false });
   // Capas y Técnicos comparten el lado izquierdo: abrir uno cierra el otro
   panelCapas.alCambiar((abierto) => abierto && panelTecnicos.cerrar());
   panelTecnicos.alCambiar((abierto) => abierto && panelCapas.cerrar());

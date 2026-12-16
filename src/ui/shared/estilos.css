@@ -448,6 +448,8 @@ body.escritorio {
 body.escritorio #mapa { top: var(--g-barra); left: var(--g-izq); right: var(--g-der); }
 body.escritorio .hoja { left: var(--g-izq); right: var(--g-der); }
 body.escritorio .popover-cabecera .popover-fila { max-width: none; }
+/* Ajustes: centrado en el eje de las pestañas y separado de la barra */
+body.escritorio .popover-cabecera[data-alinear="centro"] { top: calc(var(--g-barra) + 14px); left: var(--g-centro); right: auto; transform: translateX(-50%); padding: 0; }
 /* Panel de medición: centrado bajo la barra (en el eje de las pestañas), para no chocar con el panel de Filtros de la derecha ni con el de Capas, y por encima de los paneles.
    Una sola fila: modo (Área | Línea) a la izquierda, valor medido en el centro y acciones a la derecha. Los avisos van bajo la barra. */
 body.escritorio .medir-barra { z-index: 24; top: calc(var(--g-barra) + 14px); left: var(--g-centro); right: auto; width: min(540px, calc(100vw - 2 * var(--margen))); transform: translateX(-50%); }
@@ -492,6 +494,8 @@ body:not(.vista-mapa) .g-modulo { display: none; }
   backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
 }
 .g-panel-detalle { z-index: 23; }
+/* Técnicos: se ajusta a su contenido (crece al desplegar filtros o la lista) hasta llegar al borde inferior */
+.g-panel-auto { bottom: auto; max-height: calc(100vh - var(--g-barra) - 2 * var(--margen)); }
 .g-panel-x { margin-left: auto; }
 .g-panel-izq { left: var(--margen); animation: g-panel-entra-izq .2s ease-out; }
 .g-panel-der { right: var(--margen); animation: g-panel-entra-der .2s ease-out; }
@@ -821,3 +825,14 @@ body.navegando .leaflet-marker-icon { pointer-events: none !important; } /* mien
 
 /* Ajustes (escritorio): bloque con título y tarjetas debajo (mapa base) */
 .aj-bloque { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+
+/* Técnicos: cada filtro ocupa una línea del ancho de la capa; la lista de técnicos va debajo de «Posición» */
+.seg-barra { flex-direction: column; align-items: stretch; gap: 6px; margin: 8px 0 6px; }
+.seg-barra .filtro-boton { width: 100%; justify-content: space-between; }
+.seg-barra .filtro-boton-texto { max-width: none; flex: 1; min-width: 0; text-align: left; }
+.seg-lista { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 6px; }
+.seg-tec { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px; border-radius: var(--r-xl); text-align: left; background: var(--tarjeta); border: 1px solid var(--linea); color: var(--texto); font-size: 13px; }
+.seg-tec .punto { flex: none; }
+.seg-tec-nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.seg-tec-edad { flex: none; font-size: 12px; color: var(--suave); }
+@media (hover: hover) { .seg-tec:hover { background: var(--hover); } }

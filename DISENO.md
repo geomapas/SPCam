@@ -137,3 +137,7 @@ Una herramienta más, como Medir: en el móvil, en Herramientas → **Unir punto
 - Módulo de la barra: **Capas | Técnicos | Filtros**. «Técnicos» abre un panel a la IZQUIERDA con Recorridos y Posición de técnicos (filtros, descarga y refresco incluidos); comparte lado con Capas, así que abrir uno cierra el otro. Solo en escritorio: en el móvil esas dos capas siguen en «Capas temáticas».
 - Los paneles laterales llegan hasta el borde inferior (`bottom: var(--margen)`), sin tope de alto.
 - El selector Ortofoto | Mapa ya no flota sobre el mapa en escritorio: es una fila «Mapa base» en Ajustes (la ruletita; `crearFilaMapaBase`). `hudMapa.ts` queda sin usar (se puede borrar). En el móvil no cambia.
+
+## Ronda de ajustes (15-12-2026)
+- Panel «Técnicos»: cada filtro de Recorridos ocupa una línea completa (`.seg-barra` en columna); al activar Posición se despliega la lista de técnicos (`.seg-lista`/`.seg-tec`, punto verde/gris + «hace X min»); al pulsar uno el mapa va a su posición. El panel se ajusta a su contenido (`.g-panel-auto`); Capas y Filtros siguen a pantalla completa.
+- Ajustes (escritorio): popover centrado bajo la barra en el eje de las pestañas (`centrado: true`, `--g-centro`), separado 14 px de la barra.

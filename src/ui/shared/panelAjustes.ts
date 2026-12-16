@@ -3,7 +3,10 @@ import { iconoLuna, iconoSol } from './iconos';
 import { crearPopover, type Anclaje } from './superficies';
 
 /** Ajustes: la apariencia (claro u oscuro) y, en escritorio, el mapa base (se añade con `anadir`). */
-export function montarPanelAjustes(opts: { boton: HTMLButtonElement; /** Escritorio: abrir pegado a un elemento en vez de sobre el dock */ anclado?: Anclaje }): { anadir(bloque: HTMLElement): void } {
+export function montarPanelAjustes(opts: { boton: HTMLButtonElement; /** Escritorio: abrir pegado a un elemento en vez de sobre el dock */ anclado?: Anclaje;
+  /** Escritorio: abrir centrado bajo la barra, en el eje de las pestañas (Datos · Mapa · Gestión) */
+  centrado?: boolean;
+}): { anadir(bloque: HTMLElement): void } {
   const cont = document.createElement('div');
   const fila = document.createElement('div');
   fila.className = 'aj-fila';
@@ -32,6 +35,6 @@ export function montarPanelAjustes(opts: { boton: HTMLButtonElement; /** Escrito
 
   const pintar = () => botones.forEach((b, t) => b.setAttribute('aria-pressed', String(t === temaActual())));
   pintar();
-  crearPopover({ boton: opts.boton, zona: opts.anclado ? 'anclado' : 'dock', anclado: opts.anclado, alinear: 'fin', etiqueta: 'Ajustes', contenido: cont, ancho: 'ancho-64', alAbrir: pintar });
+  crearPopover({ boton: opts.boton, zona: opts.centrado ? 'cabecera' : opts.anclado ? 'anclado' : 'dock', anclado: opts.anclado, alinear: opts.centrado ? 'centro' : 'fin', etiqueta: 'Ajustes', contenido: cont, ancho: 'ancho-64', alAbrir: pintar });
   return { anadir: (bloque) => cont.append(bloque) };
 }

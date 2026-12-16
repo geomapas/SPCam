@@ -368,6 +368,7 @@ export function crearCapasSeguimiento(opts: { app: MapaApp }): CapaExtra[] {
   const swP = interruptor('Posición de técnicos', (v) => {
     posOn = v;
     notaP.hidden = !v;
+    listaP.hidden = !v;
     if (v) {
       void cargarPosiciones();
       temporizador = window.setInterval(() => void cargarPosiciones(), CADA_MS);
@@ -376,11 +377,14 @@ export function crearCapasSeguimiento(opts: { app: MapaApp }): CapaExtra[] {
       temporizador = null;
       mapa.removeLayer(grupoPos);
       grupoPos.clearLayers();
+      listaP.replaceChildren();
     }
   });
   derP.append(btnRecargarP, swP);
   filaP.append(izqP, derP);
-  contP.append(filaP, notaP);
+  const listaP = el('div', 'seg-lista');
+  listaP.hidden = true;
+  contP.append(filaP, notaP, listaP);
 
   let ultimaCarga = 0;
   async function cargarPosiciones(): Promise<void> {
@@ -402,13 +406,28 @@ export function crearCapasSeguimiento(opts: { app: MapaApp }): CapaExtra[] {
     grupoPos.clearLayers();
     if (!mapa.hasLayer(grupoPos)) grupoPos.addTo(mapa);
     let activos = 0;
-    for (const p of posiciones) {
+    listaP.replaceChildren();
+    for (const p of [...posiciones].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))) {
       const edad = ahora - p.t;
       const apagada = !p.grabando || edad > VIEJA_MS;
       if (!apagada) activos++;
       const m = L.marker([p.lat, p.lon], { icon: iconoTecnico(apagada ? GRIS_SIN_CONEXION : colorToken('--ok', '#10b981')), opacity: apagada ? 0.85 : 1, keyboard: false });
       m.bindTooltip(tooltip([p.nombre, apagada ? 'Sin conexión' : 'En línea', p.grabando ? `${hace(edad)} (${hora(new Date(p.t))})` : `Recorrido terminado ${hace(edad)}`]), { direction: 'top', offset: [0, -16] });
       m.addTo(grupoPos);
+      // Lista bajo la capa: al elegir un técnico el mapa va a su posición
+      const fila = el('button', 'seg-tec');
+      fila.type = 'button';
+      fila.title = `Ir a la posición de ${p.nombre}`;
+      const punto = el('span', 'punto');
+      const col = apagada ? GRIS_SIN_CONEXION : colorToken('--ok', '#10b981');
+      punto.style.background = col;
+      punto.style.boxShadow = `0 0 0 2px ${col}`;
+      fila.append(punto, el('span', 'seg-tec-nombre', p.nombre), el('span', 'seg-tec-edad', apagada && !p.grabando ? 'sin conexión' : hace(edad)));
+      fila.addEventListener('click', () => {
+        mapa.setView([p.lat, p.lon], Math.max(mapa.getZoom(), 16));
+        m.openTooltip();
+      });
+      listaP.append(fila);
     }
     notaP.textContent = posiciones.length
       ? `${activos} en línea (verde) · ${posiciones.length - activos} sin conexión (gris) · actualizado a las ${hora(new Date(ultimaCarga))}`

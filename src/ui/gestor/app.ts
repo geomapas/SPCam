@@ -17,7 +17,7 @@ import { montarControlesWeb } from './controlesWeb';
 // Estructura de escritorio: barra con pestañas, herramientas, Capas | Filtros, ajustes y usuario, y paneles laterales
 const escritorio = montarEscritorio();
 montarPanelUsuario({ boton: escritorio.botonUsuario });
-const ajustes = montarPanelAjustes({ boton: escritorio.botonAjustes, anclado: { anclaje: escritorio.anclajeAjustes } });
+const ajustes = montarPanelAjustes({ boton: escritorio.botonAjustes, centrado: true });
 
 let medicion: HerramientaMedir | null = null; // se crea cuando existe el mapa
 // Herramienta «Medir» de la barra: alterna la medición

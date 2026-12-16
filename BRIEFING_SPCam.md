@@ -358,3 +358,5 @@ az functionapp config appsettings set --resource-group rg-spcam-dev --name func-
 - **Paso 15 (15-12-2026): escritorio.** Nuevo panel «Técnicos» (izquierda, junto a Capas) con recorridos y posiciones; paneles hasta el borde inferior; selector de mapa base movido a Ajustes. `hudMapa.ts` sin usar. Solo probado en navegador simulado.
 
 - **Corrección (15-12-2026):** la herramienta «Ir con Google Maps» se ofrece en toda la versión móvil del técnico (`__DESTINO__ === 'tecnico'`), no solo con `Capacitor.getPlatform()==='android'`: antes no salía si se abría la web del técnico en un navegador del móvil. Iconos del panel de herramientas del móvil: 24 px (eran 32 y desentonaban).
+
+- **Paso 16 (15-12-2026): ronda de ajustes de interfaz** (empezando por panel Técnicos y Ajustes; ver DISENO.md). Siguen más ajustes que el usuario irá indicando.
