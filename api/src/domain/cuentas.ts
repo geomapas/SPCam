@@ -16,6 +16,10 @@ const BLOQUEO_MIN = 15;
 export const ROLES = ['tecnico', 'colaborador', 'gestor'] as const;
 export type RolCuenta = (typeof ROLES)[number];
 
+export const ENTIDADES = ['JCCM', 'GEACAM', 'EXTERNO'] as const;
+export type Entidad = (typeof ENTIDADES)[number];
+const entidadValida = (e: unknown): e is Entidad => typeof e === 'string' && (ENTIDADES as readonly string[]).includes(e);
+
 export interface Tokens {
   access_token: string;
   refresh_token: string;
@@ -86,6 +90,8 @@ export interface UsuarioGestion {
   email: string;
   nombre: string;
   rol: string;
+  /** Dato informativo (JCCM, GEACAM, EXTERNO); null = sin indicar. */
+  entidad: string | null;
   es_superusuario: boolean;
   activo: boolean;
   tiene_password: boolean;
@@ -97,12 +103,13 @@ export async function listarUsuarios(): Promise<UsuarioGestion[]> {
     email: string;
     nombre: string;
     rol_codigo: string;
+    entidad: string | null;
     es_superusuario: boolean;
     activo: boolean;
     tiene_password: number;
     creado_en: Date;
   }>(
-    `SELECT email, nombre, rol_codigo, es_superusuario, activo, CASE WHEN password_hash IS NULL THEN 0 ELSE 1 END AS tiene_password, creado_en
+    `SELECT email, nombre, rol_codigo, entidad, es_superusuario, activo, CASE WHEN password_hash IS NULL THEN 0 ELSE 1 END AS tiene_password, creado_en
        FROM dbo.usuarios WHERE eliminado_en IS NULL ORDER BY es_superusuario DESC, nombre`,
     {},
   );
@@ -110,6 +117,7 @@ export async function listarUsuarios(): Promise<UsuarioGestion[]> {
     email: x.email,
     nombre: x.nombre,
     rol: x.rol_codigo,
+    entidad: x.entidad,
     es_superusuario: Boolean(x.es_superusuario),
     activo: Boolean(x.activo),
     tiene_password: Boolean(x.tiene_password),
@@ -123,14 +131,15 @@ const nombreValido = (n: unknown): n is string => typeof n === 'string' && n.tri
 export async function crearUsuario(cuerpo: unknown): Promise<'ok' | 'invalido' | 'existe'> {
   const o = cuerpo && typeof cuerpo === 'object' ? (cuerpo as Record<string, unknown>) : {};
   if (!correoValido(o['email']) || !nombreValido(o['nombre']) || !rolValido(o['rol']) || !claveValida(o['password'])) return 'invalido';
+  if (o['entidad'] !== undefined && o['entidad'] !== null && !entidadValida(o['entidad'])) return 'invalido';
   const superU = o['es_superusuario'] === true;
   if (o['es_superusuario'] !== undefined && typeof o['es_superusuario'] !== 'boolean') return 'invalido';
   if (superU && o['rol'] !== 'gestor') return 'invalido'; // «gestor superusuario» = rol gestor + superusuario
   const email = normalizarCorreo(o['email']);
   if ((await consultar(`SELECT 1 AS x FROM dbo.usuarios WHERE email = @email`, { email })).length > 0) return 'existe';
   await consultar(
-    `INSERT INTO dbo.usuarios (email, nombre, rol_codigo, es_superusuario, activo, password_hash) VALUES (@email, @nombre, @rol, @super, 1, @huella)`,
-    { email, nombre: o['nombre'].trim(), rol: o['rol'], super: superU, huella: await huellaDe(o['password']) },
+    `INSERT INTO dbo.usuarios (email, nombre, rol_codigo, entidad, es_superusuario, activo, password_hash) VALUES (@email, @nombre, @rol, @entidad, @super, 1, @huella)`,
+    { email, nombre: o['nombre'].trim(), rol: o['rol'], entidad: (o['entidad'] as string | null | undefined) ?? null, super: superU, huella: await huellaDe(o['password']) },
   );
   return 'ok';
 }
@@ -160,6 +169,11 @@ export async function actualizarUsuario(actor: UsuarioActual, correo: string, cu
     if (!nombreValido(o['nombre'])) return 'invalido';
     sets.push('nombre = @nombre');
     p['nombre'] = o['nombre'].trim();
+  }
+  if (o['entidad'] !== undefined) {
+    if (o['entidad'] !== null && !entidadValida(o['entidad'])) return 'invalido';
+    sets.push('entidad = @entidad');
+    p['entidad'] = o['entidad'];
   }
   let rolFinal = objetivo.rol_codigo;
   if (o['rol'] !== undefined) {

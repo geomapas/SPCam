@@ -64,6 +64,6 @@ export const iconoControl = (s = 16): string =>
 export const iconoZoomCaja = (s = 16): string =>
   `<svg width="${s}" height="${s}" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="22" y="22" width="92" height="92" rx="14"/><circle cx="166" cy="166" r="40"/><path d="M196 196l36 36M166 148v36M148 166h36"/></svg>`;
 
-/** Flecha de navegación (herramienta «Ir con Google Maps», solo en Android): sólida y gruesa para que se distinga a primera vista. */
+/** Flecha de navegación (herramienta «Google Maps»): sólida y gruesa para que se distinga a primera vista. */
 export const iconoNavegar = (s = 16): string =>
   `<svg width="${s}" height="${s}" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128 26 L214 226 L128 178 L42 226 Z" stroke="currentColor" stroke-width="20" stroke-linejoin="round"/></svg>`;

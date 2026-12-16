@@ -403,9 +403,9 @@ button.fila-nombre { text-align: left; min-width: 0; }
 .base-mini svg { width: 100%; height: 100%; display: block; }
 .base-mini::after { content: ''; position: absolute; inset: 0; border-radius: 8px; border: 1px solid rgba(128, 128, 128, 0.25); }
 
-.ancho-herramientas { width: 100%; padding: 6px; }
-.herramientas-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; }
-.herramienta { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 92px; padding: 14px 8px; border-radius: var(--r-xl); min-width: 0; font-size: 13px; font-weight: 600; color: var(--texto-2); transition: transform .1s, background-color .2s; }
+.ancho-herramientas { width: fit-content; max-width: 100%; padding: 6px; }
+.herramientas-grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(84px, auto); justify-content: center; gap: 4px; }
+.herramienta { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 8px 6px; border-radius: var(--r-xl); min-width: 0; font-size: 12px; font-weight: 600; color: var(--texto-2); transition: transform .1s, background-color .2s; }
 .herramienta:active { transform: scale(.95); }
 .herramienta-texto { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) { .herramienta:hover { background: var(--hover); } }
@@ -817,7 +817,7 @@ body.uniendo-control .leaflet-marker-icon { pointer-events: none !important; } /
 .datos-controles { display: flex; flex-direction: column; gap: 8px; margin-top: 24px; }
 .g-subtitulo { margin: 0; font-size: 14px; font-weight: 600; color: var(--texto); }
 
-/* Herramienta «Ir con Google Maps» (solo Android): popup con coordenadas y botón de 44 px */
+/* Herramienta «Google Maps»: popup con coordenadas y botón de 44 px */
 .popup-navegar { display: flex; flex-direction: column; gap: 8px; align-items: stretch; min-width: 190px; }
 .popup-navegar-coords { font-size: 12px; color: var(--suave); text-align: center; }
 .popup-navegar-ir { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }

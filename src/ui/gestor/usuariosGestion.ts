@@ -1,4 +1,4 @@
-import { actualizarUsuarioNube, crearUsuarioNube, listarUsuariosNube, type UsuarioGestion } from '@/data/api/usuariosApi';
+import { actualizarUsuarioNube, crearUsuarioNube, listarUsuariosNube, type Entidad, type UsuarioGestion } from '@/data/api/usuariosApi';
 import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoLapiz, iconoMas } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
@@ -9,6 +9,14 @@ const ROLES: Array<{ id: UsuarioGestion['rol']; texto: string }> = [
   { id: 'colaborador', texto: 'Colaborador' },
   { id: 'gestor', texto: 'Gestor' },
 ];
+/** Entidad (dato informativo; no da ni quita permisos). */
+const ENTIDADES: Array<{ id: Entidad; texto: string }> = [
+  { id: 'JCCM', texto: 'JCCM' },
+  { id: 'GEACAM', texto: 'Geacam' },
+  { id: 'EXTERNO', texto: 'Externo' },
+];
+const textoEntidad = (u: UsuarioGestion): string => ENTIDADES.find((x) => x.id === u.entidad)?.texto ?? '';
+
 /** Opciones del selector: «Gestor superusuario» = rol gestor + superusuario. */
 const OPCIONES: Array<{ id: string; texto: string }> = [...ROLES.map((r) => ({ id: r.id, texto: r.texto })), { id: 'gestor_super', texto: 'Gestor superusuario' }];
 const valorRol = (u: UsuarioGestion | null): string => (u?.es_superusuario ? 'gestor_super' : (u?.rol ?? 'tecnico'));
@@ -47,32 +55,50 @@ export function montarUsuariosGestion(contenedor: HTMLElement, yo: string): void
   nuevo.type = 'button';
   nuevo.innerHTML = `<span style="display:inline-flex;margin-right:6px">${iconoMas(12)}</span>`;
   nuevo.append(document.createTextNode('Nuevo usuario'));
-  barra.append(contador, nuevo);
+  const buscador = el('input', 'campo-texto');
+  buscador.type = 'search';
+  buscador.placeholder = 'Buscar por nombre, correo o entidad';
+  buscador.setAttribute('aria-label', 'Buscar usuarios por nombre, correo o entidad');
+  buscador.autocomplete = 'off';
+  buscador.style.cssText = 'flex:1;min-width:180px;max-width:360px';
+  barra.append(contador, buscador, nuevo);
   const marco = el('div', 'datos-tabla-marco');
   tarjeta.append(barra, marco);
   contenedor.append(tarjeta);
 
+  let usuarios: UsuarioGestion[] = [];
+  /** Sin tildes ni mayúsculas, para que «lopez» encuentre «López». */
+  const norm = (t: string): string => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  buscador.addEventListener('input', () => pintar(usuarios));
+
   async function cargar(): Promise<void> {
     marco.replaceChildren(el('p', 'nota', 'Cargando usuarios…'));
     try {
-      pintar(await listarUsuariosNube());
+      usuarios = await listarUsuariosNube();
+      pintar(usuarios);
     } catch (e) {
       marco.replaceChildren(el('p', 'nota', e instanceof Error ? e.message : String(e)));
     }
   }
 
-  function pintar(usuarios: UsuarioGestion[]): void {
-    contador.textContent = `${usuarios.length} usuario${usuarios.length === 1 ? '' : 's'}`;
+  function pintar(todos: UsuarioGestion[]): void {
+    const q = norm(buscador.value.trim());
+    const lista = q ? todos.filter((u) => norm(`${u.nombre} ${u.email} ${textoEntidad(u)} ${u.entidad ?? ''}`).includes(q)) : todos;
+    contador.textContent = q ? `${lista.length} de ${todos.length} usuarios` : `${todos.length} usuario${todos.length === 1 ? '' : 's'}`;
     const t = el('table', 'datos-tabla');
     const cab = el('tr');
-    for (const h of ['Nombre', 'Correo', 'Rol', 'Estado', '']) cab.append(el('th', undefined, h));
+    for (const h of ['Nombre', 'Correo', 'Entidad', 'Rol', 'Estado', '']) cab.append(el('th', undefined, h));
     const cabeza = el('thead');
     cabeza.append(cab);
     t.append(cabeza);
     const cuerpo = el('tbody');
-    for (const u of usuarios) {
+    if (lista.length === 0) {
+      marco.replaceChildren(el('p', 'nota', 'Ningún usuario coincide con la búsqueda.'));
+      return;
+    }
+    for (const u of lista) {
       const f = el('tr');
-      f.append(el('td', undefined, u.nombre), el('td', undefined, u.email));
+      f.append(el('td', undefined, u.nombre), el('td', undefined, u.email), el('td', undefined, textoEntidad(u) || '—'));
       f.append(el('td', undefined, textoRol(u)));
       const estado = el('td');
       estado.append(el('span', `chip-estado ${u.activo && u.tiene_password ? 'enviada' : 'rechazada'}`, !u.activo ? 'Desactivado' : u.tiene_password ? 'Activo' : 'Sin contraseña'));
@@ -103,6 +129,9 @@ export function montarUsuariosGestion(contenedor: HTMLElement, yo: string): void
     const nombre = el('input', 'campo-texto');
     nombre.value = u?.nombre ?? '';
     nombre.autocomplete = 'off';
+    const entidad = el('select', 'campo-texto');
+    entidad.append(new Option('Sin indicar', '', false, !u?.entidad));
+    for (const e of ENTIDADES) entidad.append(new Option(e.texto, e.id, false, e.id === u?.entidad));
     const rol = el('select', 'campo-texto');
     for (const r of OPCIONES) rol.append(new Option(r.texto, r.id, false, r.id === valorRol(u)));
     rol.disabled = Boolean(u && u.email === yo);
@@ -127,7 +156,7 @@ export function montarUsuariosGestion(contenedor: HTMLElement, yo: string): void
     error.hidden = true;
     const nota = el('p', 'nota', 'Anota la contraseña: no se puede volver a ver. Si se olvida, se pone una nueva. Al cambiarla se cierran las sesiones de ese usuario.');
 
-    contenido.append(campo('Correo', correo), campo('Nombre', nombre), campo('Rol', rol), campo(u ? 'Nueva contraseña' : 'Contraseña', filaClave));
+    contenido.append(campo('Correo', correo), campo('Nombre', nombre), campo('Entidad', entidad), campo('Rol', rol), campo(u ? 'Nueva contraseña' : 'Contraseña', filaClave));
     if (u) contenido.append(filaActivo);
     contenido.append(nota, error);
 
@@ -147,10 +176,11 @@ export function montarUsuariosGestion(contenedor: HTMLElement, yo: string): void
             boton.disabled = true;
             try {
               if (!u) {
-                await crearUsuarioNube({ email: correo.value.trim(), nombre: nombre.value.trim(), ...rolDe(rol.value), password: clave.value });
+                await crearUsuarioNube({ email: correo.value.trim(), nombre: nombre.value.trim(), entidad: (entidad.value || null) as Entidad | null, ...rolDe(rol.value), password: clave.value });
               } else {
                 const cambios: Parameters<typeof actualizarUsuarioNube>[1] = {};
                 if (nombre.value.trim() !== u.nombre) cambios.nombre = nombre.value.trim();
+                if ((entidad.value || null) !== (u.entidad ?? null)) cambios.entidad = (entidad.value || null) as Entidad | null;
                 if (!rol.disabled && rol.value !== valorRol(u)) Object.assign(cambios, rolDe(rol.value));
                 if (!activo.disabled && activo.checked !== u.activo) cambios.activo = activo.checked;
                 if (clave.value) cambios.password = clave.value;

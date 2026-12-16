@@ -14,7 +14,7 @@ const VISIBLES: ReadonlyArray<Herramienta['id']> = ['medir', 'control', 'navegar
 const TAM_ICONO = 24;
 
 /**
- * Herramientas del mapa en el móvil (de momento «Medir», «Unir puntos» y, solo en Android, «Ir con Google Maps»). Para activar una, se pasa su `alPulsar` desde fuera.
+ * Herramientas del mapa en el móvil (de momento «Medir», «Unir puntos» y, solo en Android, «Google Maps»). Para activar una, se pasa su `alPulsar` desde fuera.
  */
 export function montarPanelHerramientas(opts: {
   boton: HTMLButtonElement;
@@ -27,7 +27,7 @@ export function montarPanelHerramientas(opts: {
   const def: (Herramienta & { icono: string; color: string })[] = [
     { id: 'medir', texto: 'Medir', icono: iconoRegla(TAM_ICONO), color: 'var(--acento-tinta)' },
     { id: 'control', texto: 'Unir puntos', icono: iconoControl(TAM_ICONO), color: 'var(--ambar-vivo)' },
-    { id: 'navegar', texto: 'Ir con Google Maps', icono: iconoNavegar(TAM_ICONO), color: 'var(--cielo)' },
+    { id: 'navegar', texto: 'Google Maps', icono: iconoNavegar(TAM_ICONO), color: 'var(--cielo)' },
     { id: 'consulta', texto: 'Consulta', icono: iconoInfo(TAM_ICONO), color: 'var(--cielo)' },
     { id: 'xyz', texto: 'Ir a XYZ', icono: iconoMira(TAM_ICONO), color: 'var(--ambar-vivo)' },
   ];

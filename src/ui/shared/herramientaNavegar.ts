@@ -20,8 +20,8 @@ export const enlaceGoogleMaps = (lat: number, lon: number): string =>
   `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lon.toFixed(6)}`;
 
 /**
- * Herramienta «Ir con Google Maps» (solo Android). Barra arriba como Medir; al tocar un punto del mapa sale un popup con el botón
- * «Ir a Google Maps». Al pulsarlo se abre Google Maps con el punto marcado y la herramienta se cierra sola (barra, marca y popup).
+ * Herramienta «Google Maps» (solo Android). Barra arriba como Medir; al tocar un punto del mapa sale un popup con el botón
+ * «Google Maps». Al pulsarlo se abre Google Maps con el punto marcado y la herramienta se cierra sola (barra, marca y popup).
  */
 export function montarNavegar(opts: { app: MapaApp; alCambiar?: (activa: boolean) => void }): HerramientaNavegar {
   const { app } = opts;
@@ -31,8 +31,8 @@ export function montarNavegar(opts: { app: MapaApp; alCambiar?: (activa: boolean
   barra.className = 'medir-barra';
   barra.hidden = true;
   barra.innerHTML = `
-    <div class="medir-caja vidrio" role="toolbar" aria-label="Ir con Google Maps">
-      <div class="medir-titulo"><span class="etiqueta-sec">Navegar</span><span class="medir-subtitulo">Toca el punto de destino</span></div>
+    <div class="medir-caja vidrio" role="toolbar" aria-label="Google Maps">
+      <div class="medir-titulo"><span class="etiqueta-sec">Google Maps</span><span class="medir-subtitulo">Toca el punto de destino</span></div>
       <div class="medir-acciones">
         <button type="button" class="medir-btn medir-cerrar" data-accion="cerrar" aria-label="Cerrar" title="Cerrar">${iconoCerrar(18)}</button>
       </div>
@@ -64,7 +64,7 @@ export function montarNavegar(opts: { app: MapaApp; alCambiar?: (activa: boolean
     ir.type = 'button';
     ir.className = 'btn btn-acento popup-navegar-ir';
     ir.innerHTML = `<span style="display:inline-flex;margin-right:8px">${iconoNavegar(16)}</span>`;
-    ir.append(document.createTextNode('Ir a Google Maps'));
+    ir.append(document.createTextNode('Google Maps'));
     ir.addEventListener('click', () => abrirGoogleMaps(p));
     cont.append(coords, ir);
     L.popup({ closeButton: true, autoClose: true, closeOnClick: false, offset: [0, -4] }).setLatLng(p).setContent(cont).openOn(mapa);

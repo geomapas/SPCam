@@ -1,16 +1,20 @@
 import { apiLlamar, ErrorApi, ErrorRed, SinAcceso, SinSesion } from './cliente';
 
+export type Entidad = 'JCCM' | 'GEACAM' | 'EXTERNO';
+
 /** Gestión de usuarios (solo superusuario): GET/POST /api/usuarios y PUT /api/usuarios/{correo}. */
 export interface UsuarioGestion {
   email: string;
   nombre: string;
   rol: 'tecnico' | 'colaborador' | 'gestor';
+  /** Dato informativo; null = sin indicar */
+  entidad: Entidad | null;
   es_superusuario: boolean;
   activo: boolean;
   tiene_password: boolean;
   creado_en: string;
 }
-export type CambiosUsuario = Partial<{ nombre: string; rol: UsuarioGestion['rol']; es_superusuario: boolean; activo: boolean; password: string }>;
+export type CambiosUsuario = Partial<{ nombre: string; rol: UsuarioGestion['rol']; entidad: Entidad | null; es_superusuario: boolean; activo: boolean; password: string }>;
 
 function traducir(e: unknown): Error {
   if (e instanceof SinSesion) return new Error('La sesión ha caducado. Vuelve a entrar.');
@@ -34,7 +38,7 @@ export async function listarUsuariosNube(): Promise<UsuarioGestion[]> {
   }
 }
 
-export async function crearUsuarioNube(d: { email: string; nombre: string; rol: UsuarioGestion['rol']; es_superusuario?: boolean; password: string }): Promise<void> {
+export async function crearUsuarioNube(d: { email: string; nombre: string; rol: UsuarioGestion['rol']; entidad?: Entidad | null; es_superusuario?: boolean; password: string }): Promise<void> {
   try {
     await apiLlamar<unknown>('POST', '/usuarios', d, 30_000);
   } catch (e) {
