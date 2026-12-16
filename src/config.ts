@@ -68,7 +68,7 @@ export const OFFLINE = {
   /** Con «incluir vistas más alejadas»: se guardan también los niveles desde este hasta el máximo-1 (suma ~1/3 más). */
   zoomMinAlejado: 14,
   /** Teselas que se piden a la vez al servidor de la Junta (sin pasarse: es un servicio público). */
-  concurrencia: 6,
+  concurrencia: 8,
   reintentos: 3,
   /** Fallos seguidos (ya reintentados) tras los cuales se para la descarga por falta de conexión. */
   fallosSeguidosMax: 15,

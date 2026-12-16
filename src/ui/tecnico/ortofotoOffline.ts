@@ -8,7 +8,6 @@ import { nivelesDeZona, tamanoKm, type Limites } from '@/domain/mapaOffline/tese
 import { CALIDADES, PESOS_POR_DEFECTO, estimar, formatoBytes, formatoNumero, type Calidad, type PesosTesela, type ZonaOffline } from '@/domain/mapaOffline/zonas';
 import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoCerrar, iconoImagen } from '@/ui/shared/iconos';
-import { montarZoomCaja } from '@/ui/shared/herramientaZoomCaja';
 import type { MapaApp } from '@/ui/shared/mapa';
 import { abrirModal } from '@/ui/shared/modal';
 
@@ -74,7 +73,7 @@ export function montarOrtofotoOffline(opts: {
     <div class="medir-caja vidrio" role="toolbar" aria-label="Ortofoto sin conexión">
       <div class="medir-titulo"><span class="etiqueta-sec">Ortofoto sin conexión</span><span class="medir-subtitulo"></span></div>
       <div class="medir-acciones">
-        <button type="button" class="medir-guardar" data-accion="pantalla">Pantalla</button>
+        <button type="button" class="medir-guardar" data-accion="pantalla">Centrar</button>
         <button type="button" class="medir-btn medir-cerrar" data-accion="cerrar" aria-label="Cerrar" title="Cerrar">${iconoCerrar(18)}</button>
       </div>
     </div>`;
@@ -88,34 +87,108 @@ export function montarOrtofotoOffline(opts: {
   document.body.append(panel);
 
   // ── estado ──
-  type Fase = 'inactiva' | 'dibujando' | 'configurando' | 'descargando';
+  type Fase = 'inactiva' | 'configurando' | 'descargando';
   let fase: Fase = 'inactiva';
   let rectangulo: L.Rectangle | null = null;
+  let asas: L.Marker[] = [];
+  /** Mueve el recuadro a otros límites (lo usa «Centrar»); solo existe mientras se configura la zona. */
+  let moverRecuadro: ((l: Limites) => void) | null = null;
   let control: AbortController | null = null;
   let bloqueoPantalla: { release(): Promise<void> } | null = null;
   let version = 0; // invalida las mediciones de muestra que llegan tarde
 
-  const caja = montarZoomCaja({ mapa, alCaja: (b) => configurar(b) });
-
   const limitesDe = (b: L.LatLngBounds): Limites => ({ sur: b.getSouth(), oeste: b.getWest(), norte: b.getNorth(), este: b.getEast() });
 
-  function dibujarRectangulo(l: Limites): void {
+  const colorAcento = (): string => getComputedStyle(document.documentElement).getPropertyValue('--acento').trim() || '#16a34a';
+
+  function quitarRecuadro(): void {
     rectangulo?.remove();
+    rectangulo = null;
+    asas.forEach((a) => a.remove());
+    asas = [];
+  }
+
+  /** Recuadro fijo (durante la descarga). */
+  function dibujarRectangulo(l: Limites): void {
+    quitarRecuadro();
     rectangulo = L.rectangle(
       [
         [l.sur, l.oeste],
         [l.norte, l.este],
       ],
-      { color: getComputedStyle(document.documentElement).getPropertyValue('--acento').trim() || '#16a34a', weight: 3, dashArray: '8 6', fillOpacity: 0.1, interactive: false },
+      { color: colorAcento(), weight: 3, dashArray: '8 6', fillOpacity: 0.1, interactive: false },
     ).addTo(mapa);
+  }
+
+  /**
+   * Recuadro editable: cuatro asas en las esquinas que se arrastran con el dedo (la esquina opuesta queda fija).
+   * El recuadro está anclado al terreno: se puede mover y hacer zoom en el mapa con normalidad y luego ajustar las esquinas.
+   * Asas en orden: 0 noroeste, 1 noreste, 2 sureste, 3 suroeste.
+   */
+  function dibujarEditable(l: Limites, alCambiar: (nuevos: Limites) => void): void {
+    quitarRecuadro();
+    const esquinas: L.LatLngTuple[] = [
+      [l.norte, l.oeste],
+      [l.norte, l.este],
+      [l.sur, l.este],
+      [l.sur, l.oeste],
+    ];
+    rectangulo = L.rectangle(
+      [
+        [l.sur, l.oeste],
+        [l.norte, l.este],
+      ],
+      { color: colorAcento(), weight: 3, dashArray: '8 6', fillOpacity: 0.1, interactive: false },
+    ).addTo(mapa);
+    asas = esquinas.map((ll, i) => {
+      const asa = L.marker(ll, {
+        draggable: true,
+        keyboard: false,
+        zIndexOffset: 1000,
+        icon: L.divIcon({ className: 'zona-asa', html: '<span></span>', iconSize: [44, 44], iconAnchor: [22, 22] }),
+      }).addTo(mapa);
+      asa.on('drag', () => {
+        const p = asa.getLatLng();
+        const opuesta = asas[(i + 2) % 4]!.getLatLng();
+        rectangulo?.setBounds(L.latLngBounds(p, opuesta));
+        // las dos vecinas comparten con ésta una latitud y la otra una longitud (según la esquina)
+        const sig = asas[(i + 1) % 4]!;
+        const ant = asas[(i + 3) % 4]!;
+        if (i % 2 === 0) {
+          sig.setLatLng([p.lat, sig.getLatLng().lng]);
+          ant.setLatLng([ant.getLatLng().lat, p.lng]);
+        } else {
+          sig.setLatLng([sig.getLatLng().lat, p.lng]);
+          ant.setLatLng([p.lat, ant.getLatLng().lng]);
+        }
+      });
+      asa.on('dragend', () => {
+        const b = L.latLngBounds(asa.getLatLng(), asas[(i + 2) % 4]!.getLatLng());
+        const nuevos = limitesDe(b);
+        dibujarEditable(nuevos, alCambiar); // reconstruye asas y recuadro con las esquinas ya en su sitio
+        alCambiar(nuevos);
+      });
+      return asa;
+    });
+  }
+
+  /** Recuadro de partida: apaisado, centrado en la parte alta de la pantalla (el panel ocupa la baja). */
+  function recuadroInicial(): Limites {
+    const t = mapa.getSize();
+    const ancho = t.x * 0.8;
+    const alto = Math.min(t.y * 0.3, ancho * 0.7);
+    const x0 = (t.x - ancho) / 2;
+    const y0 = Math.max(150, t.y * 0.19); // por debajo de la barra superior
+    const nw = mapa.containerPointToLatLng([x0, y0]);
+    const se = mapa.containerPointToLatLng([x0 + ancho, y0 + alto]);
+    return limitesDe(L.latLngBounds(nw, se));
   }
 
   function terminar(): void {
     version++;
-    caja.detener();
     fase = 'inactiva';
-    rectangulo?.remove();
-    rectangulo = null;
+    moverRecuadro = null;
+    quitarRecuadro();
     barra.hidden = true;
     panel.hidden = true;
     panel.replaceChildren();
@@ -128,33 +201,28 @@ export function montarOrtofotoOffline(opts: {
   function iniciarSeleccion(): void {
     if (fase !== 'inactiva') return;
     opts.detenerOtras();
-    fase = 'dibujando';
     mapa.closePopup();
     barra.hidden = false;
     botonPantalla.hidden = false;
-    subtitulo.textContent = 'Arrastra un recuadro sobre la zona';
-    panel.hidden = true;
     document.body.classList.add('midiendo');
     app.suspenderConsulta(true);
-    caja.iniciar();
+    configurar(recuadroInicial());
   }
 
   barra.querySelector('[data-accion="cerrar"]')!.addEventListener('click', () => {
     if (fase === 'descargando') control?.abort(); // la descarga se para y la zona queda «incompleta»
     else terminar();
   });
+  // «Centrar»: devuelve el recuadro al centro de lo que se ve ahora (útil tras mover o hacer zoom en el mapa)
   botonPantalla.addEventListener('click', () => {
-    if (fase !== 'dibujando' && fase !== 'configurando') return;
-    caja.detener();
-    configurar(mapa.getBounds());
+    if (fase === 'configurando') moverRecuadro?.(recuadroInicial());
   });
 
   // ── configuración de la zona ──
-  function configurar(b: L.LatLngBounds): void {
-    const limites = limitesDe(b);
+  function configurar(inicial: Limites): void {
+    let limites = inicial;
     fase = 'configurando';
-    dibujarRectangulo(limites);
-    subtitulo.textContent = 'Elige la calidad y descarga';
+    subtitulo.textContent = 'Arrastra las esquinas';
     const mia = ++version;
 
     let calidad: Calidad = OFFLINE.calidadPorDefecto;
@@ -165,10 +233,13 @@ export function montarOrtofotoOffline(opts: {
 
     panel.hidden = false;
     panel.replaceChildren();
-    const { ancho, alto } = tamanoKm(limites);
     const titulo = document.createElement('div');
     titulo.className = 'zona-titulo';
-    titulo.textContent = `Zona de ${ancho.toFixed(1).replace('.', ',')} × ${alto.toFixed(1).replace('.', ',')} km`;
+    const pintarTitulo = (): void => {
+      const { ancho, alto } = tamanoKm(limites);
+      titulo.textContent = `Zona de ${ancho.toFixed(1).replace('.', ',')} × ${alto.toFixed(1).replace('.', ',')} km`;
+    };
+    pintarTitulo();
 
     const nombre = document.createElement('input');
     nombre.type = 'text';
@@ -225,24 +296,11 @@ export function montarOrtofotoOffline(opts: {
     cancelar.className = 'btn btn-suave';
     cancelar.textContent = 'Cancelar';
     cancelar.addEventListener('click', terminar);
-    const otra = document.createElement('button');
-    otra.type = 'button';
-    otra.className = 'btn btn-suave';
-    otra.textContent = 'Dibujar otra';
-    otra.addEventListener('click', () => {
-      version++;
-      rectangulo?.remove();
-      rectangulo = null;
-      panel.hidden = true;
-      fase = 'dibujando';
-      subtitulo.textContent = 'Arrastra un recuadro sobre la zona';
-      caja.iniciar();
-    });
     const descargar = document.createElement('button');
     descargar.type = 'button';
     descargar.className = 'btn btn-acento';
     descargar.textContent = 'Descargar';
-    acciones.append(cancelar, otra, descargar);
+    acciones.append(cancelar, descargar);
 
     panel.append(titulo, nombre, filaCalidad, filaAlejadas, resumen, acciones);
 
@@ -255,7 +313,7 @@ export function montarOrtofotoOffline(opts: {
       const noCabe = libre !== null && est.bytes > libre * 0.9;
       const partes = [`${formatoNumero(est.teselas)} teselas`, `${medido ? '' : '≈ '}${formatoBytes(est.bytes)}`];
       resumen.classList.toggle('zona-error', demasiado || noCabe);
-      if (demasiado) resumen.textContent = `Zona demasiado grande (${partes[0]}). Dibuja un recuadro menor.`;
+      if (demasiado) resumen.textContent = `Zona demasiado grande (${partes[0]}). Reduce el recuadro.`;
       else if (noCabe) resumen.textContent = `${partes.join(' · ')}. No hay espacio suficiente (quedan ${formatoBytes(libre!)}).`;
       else resumen.textContent = `${partes.join(' · ')}${medido ? '' : ' · calculando el peso real…'}`;
       descargar.disabled = demasiado || noCabe;
@@ -267,17 +325,38 @@ export function montarOrtofotoOffline(opts: {
       libre = e?.libre ?? null;
       pintar();
     });
-    void medirMuestra(fuente, limites, OFFLINE.zoomMax)
-      .then((p) => {
-        if (mia !== version) return;
-        if (p) {
-          pesos = p;
-          medido = true;
-        }
-        pintar();
-        if (!p) resumen.textContent += ' (sin conexión: tamaño aproximado)';
-      })
-      .catch(() => undefined);
+    // Mide el peso real con unas teselas de la zona. Se repite (con una pequeña espera) cada vez que se ajusta el recuadro.
+    let medicion = 0;
+    let espera = 0;
+    const medir = (): void => {
+      const esta = ++medicion;
+      medido = false;
+      pintar();
+      void medirMuestra(fuente, limites, OFFLINE.zoomMax)
+        .then((p) => {
+          if (mia !== version || esta !== medicion) return;
+          if (p) {
+            pesos = p;
+            medido = true;
+          }
+          pintar();
+          if (!p) resumen.textContent += ' (sin conexión: tamaño aproximado)';
+        })
+        .catch(() => undefined);
+    };
+    const alCambiar = (nuevos: Limites): void => {
+      limites = nuevos;
+      pintarTitulo();
+      pintar();
+      window.clearTimeout(espera);
+      espera = window.setTimeout(medir, 700);
+    };
+    moverRecuadro = (l) => {
+      dibujarEditable(l, alCambiar);
+      alCambiar(l);
+    };
+    dibujarEditable(limites, alCambiar);
+    medir();
 
     descargar.addEventListener('click', () => {
       const est = estimar(limites, niveles(), calidad, pesos);
@@ -301,7 +380,7 @@ export function montarOrtofotoOffline(opts: {
   // ── descarga ──
   async function ejecutarDescarga(zona: ZonaOffline): Promise<void> {
     version++;
-    caja.detener();
+    moverRecuadro = null;
     opts.detenerOtras();
     fase = 'descargando';
     barra.hidden = false;
@@ -476,7 +555,7 @@ export function montarOrtofotoOffline(opts: {
 
   return {
     detenerSeleccion() {
-      if (fase === 'dibujando' || fase === 'configurando') terminar();
+      if (fase === 'configurando') terminar();
     },
     get descargando() {
       return fase === 'descargando';

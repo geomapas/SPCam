@@ -862,3 +862,5 @@ body.navegando .leaflet-marker-icon { pointer-events: none !important; } /* mien
 .zona-item-detalle { font-size: 11px; line-height: 16px; color: var(--suave); margin-bottom: 2px; }
 .zona-item-botones { display: flex; gap: 6px; flex-wrap: wrap; }
 .zona-item-botones .btn { min-height: 34px; }
+.zona-asa { background: none; border: none; }
+.zona-asa span { display: block; width: 24px; height: 24px; margin: 10px; border-radius: 50%; background: var(--acento); border: 3px solid #fff; box-shadow: 0 1px 6px rgb(0 0 0 / .45); }
