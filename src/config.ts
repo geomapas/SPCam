@@ -61,8 +61,10 @@ export const FOTOS = {
 
 /** Ortofoto sin conexión (solo en el APK): zonas que el técnico descarga al móvil. */
 export const OFFLINE = {
-  /** Con «incluir vistas más alejadas»: se guardan también los niveles desde este hasta el máximo-1 (suma ~1/3 más). El máximo es el zoom nativo de cada fuente (19). */
+  /** Con «incluir vistas más alejadas»: se guardan también los niveles desde este hasta el máximo-1 (suma ~1/3 más). El máximo es `zoomMaxDescarga`. */
   zoomMinAlejado: 14,
+  /** Zoom máximo que se descarga (~46 cm/píxel). Es solo el respaldo: con cobertura se ve el PNOA online a más detalle. */
+  zoomMaxDescarga: 18,
   /** Teselas que se piden a la vez a un servicio que las calcula al vuelo (WMS de la Junta): sin pasarse, es un servicio público. */
   concurrencia: 8,
   /** Ídem a un servicio de teselas pregeneradas (PNOA del IGN): aguantan más peticiones a la vez. */

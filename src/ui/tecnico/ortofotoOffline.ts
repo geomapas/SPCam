@@ -231,7 +231,7 @@ export function montarOrtofotoOffline(opts: {
     let calidad: Calidad = OFFLINE.calidadPorDefecto;
     let alejadas = true;
     const mapaId = MAPAS_OFFLINE[0]!.id;
-    const zoomMaxDe = (): number => fuenteDe(mapaId).maxNativeZoom;
+    const zoomMaxDe = (): number => Math.min(fuenteDe(mapaId).maxNativeZoom, OFFLINE.zoomMaxDescarga);
     let pesos: PesosTesela = { ...PESOS_POR_DEFECTO };
     let medido = false;
     let libre: number | null = null;
@@ -521,7 +521,7 @@ export function montarOrtofotoOffline(opts: {
           window.setTimeout(() => marco.remove(), 3000);
         }),
       );
-      if (z.estado === 'incompleta' && mapaPorId(z.fuente)) {
+      if (z.estado === 'incompleta' && mapaPorId(z.fuente) && Math.max(...z.niveles) <= OFFLINE.zoomMaxDescarga) {
         bts.append(
           crear('Reanudar', 'btn-acento', () => {
             modal.cerrar();

@@ -160,3 +160,8 @@ Una herramienta más, como Medir: en el móvil, en Herramientas → **Unir punto
 - Mapa y descarga: teselas WMTS (`GoogleMapsCompatible`, niveles nativos hasta 19, 16 peticiones a la vez). Sello: WMS `wms-inspire/pnoa-ma`.
 - Ajustes no muestra créditos de cartografía (decisión del usuario). La licencia CC BY 4.0 del PNOA pide citar «PNOA cedido por © Instituto Geográfico Nacional».
 - Las zonas descargadas de la Junta ya no se muestran en el mapa: quedan en la lista como «Orto antigua» para borrarlas.
+
+## Ortofoto sin conexión como respaldo (17-12-2026)
+- Se descarga hasta el nivel 18 (`OFFLINE.zoomMaxDescarga`), unas 4 veces menos teselas que el 19.
+- En el APK el mapa lleva dos capas: abajo lo guardado (estirado por encima de 18) y encima el PNOA online hasta 19. Antes tenía prioridad lo guardado. Sustituye a lo descrito en «Almacén».
+- Las zonas antiguas a medias con nivel 19 no se pueden reanudar: borrar y volver a descargar.

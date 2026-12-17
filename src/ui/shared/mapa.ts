@@ -12,19 +12,24 @@ import {
   type GestorCapas,
   type GestorProyecto,
 } from '@/domain/capas';
-import { LIMITE_PINES_ICONO, UMBRAL_PINS_ZOOM } from '@/config';
+import { LIMITE_PINES_ICONO, OFFLINE, UMBRAL_PINS_ZOOM } from '@/config';
 import { porTramos } from '@/domain/tracks/geo';
 import type { PosicionActual } from '@/domain/ubicacion';
 import type { TrackPoint } from '@/domain/types';
 import { hayOffline } from '@/data/mapaOffline/almacen';
 import { mostrarAviso } from './aviso';
-import { crearCapaWmsOffline, crearCapaXyzOffline } from './capaWmsOffline';
+import { crearCapaGuardada, TESELA_VACIA } from './capaWmsOffline';
 
-/** `idOffline`: si se indica (y es el APK), la capa (WMS o de teselas) usa antes las teselas guardadas en el móvil. */
-function crearCapaLeaflet(f: Fuente, zIndex: number, idOffline?: string): L.TileLayer {
+/** `idOffline`: si se indica (y es el APK), la capa de teselas lleva debajo, como respaldo, lo descargado en el móvil. */
+function crearCapaLeaflet(f: Fuente, zIndex: number, idOffline?: string): L.Layer {
   if (f.tipo === 'xyz') {
-    const opcionesXyz: L.TileLayerOptions = { maxZoom: f.maxZoom, maxNativeZoom: f.maxNativeZoom, attribution: f.atribucion, zIndex };
-    return idOffline && hayOffline() ? crearCapaXyzOffline(f.url, opcionesXyz, idOffline) : L.tileLayer(f.url, opcionesXyz);
+    const opciones: L.TileLayerOptions = { maxZoom: f.maxZoom, maxNativeZoom: f.maxNativeZoom, attribution: f.atribucion, zIndex };
+    if (!idOffline || !hayOffline()) return L.tileLayer(f.url, opciones);
+    // Arriba, internet a máximo detalle; donde no llegue (transparente) se ve lo guardado.
+    return L.layerGroup([
+      crearCapaGuardada({ maxZoom: f.maxZoom, maxNativeZoom: OFFLINE.zoomMaxDescarga, zIndex: zIndex - 1 }, idOffline),
+      L.tileLayer(f.url, { ...opciones, errorTileUrl: TESELA_VACIA }),
+    ]);
   }
   const opcionesWms: L.WMSOptions = {
     layers: f.capas,
@@ -40,7 +45,7 @@ function crearCapaLeaflet(f: Fuente, zIndex: number, idOffline?: string): L.Tile
     ...(f.minZoom !== undefined ? { minZoom: f.minZoom } : {}),
     ...(f.claseCss ? { className: f.claseCss } : {}),
   };
-  return idOffline && hayOffline() ? crearCapaWmsOffline(f.url, opcionesWms, idOffline) : L.tileLayer.wms(f.url, opcionesWms);
+  return L.tileLayer.wms(f.url, opcionesWms);
 }
 
 const esPunto = (f?: Feature) => f?.geometry?.type === 'Point' || f?.geometry?.type === 'MultiPoint';
@@ -195,10 +200,10 @@ export function crearMapa(contenedor: HTMLElement): MapaApp {
   let miPosicion: L.LayerGroup | null = null;
 
   // ── mapa base y capas precargadas ──
-  const cache = new Map<string, L.TileLayer>();
+  const cache = new Map<string, L.Layer>();
   let baseActual: string | null = null;
 
-  const obtener = (clave: string, f: Fuente, z: number, idOffline?: string): L.TileLayer => {
+  const obtener = (clave: string, f: Fuente, z: number, idOffline?: string): L.Layer => {
     let l = cache.get(clave);
     if (!l) {
       l = crearCapaLeaflet(f, z, idOffline);
