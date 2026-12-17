@@ -671,6 +671,7 @@ body:not(.vista-mapa) .g-modulo { display: none; }
 .fotos { display: flex; flex-direction: column; gap: 8px; }
 .fotos-rejilla { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .foto-celda { position: relative; aspect-ratio: 1; border-radius: var(--r-xl); overflow: hidden; background: var(--hoja); border: 1px solid var(--linea); }
+.foto-procesando { display: flex; align-items: center; justify-content: center; text-align: center; font-size: 11px; color: var(--suave); }
 .foto-mini { display: block; width: 100%; height: 100%; padding: 0; }
 .foto-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .foto-quitar { position: absolute; top: 4px; right: 4px; width: var(--tap); height: var(--tap); background: color-mix(in srgb, var(--tarjeta) 85%, transparent); border-radius: 999px; }

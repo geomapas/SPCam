@@ -37,6 +37,8 @@ export interface OpcionesCampo {
     lista: FotoLocal[];
     /** Total de fotos de la ficha (el máximo es por ficha, no por pregunta). */
     total: number;
+    /** Fotos que se están preparando (sello, compresión): se pintan como celdas «Procesando…». */
+    pendientes?: number;
     urlDe(f: FotoLocal): string;
     /** Fotos de la galería (sin sello). Sin esto (web del gestor) solo se pueden quitar fotos. */
     anadir?(archivos: File[]): Promise<void>;
@@ -193,7 +195,8 @@ function campoFotos(o: OpcionesCampo): HTMLElement {
   const caja = el('div', 'fotos');
   const f = o.fotos;
   if (!f) return caja;
-  if (f.lista.length > 0) {
+  const pendientes = f.pendientes ?? 0;
+  if (f.lista.length > 0 || pendientes > 0) {
     const rejilla = el('div', 'fotos-rejilla');
     for (const foto of f.lista) {
       const celda = el('div', 'foto-celda');
@@ -234,6 +237,11 @@ function campoFotos(o: OpcionesCampo): HTMLElement {
         });
       });
       celda.append(ver, quitar);
+      rejilla.append(celda);
+    }
+    for (let i = 0; i < pendientes; i++) {
+      const celda = el('div', 'foto-celda foto-procesando', 'Procesando…');
+      celda.setAttribute('role', 'status');
       rejilla.append(celda);
     }
     caja.append(rejilla);

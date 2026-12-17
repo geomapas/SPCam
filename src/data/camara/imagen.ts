@@ -15,7 +15,9 @@ export async function procesarImagen(archivo: Blob, sello?: { datos: DatosSello;
   try {
     let escala = Math.min(1, FOTOS.maxLado / Math.max(imagen.width, imagen.height));
     let calidad: number = FOTOS.calidad;
-    for (let intento = 0; intento < 8; intento++) {
+    let ultimo: Blob | null = null;
+    for (let reduccion = 0; reduccion < 4; reduccion++) {
+      // La imagen (y el sello) se dibuja una sola vez por tamaño; para bajar la calidad solo se vuelve a codificar.
       const w = Math.max(1, Math.round(imagen.width * escala));
       const h = Math.max(1, Math.round(imagen.height * escala));
       const lienzo = document.createElement('canvas');
@@ -27,12 +29,17 @@ export async function procesarImagen(archivo: Blob, sello?: { datos: DatosSello;
       ctx.fillRect(0, 0, w, h);
       ctx.drawImage(imagen, 0, 0, w, h);
       if (sello && FOTOS.sello.activo) dibujarSello(ctx, w, h, sello.datos, sello.minimapa);
-      const blob = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, 'image/jpeg', calidad));
-      if (!blob) throw new Error('No se pudo preparar la imagen.');
-      if (blob.size <= FOTOS.maxBytes || intento === 7) return blob;
-      if (calidad > 0.7) calidad = Math.round((calidad - 0.05) * 100) / 100;
-      else escala *= 0.8;
+      for (;;) {
+        const blob = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, 'image/jpeg', calidad));
+        if (!blob) throw new Error('No se pudo preparar la imagen.');
+        ultimo = blob;
+        if (blob.size <= FOTOS.maxBytes) return blob;
+        if (calidad > 0.7) calidad = Math.round((calidad - 0.05) * 100) / 100;
+        else break;
+      }
+      escala *= 0.8;
     }
+    if (ultimo) return ultimo;
     throw new Error('No se pudo preparar la imagen.');
   } finally {
     imagen.close();

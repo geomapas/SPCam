@@ -99,6 +99,15 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
   let alCerrarFicha: (r: RegistroLocal | null) => void = () => undefined;
   let ultima: RegistroLocal | null = null;
   let fotosReg: FotoLocal[] = [];
+  /** Fotos que se están preparando ahora mismo, por pregunta y fila (se pintan como «Procesando…»). */
+  const enProceso = new Map<string, number>();
+  const claveFoto = (codigo: string, filaUid: string | null): string => `${codigo}|${filaUid ?? ''}`;
+  const cambiarProceso = (clave: string, delta: number): void => {
+    const n = Math.max(0, (enProceso.get(clave) ?? 0) + delta);
+    if (n === 0) enProceso.delete(clave);
+    else enProceso.set(clave, n);
+  };
+  const totalEnProceso = (): number => [...enProceso.values()].reduce((a, b) => a + b, 0);
   const urls = new Map<string, string>();
   const urlDe = (f: FotoLocal): string => {
     let u = urls.get(f.id);
@@ -253,12 +262,19 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
   async function anadirFotos(codigo: string, filaUid: string | null, archivos: File[]): Promise<void> {
     const r = reg;
     if (!r) return;
+    const clave = claveFoto(codigo, filaUid);
+    cambiarProceso(clave, archivos.length);
+    pintar();
     try {
       for (const a of archivos) {
-        const blob = await procesarImagen(a);
-        const f = await gestor.anadirFoto(r, codigo, filaUid, blob);
-        if (reg !== r) return; // se cerró la ficha mientras se procesaba: la foto ya está guardada
-        fotosReg.push(f);
+        try {
+          const blob = await procesarImagen(a);
+          const f = await gestor.anadirFoto(r, codigo, filaUid, blob);
+          if (reg === r) fotosReg.push(f); // si se cerró la ficha mientras se procesaba, la foto ya está guardada
+        } finally {
+          cambiarProceso(clave, -1);
+          if (reg === r) pintar();
+        }
       }
     } catch (e) {
       mostrarAviso(e instanceof Error ? e.message : 'No se pudo guardar la foto.', 'error');
@@ -268,20 +284,14 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
       pintar();
     }
   }
-  /** Foto con la cámara de la app: se imprime el sello (id, fecha y hora, coordenadas, minimapa y rumbo) y se guarda. */
-  async function hacerFoto(codigo: string, filaUid: string | null): Promise<void> {
-    const r = reg;
-    if (!r || !ind) return;
-    const tomada = await abrirCamara();
-    if (!tomada || reg !== r) {
-      pintar();
-      return;
-    }
+  /**
+   * Lo lento del sello (posición actual y fondo del minimapa) se pide mientras la cámara está abierta, para que al
+   * disparar ya esté listo. Nunca falla: sin posición se usa la de la ficha y sin minimapa se dibuja un fondo liso.
+   */
+  async function prepararSello(r: RegistroLocal): Promise<{ lat: number | null; lon: number | null; minimapa: ImageBitmap | null }> {
+    let lat = r.lat;
+    let lon = r.lon;
     try {
-      const fecha = new Date();
-      // Dónde se hizo la foto: posición actual si llega enseguida; si no, la de la ficha.
-      let lat = r.lat;
-      let lon = r.lon;
       if (puede('ver_mi_ubicacion')) {
         const p = await Promise.race([miUbicacion().catch(() => null), new Promise<null>((ok) => setTimeout(() => ok(null), 2500))]);
         if (p) {
@@ -291,19 +301,44 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
       }
       const fuente = MAPAS_BASE.find((m) => m.id === 'pnoa')?.minimapa;
       const minimapa =
-        FOTOS.sello.activo && FOTOS.sello.minimapa && lat !== null && lon !== null && fuente
-          ? await cargarMinimapa(lat, lon, fuente)
-          : null;
+        FOTOS.sello.activo && FOTOS.sello.minimapa && lat !== null && lon !== null && fuente ? await cargarMinimapa(lat, lon, fuente) : null;
+      return { lat, lon, minimapa };
+    } catch {
+      return { lat, lon, minimapa: null };
+    }
+  }
+  /** Foto con la cámara de la app: se imprime el sello (id, fecha y hora, coordenadas, minimapa y rumbo) y se guarda. */
+  async function hacerFoto(codigo: string, filaUid: string | null): Promise<void> {
+    const r = reg;
+    if (!r || !ind) return;
+    const previo = prepararSello(r); // en paralelo con la cámara abierta
+    const tomada = await abrirCamara();
+    if (!tomada || reg !== r) {
+      void previo.then((p) => p.minimapa?.close());
+      pintar();
+      return;
+    }
+    const fecha = new Date();
+    const clave = claveFoto(codigo, filaUid);
+    cambiarProceso(clave, 1);
+    pintar(); // la celda «Procesando…» sale ya, sin esperar al sello
+    let minimapa: ImageBitmap | null = null;
+    try {
+      const sello = await previo;
+      minimapa = sello.minimapa;
+      const { lat, lon } = sello;
       const cuadricula = r.valores['cuadricula'];
       const blob = await procesarImagen(tomada.imagen, {
         datos: { idControl: idControl(r), cuadricula: typeof cuadricula === 'string' && cuadricula ? cuadricula : null, fecha, lat, lon, azimut: tomada.azimut },
         minimapa,
       });
-      minimapa?.close();
       const f = await gestor.anadirFoto(r, codigo, filaUid, blob, { lat, lon, azimut: tomada.azimut, fecha: fecha.getTime() });
       if (reg === r) fotosReg.push(f);
     } catch (e) {
       mostrarAviso(e instanceof Error ? e.message : 'No se pudo guardar la foto.', 'error');
+    } finally {
+      minimapa?.close();
+      cambiarProceso(clave, -1);
     }
     if (reg === r) {
       programarGuardado();
@@ -352,7 +387,8 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
         e.pregunta.tipo_respuesta === 'FOTO'
           ? {
               lista: fotosReg.filter((f) => f.pregunta === codigo && f.filaUid === (fila?.uid ?? null)),
-              total: fotosReg.length,
+              total: fotosReg.length + totalEnProceso(),
+              pendientes: enProceso.get(claveFoto(codigo, fila?.uid ?? null)) ?? 0,
               urlDe,
               anadir: opts.web ? undefined : (archivos) => anadirFotos(codigo, fila?.uid ?? null, archivos),
               hacerFoto: opts.web ? undefined : () => hacerFoto(codigo, fila?.uid ?? null),
