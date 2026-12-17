@@ -1,6 +1,6 @@
 import { bloquearHastaEntrar, borrarTokens, cerrarSesion, ErrorCredenciales, iniciarSesion, loginConfigurado, recuperarSesion, refrescarUsuario, type ResultadoPerfil } from '@/domain/sesion';
 import { mostrarAviso } from './aviso';
-import { iconoLogo } from './iconos';
+import logoSPCam from '@/assets/logo-spcam.png';
 
 const CLAVE_MOTIVO = 'spcam.motivoLogin';
 
@@ -71,14 +71,16 @@ function crearPantalla(alEnviar: (correo: string, clave: string) => Promise<void
   const raiz = document.createElement('div');
   raiz.className = 'login';
   raiz.innerHTML = `
+    <div class="login-marca">
+      <img class="login-logo-img" src="${logoSPCam}" alt="SPCam" width="230" height="230" />
+      <p class="login-lema">Servicio de Prospecciones<br />de Castilla-La Mancha</p>
+    </div>
     <form class="login-caja" novalidate>
-      <div class="login-logo"><div class="logo-icono">${iconoLogo(16)}</div><span class="logo-texto"><span class="sp">SP</span>Cam</span></div>
       <p class="login-texto">Inicia sesión para continuar.</p>
       <div class="login-error" role="alert" hidden></div>
       <label class="login-campo"><span class="etiqueta-sec">Correo</span><input class="campo-texto" name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" required /></label>
       <label class="login-campo"><span class="etiqueta-sec">Contraseña</span><input class="campo-texto" name="password" type="password" autocomplete="current-password" required /></label>
       <button class="btn btn-acento btn-bloque login-boton" type="submit">Entrar</button>
-      <p class="login-nota">La primera vez necesitas cobertura. Después podrás trabajar sin conexión.</p>
     </form>`;
   const form = raiz.querySelector<HTMLFormElement>('form')!;
   const boton = raiz.querySelector<HTMLButtonElement>('.login-boton')!;

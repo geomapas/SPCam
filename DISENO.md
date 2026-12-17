@@ -148,3 +148,9 @@ Una herramienta más, como Medir: en el móvil, en Herramientas → **Unir punto
 - **Peso:** antes de descargar se bajan y recomprimen 8 teselas reales de la zona (`medirMuestra`) y se multiplica; sin red, valores por defecto con «≈». Se avisa si no hay espacio o si pasa de 150 000 teselas.
 - **Almacén:** Dexie v8, tablas `teselas` (clave `ortofoto/z/x/y`, JPEG como ArrayBuffer) y `zonasOffline`. La capa de ortofoto (`capaWmsOffline.ts`) mira primero lo guardado y, si falta, pide a la red. Borrar una zona conserva las teselas compartidas con otra zona solapada.
 - **Descarga:** 6 peticiones a la vez con `CapacitorHttp` (sin CORS), reintentos, comprobación de que la respuesta es imagen, pantalla encendida (wake lock), reanudable (se saltan las teselas ya guardadas); 15 fallos seguidos → «Se perdió la conexión».
+
+## Logotipo e iconos (17-12-2026)
+- **Con letras** (`src/assets/logo-spcam.png`, 512 px): pantalla de acceso (móvil y escritorio) y barra del escritorio. Login: fondo degradado verde del logotipo, logo grande con «Servicio de Prospecciones / de Castilla-La Mancha» debajo y la caja blanca de acceso sin logo ni nota de cobertura. Barra del escritorio: icono de 40 px + el nombre en dos líneas; el texto solo se muestra con ≥ 1440 px (con menos invadiría las pestañas centrales; queda el icono con el nombre en el tooltip).
+- **Redondo sin letras** (`src/assets/logo-redondo.png`): cabecera de la app móvil (se mantiene el texto «SPCam»).
+- **Icono de la app Android:** `assets/android-res/` (iconos clásicos, redondos y adaptativo con fondo en degradado), que `scripts/android-setup.mjs` copia sobre `android/app/src/main/res/` al construir el APK. Favicon y PWA: `public/icon-192.png` y `icon-512.png`.
+- El símbolo sin fondo se extrajo del original de 1024 px (el fondo es un degradado vertical, de `#509D6F` a `#1A5A4D`); si se rediseña el logotipo hay que regenerar estos ficheros.

@@ -1,5 +1,6 @@
 import { puede } from '@/domain/permisos';
-import { iconoLogo, iconoTrack, iconoUbicacion, iconoUsuario } from './iconos';
+import logoRedondo from '@/assets/logo-redondo.png';
+import { iconoTrack, iconoUbicacion, iconoUsuario } from './iconos';
 
 export interface OpcionesCabecera {
   subtitulo?: string;
@@ -25,7 +26,7 @@ export function montarCabecera(opciones: OpcionesCabecera = {}): Cabecera {
     <div class="cabecera-fila">
       <div class="capsula vidrio">
         <div class="logo">
-          <div class="logo-icono">${iconoLogo(16)}</div>
+          <img class="logo-img" src="${logoRedondo}" alt="" width="32" height="32" />
           <span class="logo-texto"><span class="sp">SP</span>Cam</span>
           ${subtitulo ? '<span class="logo-sub"></span>' : ''}
         </div>

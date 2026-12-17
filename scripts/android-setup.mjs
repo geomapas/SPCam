@@ -1,6 +1,6 @@
 // Ajustes de Android que `cap add android` no hace. Es IDEMPOTENTE: puedes ejecutarlo
 // las veces que quieras (`npm run android:setup`). Si el proyecto android/ se regenera, vuelve a lanzarlo.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const base = 'android/app/src/main';
@@ -80,5 +80,12 @@ for (const [clave, valor] of Object.entries(entradas)) {
   }
 }
 writeFileSync(stringsPath, strings);
+
+// 4) Icono de la app (logotipo de SPCam): copia assets/android-res/ sobre android/app/src/main/res/
+//    (iconos clásicos, redondos y el icono adaptativo con su fondo en degradado). Sustituye al icono por defecto de Capacitor.
+if (existsSync('assets/android-res')) {
+  cpSync('assets/android-res', join(base, 'res'), { recursive: true });
+  anadidos.push('iconos de la app (assets/android-res)');
+}
 
 console.log(anadidos.length ? `Añadido: \n - ${anadidos.join('\n - ')}` : 'Android ya estaba configurado.');

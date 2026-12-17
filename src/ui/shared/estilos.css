@@ -161,6 +161,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--acento-tint
   width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
   background: var(--acento); color: var(--acento-sobre); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
+.logo-img { width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
+/* Marca de la barra del escritorio: icono con letras + nombre completo del servicio */
+.g-marca { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.g-marca-img { width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; }
+.g-marca-texto { font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: .01em; color: var(--texto); white-space: nowrap; }
+/* El nombre completo solo cabe si hay sitio entre el logo y el módulo Capas | Técnicos | Filtros sin invadir las pestañas centrales (mide ≈ 1400 px); en pantallas menores queda solo el icono. */
+@media (max-width: 1439px) { .g-marca-texto { display: none; } }
 .logo-texto { font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: -0.025em; color: var(--texto); }
 .logo-texto .sp { color: var(--acento-tinta); }
 .logo-sub { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--suave); margin-left: 2px; }
@@ -580,7 +587,16 @@ body:not(.vista-mapa) .g-modulo { display: none; }
 .popup-attr td { padding: 2px 0; word-break: break-word; }
 
 /* ── 15. PANTALLA DE ACCESO (login) ───────────────────────────────────────── */
-.login { position: fixed; inset: 0; z-index: 100; background: var(--fondo); display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+.login {
+  position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 28px; padding: 24px 16px; overflow-y: auto;
+  /* Verde del logotipo: la pantalla de acceso es del color del icono (la caja de acceso se queda blanca). */
+  background: radial-gradient(120% 80% at 50% 0%, #3f8a67 0%, #2a6f58 45%, #1a5a4d 100%); color: #eaf6ef;
+}
+.login > :first-child { margin-top: auto; }
+.login > :last-child { margin-bottom: auto; }
+.login-marca { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.login-logo-img { width: min(52vw, 230px); height: auto; aspect-ratio: 1; filter: drop-shadow(0 10px 24px rgb(0 0 0 / .35)); }
+.login-lema { margin: 0; text-align: center; font-size: 15px; line-height: 22px; font-weight: 600; letter-spacing: .02em; color: #eaf6ef; text-shadow: 0 1px 8px rgb(0 0 0 / .25); }
 .login-caja { width: 100%; max-width: var(--ancho-hud); background: var(--hoja); border-radius: var(--r-3xl); box-shadow: var(--sombra-2xl); padding: 24px; display: flex; flex-direction: column; gap: 16px; }
 .login-logo { display: flex; align-items: center; gap: 10px; }
 .login-texto { font-size: 14px; line-height: 20px; color: var(--texto); }

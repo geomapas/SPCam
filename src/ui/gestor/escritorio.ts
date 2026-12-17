@@ -1,5 +1,6 @@
+import logoSPCam from '@/assets/logo-spcam.png';
 import { puede, type Permiso } from '@/domain/permisos';
-import { iconoAjustes, iconoBaseDatos, iconoCapas, iconoFicha, iconoGestion, iconoLogo, iconoMapaPlegado, iconoUsuario, iconoUsuarios } from '@/ui/shared/iconos';
+import { iconoAjustes, iconoBaseDatos, iconoCapas, iconoFicha, iconoGestion, iconoMapaPlegado, iconoUsuario, iconoUsuarios } from '@/ui/shared/iconos';
 import { crearModuloPaneles, type ModuloPaneles } from './botonesBarra';
 import { crearModuloHerramientas, type ModuloHerramientas } from './herramientasMapa';
 import { crearPanelLateral, type PanelLateral } from './panelLateral';
@@ -58,10 +59,9 @@ export function montarEscritorio(): Escritorio {
   barra.className = 'g-barra';
   barra.innerHTML = `
     <div class="g-barra-izq">
-      <div class="logo">
-        <div class="logo-icono">${iconoLogo(16)}</div>
-        <span class="logo-texto"><span class="sp">SP</span>Cam</span>
-        <span class="logo-sub">Gestor</span>
+      <div class="g-marca">
+        <img class="g-marca-img" src="${logoSPCam}" alt="SPCam" title="Servicio de Prospecciones de Castilla-La Mancha" width="40" height="40" />
+        <span class="g-marca-texto">Servicio de Prospecciones<br />de Castilla-La Mancha</span>
       </div>
     </div>
     <div class="g-barra-centro">
