@@ -1,6 +1,5 @@
 import { fijarTema, temaActual, type Tema } from './tema';
 import { iconoLuna, iconoSol } from './iconos';
-import { CAPAS_TEMATICAS, MAPAS_BASE } from '@/domain/capas';
 import { crearPopover, type Anclaje } from './superficies';
 
 /** Ajustes: la apariencia (claro u oscuro) y, en escritorio, el mapa base (se añade con `anadir`). */
@@ -34,14 +33,8 @@ export function montarPanelAjustes(opts: { boton: HTMLButtonElement; /** Escrito
   fila.append(titulo, grupo);
   cont.append(fila);
 
-  // Créditos de la cartografía (las licencias, p. ej. PNOA CC BY 4.0, piden citar la fuente)
-  const creditos = document.createElement('p');
-  creditos.className = 'aj-creditos';
-  creditos.textContent = `Cartografía: ${[...new Set([...MAPAS_BASE.map((m) => m.fuente.atribucion), ...CAPAS_TEMATICAS.map((c) => c.fuente.atribucion)])].join(' · ')}`;
-  cont.append(creditos);
-
   const pintar = () => botones.forEach((b, t) => b.setAttribute('aria-pressed', String(t === temaActual())));
   pintar();
   const popover = crearPopover({ boton: opts.boton, zona: opts.centrado ? 'cabecera' : opts.anclado ? 'anclado' : 'dock', anclado: opts.anclado, alinear: opts.centrado ? 'centro' : 'fin', etiqueta: 'Ajustes', contenido: cont, ancho: 'ancho-64', alAbrir: pintar });
-  return { anadir: (bloque) => cont.insertBefore(bloque, creditos), cerrar: () => popover.cerrar() };
+  return { anadir: (bloque) => cont.append(bloque), cerrar: () => popover.cerrar() };
 }

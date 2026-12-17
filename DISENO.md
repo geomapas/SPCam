@@ -158,5 +158,5 @@ Una herramienta más, como Medir: en el móvil, en Herramientas → **Unir punto
 ## Ortofoto PNOA (17-12-2026)
 - La ortofoto de la app (ver, descargar sin conexión y minimapa del sello) es **solo el PNOA Máxima Actualidad** del IGN/CNIG; sustituye por completo a la de la Junta. El diseño no cambia: selector Ortofoto · Mapa y panel de zona sin elegir fuente.
 - Mapa y descarga: teselas WMTS (`GoogleMapsCompatible`, niveles nativos hasta 19, 16 peticiones a la vez). Sello: WMS `wms-inspire/pnoa-ma`.
-- Licencia CC BY 4.0: la cita aparece en Ajustes → «Cartografía».
+- Ajustes no muestra créditos de cartografía (decisión del usuario). La licencia CC BY 4.0 del PNOA pide citar «PNOA cedido por © Instituto Geográfico Nacional».
 - Las zonas descargadas de la Junta ya no se muestran en el mapa: quedan en la lista como «Orto antigua» para borrarlas.
