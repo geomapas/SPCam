@@ -1,6 +1,7 @@
 import { crearGestorControles, type GestorControles } from '@/domain/controles';
 import { textoAPoligono, type GestorFormularios } from '@/domain/formularios';
 import { puede } from '@/domain/permisos';
+import { EVENTO_VENTANA, fichaVisibleEnMapa } from '@/domain/ventanaControles';
 import { mostrarAviso } from '@/ui/shared/aviso';
 import { pedirDatosControl } from '@/ui/shared/confirmarControl';
 import { montarCapaControles } from '@/ui/shared/capaControles';
@@ -20,15 +21,22 @@ export function montarControlesMovil(opts: { app: MapaApp; fichas: GestorFormula
 
   const capa = montarCapaControles({ mapa: app.map, alPulsar: (id) => void abrirControl(id) });
 
+  /** Las fichas que se pintan ahora (capa encendida y dentro de la ventana de fechas): un control es un punto más y sigue su suerte. */
+  async function idsVisibles(): Promise<Set<string>> {
+    return new Set((await fichas.listarRegistros()).filter((r) => fichaVisibleEnMapa(r)).map((r) => r.id));
+  }
+
   async function repintar(): Promise<void> {
-    const lista = await gestor.listarVigentes();
+    const [lista, visibles] = await Promise.all([gestor.listarVigentes(), idsVisibles()]);
     capa.pintar(
-      lista.flatMap((c) => {
-        const v = textoAPoligono(c.geometria);
-        return v
-          ? [{ id: c.id, rotulo: c.nombre ?? 'Control', vertices: v, detalle: `${c.registros.length} puntos${c.pendienteNube ? ' · sin enviar' : ''}`, pendiente: c.pendienteNube }]
-          : [];
-      }),
+      lista
+        .filter((c) => c.registros.some((id) => visibles.has(id)))
+        .flatMap((c) => {
+          const v = textoAPoligono(c.geometria);
+          return v
+            ? [{ id: c.id, rotulo: c.nombre ?? 'Control', vertices: v, detalle: `${c.registros.length} puntos${c.pendienteNube ? ' · sin enviar' : ''}`, pendiente: c.pendienteNube }]
+            : [];
+        }),
     );
   }
 
@@ -64,7 +72,11 @@ export function montarControlesMovil(opts: { app: MapaApp; fichas: GestorFormula
 
   const herramienta = montarControl({
     app,
-    puntos: () => gestor.puntosUnibles(),
+    // Solo se pueden unir los puntos que se ven en el mapa
+    puntos: async () => {
+      const visibles = await idsVisibles();
+      return (await gestor.puntosUnibles()).filter((p) => visibles.has(p.id));
+    },
     alGuardar: async (contorno) => {
       const r = await pedirDatosControl(contorno);
       if (!r) return false;
@@ -90,6 +102,8 @@ export function montarControlesMovil(opts: { app: MapaApp; fichas: GestorFormula
     }
   }
   gestor.suscribir(() => void repintar());
+  fichas.suscribir(() => void repintar()); // una ficha nueva o enviada puede hacer visible un control
+  window.addEventListener(EVENTO_VENTANA, () => void repintar());
   // Cuando una ficha llega a la nube, quizá ya puede subir el control que la espera
   fichas.suscribir(() => void enviar(false));
   window.addEventListener('online', () => void enviar(true));

@@ -19,6 +19,7 @@ import { montarNavegar, type HerramientaNavegar } from '@/ui/shared/herramientaN
 import { montarPanelHerramientas } from '@/ui/shared/panelHerramientas';
 import { crearCapasSeguimiento } from '@/ui/gestor/capasSeguimiento';
 import { montarPanelCapas } from '@/ui/shared/panelCapas';
+import { crearCapaControlesExtra, crearFilaVentanaControles } from '@/ui/shared/ajusteControles';
 import { montarPanelUsuario } from '@/ui/shared/panelUsuario';
 import { montarOrtofotoOffline, type OrtofotoOffline } from './ortofotoOffline';
 import { montarSelectorBase } from '@/ui/shared/selectorBase';
@@ -30,6 +31,8 @@ import { montarPanelTrack } from './panelTrack';
 const { botonUsuario, botonUbicacion, botonTrack } = montarCabecera({ conTrack: true });
 const dock = montarDock();
 const ajustes = montarPanelAjustes({ boton: dock.botonAjustes });
+// Cuántos controles se pintan al abrir (por defecto, la última semana)
+ajustes.anadir(crearFilaVentanaControles());
 let medicion: HerramientaMedir | null = null; // se crean cuando existe el mapa
 let unir: { iniciar(): void; detener(): void } | null = null;
 let navegar: HerramientaNavegar | null = null;
@@ -134,7 +137,7 @@ async function arrancar(): Promise<void> {
   app.conectarProyecto(proyecto);
   proyectoActual = proyecto;
   montarSelectorBase({ gestor, boton: dock.botonBase, pintarBoton: dock.pintarBase });
-  montarPanelCapas({ gestor, proyecto, boton: dock.botonCapas, alZoom: (id) => void app.zoomACapa(id), capasExtra: crearCapasSeguimiento({ app }) });
+  montarPanelCapas({ gestor, proyecto, boton: dock.botonCapas, alZoom: (id) => void app.zoomACapa(id), capasExtra: [crearCapaControlesExtra(), ...crearCapasSeguimiento({ app })] });
   montarSincronizacionAuto(proyecto);
 
   await pedirPersistencia();

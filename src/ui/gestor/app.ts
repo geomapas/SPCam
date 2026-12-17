@@ -4,6 +4,7 @@ import { montarZoomCaja } from '@/ui/shared/herramientaZoomCaja';
 import { crearMapa } from '@/ui/shared/mapa';
 import { montarPanelAjustes } from '@/ui/shared/panelAjustes';
 import { montarPanelCapas } from '@/ui/shared/panelCapas';
+import { crearCapaControlesExtra, crearFilaVentanaControles } from '@/ui/shared/ajusteControles';
 import { crearCapasSeguimiento } from './capasSeguimiento';
 import { montarPanelUsuario } from '@/ui/shared/panelUsuario';
 import { crearFilaMapaBase } from '@/ui/shared/selectorBase';
@@ -18,6 +19,8 @@ import { montarControlesWeb } from './controlesWeb';
 const escritorio = montarEscritorio();
 montarPanelUsuario({ boton: escritorio.botonUsuario });
 const ajustes = montarPanelAjustes({ boton: escritorio.botonAjustes, centrado: true });
+// Cuántos controles se pintan al abrir (por defecto, la última semana)
+ajustes.anadir(crearFilaVentanaControles());
 
 let medicion: HerramientaMedir | null = null; // se crea cuando existe el mapa
 // Herramienta «Medir» de la barra: alterna la medición
@@ -112,6 +115,8 @@ void Promise.all([crearGestorCapas(), crearGestorProyecto()]).then(([gestor, pro
     superficie: escritorio.panelCapas,
     cerrarAlElegir: false,
     alZoom: (id) => void app.zoomACapa(id),
+    // «Controles / Prospecciones»: junto a las capas temáticas (Recintos SIGPAC…)
+    capasExtra: [crearCapaControlesExtra()],
   });
   // Número de capas visibles en el botón
   const contar = (): void =>

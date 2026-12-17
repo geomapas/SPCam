@@ -72,13 +72,14 @@ interface FilaRespuestaEspecie {
 }
 
 /** Especies, estadios y densidades de cada registro visible (una consulta para todos; se juntan por fila en memoria). */
-async function filasPorRegistro(u: UsuarioActual): Promise<Map<string, FilaEspecie[]>> {
+async function filasPorRegistro(u: UsuarioActual, desde: string | null): Promise<Map<string, FilaEspecie[]>> {
   const rs = await consultar<FilaRespuestaEspecie>(
     `SELECT x.id_registro, x.pregunta, x.fila, x.valor_opcion, x.valor_numero
        FROM dbo.SPCMTRESPU x JOIN dbo.SPCMTREGIS r ON r.id_registro = x.id_registro
       WHERE x.eliminado_en IS NULL AND r.eliminado_en IS NULL AND (@todos = 1 OR r.tecnico_email = @email)
+        AND (@desde IS NULL OR r.fecha_hora >= CAST(@desde AS datetime2(3)))
         AND (x.pregunta IN (N'especie', N'estadio', N'densidad_fila_ind_m2') OR x.pregunta LIKE N'especies[_]%')`,
-    { todos: esGestor(u), email: u.email },
+    { todos: esGestor(u), email: u.email, desde },
   );
   interface Parcial {
     clave?: string;
@@ -147,9 +148,22 @@ export async function opcionesDeFiltro(): Promise<OpcionesFiltro> {
   return { especies: [...especies.values()], estadios: [...estadios].map(([codigo, etiqueta]) => ({ codigo, etiqueta })) };
 }
 
-/** Registros visibles (sin los eliminados), los más recientes primero, hasta MAX_LISTA. */
-export async function listarRegistros(u: UsuarioActual): Promise<{ registros: ResumenRegistro[]; truncado: boolean; opciones: OpcionesFiltro }> {
-  const [filasEspecies, opciones] = await Promise.all([filasPorRegistro(u), opcionesDeFiltro()]);
+/**
+ * `desde` (ISO 8601 o null): solo registros con fecha_hora igual o posterior. La web lo manda al abrir (por defecto, la última semana) para no
+ * descargar ni pintar toda la campaña. Devuelve null si el texto no es una fecha válida.
+ */
+export function desdeComoFechaSql(v: string | null | undefined): string | null | undefined {
+  if (v === null || v === undefined || v === '') return null;
+  const t = Date.parse(v);
+  if (!Number.isFinite(t)) return undefined;
+  const d = new Date(t);
+  if (d.getUTCFullYear() < 2000 || d.getUTCFullYear() > 2100) return undefined;
+  return d.toISOString().slice(0, -1); // datetime2 en UTC, sin «Z»
+}
+
+/** Registros visibles (sin los eliminados), los más recientes primero, hasta MAX_LISTA (y, si se indica, desde esa fecha). */
+export async function listarRegistros(u: UsuarioActual, desde: string | null = null): Promise<{ registros: ResumenRegistro[]; truncado: boolean; opciones: OpcionesFiltro }> {
+  const [filasEspecies, opciones] = await Promise.all([filasPorRegistro(u, desde), opcionesDeFiltro()]);
   const filas = await consultar<FilaResumen>(
     `SELECT TOP (${MAX_LISTA + 1}) r.id_registro, r.id_formulario, r.version, r.nombre_punto, r.tecnico_email, r.fecha_hora,
             r.lat, r.lon, r.estado, r.enviado_en, un.nombre AS tecnico_nombre,
@@ -162,8 +176,9 @@ export async function listarRegistros(u: UsuarioActual): Promise<{ registros: Re
        FROM dbo.SPCMTREGIS r
        LEFT JOIN dbo.usuarios un ON un.email = r.tecnico_email
       WHERE r.eliminado_en IS NULL AND (@todos = 1 OR r.tecnico_email = @email)
+        AND (@desde IS NULL OR r.fecha_hora >= CAST(@desde AS datetime2(3)))
       ORDER BY r.fecha_hora DESC`,
-    { todos: esGestor(u), email: u.email },
+    { todos: esGestor(u), email: u.email, desde },
   );
   const truncado = filas.length > MAX_LISTA;
   return {

@@ -5,7 +5,8 @@ import { iconoBaseDatos, iconoCheck, iconoFlechaDer, iconoLapiz, iconoDescargar,
 import { abrirModal } from '@/ui/shared/modal';
 import { controlesDisponibles, deshacerControlNube, listarControles } from '@/data/api/controlesApi';
 import type { ControlNube } from '@/domain/controles/tipos';
-import { copiarFiltros, crearBarraFiltros, crearFiltros, cumpleFiltros, type FiltrosRegistros } from './filtrosRegistros';
+import { cargadoBasta, copiarFiltros, crearBarraFiltros, crearFiltros, cumpleFiltros, type FiltrosRegistros } from './filtrosRegistros';
+import { desdeVentana, EVENTO_VENTANA } from '@/domain/ventanaControles';
 import { densidad, numero, resumenEnUnaLinea, tablaEspecies } from './resumenControl';
 import { estadoVacio } from './vacio';
 import type { OpcionesFiltro } from '@/data/api/lecturaApi';
@@ -113,6 +114,8 @@ export function montarVistaDatos(): HTMLElement {
   let error: string | null = null;
   let texto = '';
   let filtros: FiltrosRegistros = crearFiltros();
+  /** Desde qué día se descargó la tabla ('' = todo); null = aún nada. La web solo baja la ventana de fechas que se le pide. */
+  let cargadoDesde: string | null = null;
   let opciones: OpcionesFiltro = { especies: [], estadios: [] };
   let orden: { col: Columna; asc: boolean } = { col: 'fecha', asc: false };
   /** Filas desplegadas y las especies ya pedidas de cada una (null = no se pudo cargar). */
@@ -136,7 +139,9 @@ export function montarVistaDatos(): HTMLElement {
     error = null;
     pintar();
     try {
-      const r = await listarRegistros();
+      const pedido = filtros.desde;
+      const r = await listarRegistros(pedido);
+      cargadoDesde = pedido;
       registros = r.registros;
       opciones = r.opciones;
       especies.clear(); // lo cargado puede haber cambiado
@@ -154,6 +159,8 @@ export function montarVistaDatos(): HTMLElement {
       cargando = false;
       pintar();
     }
+    // Si mientras se descargaba se amplió la fecha, se completa con otra descarga
+    if (!error && cargadoDesde !== null && !cargadoBasta(cargadoDesde, filtros)) void cargar();
   }
   /** Avisa al mapa de que hay cambios y recarga la tabla. */
   async function cambiado(): Promise<void> {
@@ -310,7 +317,8 @@ export function montarVistaDatos(): HTMLElement {
       filtros,
       registros,
       opciones,
-      alCambiar: pintarTabla,
+      // Si se amplía la fecha hacia atrás de lo descargado, hay que volver a pedir a la nube
+      alCambiar: () => (cargadoDesde !== null && !cargadoBasta(cargadoDesde, filtros) ? void cargar() : pintarTabla()),
       buscador: { valor: texto, alCambiar: (v) => ((texto = v), pintarTabla()) },
     });
     tarjeta.append(barra.elemento);
@@ -551,7 +559,8 @@ export function montarVistaDatos(): HTMLElement {
   window.addEventListener('spcam:ver-en-datos', (ev) => {
     filtros = copiarFiltros((ev as CustomEvent<FiltrosRegistros>).detail);
     texto = '';
-    if (cargado) pintar();
+    if (cargado && cargadoDesde !== null && !cargadoBasta(cargadoDesde, filtros)) void cargar();
+    else if (cargado) pintar();
   });
   window.addEventListener('spcam:pestana', (ev) => {
     if ((ev as CustomEvent<string>).detail === 'datos') void cargar();
@@ -561,6 +570,15 @@ export function montarVistaDatos(): HTMLElement {
   });
   window.addEventListener('spcam:controles-cambiados', () => {
     if (!vista.hidden) void cargar();
+  });
+  // Ajuste «Controles al abrir»: la fecha de partida de la tabla pasa a ser la nueva
+  let desdeAntes = desdeVentana();
+  window.addEventListener(EVENTO_VENTANA, () => {
+    const d = desdeVentana();
+    if (d === desdeAntes) return;
+    desdeAntes = d;
+    filtros.desde = d;
+    if (!vista.hidden) void cargar(); // oculta, se descargará al abrir la pestaña con la nueva fecha
   });
   pintar();
   return vista;

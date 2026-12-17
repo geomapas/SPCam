@@ -73,9 +73,14 @@ function traducir(e: unknown, que: string): Error {
 
 export const lecturaDisponible = loginConfigurado;
 
-export async function listarRegistros(): Promise<{ registros: ResumenRegistro[]; truncado: boolean; opciones: OpcionesFiltro }> {
+/**
+ * `desde` = día local AAAA-MM-DD: solo se piden los registros de ese día (00:00 local) en adelante; '' o sin valor, todos.
+ * Una API anterior a este cambio ignora el parámetro y devuelve todo (la web filtra igualmente por fecha).
+ */
+export async function listarRegistros(desde = ''): Promise<{ registros: ResumenRegistro[]; truncado: boolean; opciones: OpcionesFiltro }> {
   try {
-    const r = await apiLlamar<{ registros: ResumenRegistro[]; truncado: boolean; opciones?: OpcionesFiltro }>('GET', '/registros', undefined, 60_000);
+    const ruta = desde ? `/registros?desde=${encodeURIComponent(new Date(`${desde}T00:00:00`).toISOString())}` : '/registros';
+    const r = await apiLlamar<{ registros: ResumenRegistro[]; truncado: boolean; opciones?: OpcionesFiltro }>('GET', ruta, undefined, 60_000);
     // Una API anterior a la 0.10.0 no manda estos datos: sin ellos, los filtros de especie simplemente no salen
     return { ...r, registros: r.registros.map((x) => ({ ...x, filas: x.filas ?? [] })), opciones: r.opciones ?? { especies: [], estadios: [] } };
   } catch (e) {

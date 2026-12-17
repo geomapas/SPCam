@@ -1,4 +1,5 @@
 import type { OpcionesFiltro, ResumenRegistro } from '@/data/api/lecturaApi';
+import { desdeVentana } from '@/domain/ventanaControles';
 import { iconoFlechaDer } from '@/ui/shared/iconos';
 import { criteriosActivos, cumpleEspecies, filtroEspeciesVacio, leerNumero, type FiltroEspecies } from '@/domain/formularios/filtroEspecies';
 
@@ -23,13 +24,20 @@ export interface FiltrosRegistros {
   observado: FiltroEspecies;
 }
 
+/** Filtros de partida: la fecha «desde» es la del ajuste «Controles al abrir» (por defecto, la última semana); 'Quitar filtros' los deja sin límite. */
 export const crearFiltros = (): FiltrosRegistros => ({
   estados: new Set<Estado>(ESTADOS_WEB.map((e) => e.id)),
   tecnicos: new Set<string>(),
-  desde: '',
+  desde: desdeVentana(),
   hasta: '',
   observado: filtroEspeciesVacio(),
 });
+
+/**
+ * ¿Lo que se descargó (desde `cargadoDesde`, '' = todo) basta para estos filtros? Si el usuario amplía la fecha hacia atrás hay que
+ * volver a pedir a la nube, porque la web solo descarga la ventana que se le pide.
+ */
+export const cargadoBasta = (cargadoDesde: string, f: { desde: string }): boolean => cargadoDesde === '' || (f.desde !== '' && f.desde >= cargadoDesde);
 
 /** Deja los filtros sin nada puesto, en el mismo objeto (la barra de filtros guarda referencias a sus conjuntos). */
 export function restablecerFiltros(f: FiltrosRegistros): void {

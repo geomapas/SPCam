@@ -2,11 +2,12 @@ import L from 'leaflet';
 import { detalleRegistro, lecturaDisponible, listarRegistros, type DetalleNube, type OpcionesFiltro, type ResumenRegistro } from '@/data/api/lecturaApi';
 import { describirRespuestas, etiquetaRegistro } from '@/domain/formularios/detalle';
 import { FORMULARIOS } from '@/config';
+import { controlesVisibles, desdeVentana, EVENTO_VENTANA, fijarControlesVisibles } from '@/domain/ventanaControles';
 import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoFiltros, iconoSync } from '@/ui/shared/iconos';
 import { iconoPin, type MapaApp } from '@/ui/shared/mapa';
 import { crearFichaDetalle, type VistaDetalle } from './fichaDetalle';
-import { copiarFiltros, crearBarraFiltros, crearFiltros, cumpleFiltros, filtrosPuestos, restablecerFiltros, type BarraFiltros } from './filtrosRegistros';
+import { cargadoBasta, copiarFiltros, crearBarraFiltros, crearFiltros, cumpleFiltros, filtrosPuestos, restablecerFiltros, type BarraFiltros } from './filtrosRegistros';
 import { abrirHistorial } from './historialFicha';
 import type { PanelLateral } from './panelLateral';
 import { estadoVacio } from './vacio';
@@ -64,6 +65,8 @@ export function montarRegistrosMapa(opts: {
   let errorCarga: string | null = null;
   let ultimaCarga: Date | null = null;
   let primeraVez = true;
+  /** Desde qué día se descargó lo que hay en `registros` ('' = todo); null = aún nada. */
+  let cargadoDesde: string | null = null;
   const filtros = crearFiltros();
 
   // Detalle abierto (null = se ve la lista con los filtros)
@@ -75,8 +78,11 @@ export function montarRegistrosMapa(opts: {
   const filtrosActivos = (): number => filtrosPuestos(filtros);
 
   // ── Mapa ──
+  /** Aviso a los polígonos de control (otro módulo) de que lo visible ha cambiado: se pintan si tienen algún punto a la vista. */
+  const avisarVisibles = (): void => void window.dispatchEvent(new CustomEvent('spcam:registros-visibles'));
   function pintarPines(lista: ResumenRegistro[]): void {
     pines.clearLayers();
+    if (!controlesVisibles()) return; // capa «Controles / Prospecciones» apagada: no se pinta nada
     for (const r of lista) {
       if (r.lat === null || r.lon === null) continue;
       const densidad = r.densidad_ind_m2 === null ? '' : ` · ${r.densidad_ind_m2.toLocaleString('es-ES', { maximumFractionDigits: 2 })} ind/m²`;
@@ -84,6 +90,7 @@ export function montarRegistrosMapa(opts: {
         .on('click', () => void seleccionar(r.id))
         .addTo(pines);
     }
+    avisarVisibles();
   }
   function encuadrar(lista: ResumenRegistro[]): void {
     const pts = lista.filter((r) => r.lat !== null && r.lon !== null).map((r) => L.latLng(r.lat as number, r.lon as number));
@@ -227,6 +234,13 @@ export function montarRegistrosMapa(opts: {
       panel.cuerpo.append(estadoVacio({ icono: iconoFiltros(28), titulo: 'Sin conexión con la nube', texto: 'Esta versión no tiene configurado el inicio de sesión.' }));
       return;
     }
+    if (!controlesVisibles()) {
+      const encender = el('button', 'btn btn-acento btn-bloque', 'Encender la capa');
+      encender.type = 'button';
+      encender.addEventListener('click', () => fijarControlesVisibles(true));
+      panel.cuerpo.append(el('p', 'nota', 'La capa «Controles / Prospecciones» está apagada: no se descargan ni se pintan controles. Enciéndela desde Capas.'), encender);
+      return;
+    }
     if (errorCarga) {
       panel.cuerpo.append(el('p', 'nota', errorCarga));
       return;
@@ -302,6 +316,11 @@ export function montarRegistrosMapa(opts: {
   }
 
   function aplicarFiltros(): void {
+    // Si se amplía la fecha hacia atrás de lo descargado, se vuelve a pedir a la nube (la web solo baja la ventana pedida)
+    if (cargadoDesde !== null && !cargadoBasta(cargadoDesde, filtros)) {
+      void cargar(false);
+      return;
+    }
     const lista = visibles();
     pintarPines(lista);
     opts.fijarFiltrosActivos(filtrosActivos());
@@ -310,12 +329,14 @@ export function montarRegistrosMapa(opts: {
   }
 
   async function cargar(manual: boolean): Promise<void> {
-    if (cargando || !lecturaDisponible) return;
+    if (cargando || !lecturaDisponible || !controlesVisibles()) return;
     cargando = true;
     errorCarga = null;
     pintarPanel();
     try {
-      const r = await listarRegistros();
+      const pedido = filtros.desde;
+      const r = await listarRegistros(pedido);
+      cargadoDesde = pedido;
       registros = r.registros;
       truncado = r.truncado;
       opciones = r.opciones;
@@ -335,10 +356,35 @@ export function montarRegistrosMapa(opts: {
       cargando = false;
       pintarPanel();
     }
+    // Mientras se descargaba pudo ampliarse la fecha: se completa con otra descarga
+    if (!errorCarga && cargadoDesde !== null && !cargadoBasta(cargadoDesde, filtros)) void cargar(false);
   }
 
   pintarPanel();
   void cargar(false);
+  // Ajuste «Controles al abrir» o interruptor de la capa «Controles / Prospecciones»
+  let visibleAntes = controlesVisibles();
+  let desdeAntes = desdeVentana();
+  window.addEventListener(EVENTO_VENTANA, () => {
+    const visible = controlesVisibles();
+    const encendida = visible && !visibleAntes;
+    visibleAntes = visible;
+    const desde = desdeVentana();
+    if (desde !== desdeAntes) {
+      desdeAntes = desde;
+      filtros.desde = desde; // el ajuste vuelve a mandar sobre la fecha del filtro (los demás filtros no se tocan)
+    }
+    barra?.actualizar();
+    if (!visible) {
+      pintarPines([]);
+      opts.fijarFiltrosActivos(filtrosActivos());
+      pintarPanel();
+    } else if (encendida || cargadoDesde === null || !cargadoBasta(cargadoDesde, filtros)) {
+      void cargar(false);
+    } else {
+      aplicarFiltros();
+    }
+  });
   // Cambios hechos en la pestaña Datos (borrar, validar…): se recarga la lista y las chinchetas
   window.addEventListener('spcam:registros-cambiados', () => {
     void cargar(false).then(() => {

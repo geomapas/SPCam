@@ -2,6 +2,7 @@ import L from 'leaflet';
 import { FORMULARIOS } from '@/config';
 import { crearGestorFormularios, idControl, type FormularioLocal, type GestorFormularios, type RegistroLocal } from '@/domain/formularios';
 import { puede } from '@/domain/permisos';
+import { EVENTO_VENTANA, fichaVisibleEnMapa, fijarControlesVisibles } from '@/domain/ventanaControles';
 import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoMas, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
@@ -54,7 +55,7 @@ export function montarPanelFichas(opts: {
   function pintarPines(): void {
     pines.clearLayers();
     for (const r of registros) {
-      if (r.lat === null || r.lon === null) continue;
+      if (r.lat === null || r.lon === null || !fichaVisibleEnMapa(r)) continue; // capa apagada o fuera de la ventana de fechas
       const color = r.estado === 'COMPLETO' ? 'var(--acento)' : 'var(--ambar)';
       L.marker([r.lat, r.lon], { icon: iconoPin(color), title: idControl(r), keyboard: false })
         .on('click', () => void abrirFicha(r))
@@ -74,11 +75,13 @@ export function montarPanelFichas(opts: {
     void refrescar();
   });
   editor.alCompletar((r) => {
+    fijarControlesVisibles(true); // la ficha recién completada debe verse en el mapa aunque la capa estuviera apagada
     hoja.cerrar();
     irA(r);
     void enviar('tras-completar');
   });
   gestor.suscribir(() => void refrescar());
+  window.addEventListener(EVENTO_VENTANA, pintarPines); // ajuste «Controles al abrir» o interruptor de la capa
   void refrescar();
 
   async function refrescar(): Promise<void> {

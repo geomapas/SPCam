@@ -29,6 +29,8 @@ export interface CapaExtra {
 }
 
 const CLAVE_EXTRAS_EN_PANEL = 'mapa.capasExtraEnPanel';
+/** Capas extra que ya se han ofrecido alguna vez: una capa nueva (que no está aquí) se ofrece encendida en la lista aunque haya una lista guardada. */
+const CLAVE_EXTRAS_CONOCIDAS = 'mapa.capasExtraConocidas';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -154,12 +156,15 @@ export function montarPanelCapas(opts: {
       lista.append(x.fila);
     }
     if (extras.length > 0) {
-      void almacenPreferencias
-        .leer(CLAVE_EXTRAS_EN_PANEL)
-        .then((guardado) => {
+      void Promise.all([almacenPreferencias.leer(CLAVE_EXTRAS_EN_PANEL), almacenPreferencias.leer(CLAVE_EXTRAS_CONOCIDAS)])
+        .then(([guardado, conocidas]) => {
+          // Sin lista de «conocidas» (versiones anteriores), las únicas que existían eran las de seguimiento
+          const previas = new Set<string>(Array.isArray(conocidas) ? conocidas.filter((i): i is string => typeof i === 'string') : extras.filter((x) => !x.id.startsWith('controles.')).map((x) => x.id));
+          void almacenPreferencias.guardar(CLAVE_EXTRAS_CONOCIDAS, [...new Set([...previas, ...extras.map((x) => x.id)])]).catch(() => undefined);
           if (!Array.isArray(guardado)) return;
           enPanelExtras.clear();
           for (const id of guardado) if (typeof id === 'string' && extras.some((x) => x.id === id)) enPanelExtras.add(id);
+          for (const x of extras) if (!previas.has(x.id)) enPanelExtras.add(x.id); // capa nueva: se ofrece encendida en la lista
           for (const x of extras) {
             const c = caja.querySelector<HTMLInputElement>(`label[data-extra="${x.id}"] input`);
             if (c) c.checked = enPanelExtras.has(x.id);

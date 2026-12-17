@@ -1,6 +1,6 @@
 import { app, type HttpRequest, type HttpResponseInit } from '@azure/functions';
 import { protegida } from '../auth/sesion';
-import { archivoDeFoto, detalleRegistro, listarRegistros } from '../domain/lectura';
+import { archivoDeFoto, desdeComoFechaSql, detalleRegistro, listarRegistros } from '../domain/lectura';
 import { borrarRegistro, cambiarEstado, esUuid, guardarRegistro, historialRegistro, MAX_BYTES_REGISTRO, restaurarVersion } from '../domain/registros';
 
 const SIN_CACHE = { 'Cache-Control': 'no-store' };
@@ -52,18 +52,19 @@ app.http('registrosGuardar', {
 });
 
 /**
- * GET /api/registros — lista de registros para la web del gestor (sin respuestas ni fotos). El gestor ve todos; cualquier otro
+ * GET /api/registros[?desde=ISO] — lista de registros para la web del gestor (sin respuestas ni fotos). El gestor ve todos; cualquier otro
  * usuario, solo los suyos. Exige «ver_pestana_mapa» (el mismo permiso que abre el mapa).
  */
 app.http('registrosListar', {
   methods: ['GET'],
   authLevel: 'anonymous',
   route: 'registros',
-  handler: protegida('ver_pestana_mapa', async (_p, _c, u) => ({
-    status: 200,
-    headers: SIN_CACHE,
-    jsonBody: await listarRegistros(u),
-  })),
+  handler: protegida('ver_pestana_mapa', async (p, _c, u) => {
+    // ?desde=<fecha ISO>: solo los registros de esa fecha en adelante (sin él, todos)
+    const desde = desdeComoFechaSql(p.query.get('desde'));
+    if (desde === undefined) return fallo(400, 'desde_no_valido');
+    return { status: 200, headers: SIN_CACHE, jsonBody: await listarRegistros(u, desde) };
+  }),
 });
 
 /** GET /api/registros/{id} — un registro con sus respuestas, fotos (sin los archivos) y la definición de su versión. */

@@ -4,6 +4,7 @@ import type { ControlNube, PuntoUnible } from '@/domain/controles/tipos';
 import { nuevoUid, textoAPoligono } from '@/domain/formularios';
 import { etiquetaRegistro } from '@/domain/formularios/detalle';
 import { mostrarAviso } from '@/ui/shared/aviso';
+import { controlesVisibles, EVENTO_VENTANA } from '@/domain/ventanaControles';
 import { montarCapaControles } from '@/ui/shared/capaControles';
 import { pedirDatosControl } from '@/ui/shared/confirmarControl';
 import { montarControl, type HerramientaControl } from '@/ui/shared/herramientaControl';
@@ -30,12 +31,25 @@ export function montarControlesWeb(opts: {
 
   const capa = montarCapaControles({ mapa: app.map, alPulsar: (id) => abrirControl(id) });
 
+  /** Un control que se pidió ver desde otra pestaña se pinta aunque caiga fuera de la ventana de fechas. */
+  const forzados = new Set<string>();
+  /**
+   * Un control cuenta como un punto más: se pinta si la capa «Controles / Prospecciones» está encendida y alguno de sus puntos
+   * pasa los filtros y la ventana de fechas (lo que ve el mapa ahora).
+   */
   function pintar(): void {
+    if (!controlesVisibles()) {
+      capa.pintar([]);
+      return;
+    }
+    const vistos = new Set(opts.registros().map((r) => r.id));
     capa.pintar(
-      controles.flatMap((c) => {
-        const v = textoAPoligono(JSON.stringify(c.geometria));
-        return v ? [{ id: c.id, rotulo: c.nombre ?? 'Control', vertices: v, detalle: resumenEnUnaLinea(c) }] : [];
-      }),
+      controles
+        .filter((c) => forzados.has(c.id) || c.registros.some((id) => vistos.has(id)))
+        .flatMap((c) => {
+          const v = textoAPoligono(JSON.stringify(c.geometria));
+          return v ? [{ id: c.id, rotulo: c.nombre ?? 'Control', vertices: v, detalle: resumenEnUnaLinea(c) }] : [];
+        }),
     );
   }
 
@@ -123,8 +137,25 @@ export function montarControlesWeb(opts: {
     },
   });
 
+  const repintarTodo = (): void => {
+    forzados.clear();
+    pintar();
+  };
+  window.addEventListener('spcam:registros-visibles', repintarTodo);
+  window.addEventListener(EVENTO_VENTANA, repintarTodo);
   window.addEventListener('spcam:registros-cambiados', () => void recargar());
   window.addEventListener('spcam:controles-cambiados', () => void recargar());
   void recargar();
-  return { herramienta, recargar, irA: (id) => capa.irA(id) };
+  return {
+    herramienta,
+    recargar,
+    irA: (id) => {
+      if (!controlesVisibles()) return; // capa apagada
+      if (!forzados.has(id)) {
+        forzados.add(id);
+        pintar();
+      }
+      capa.irA(id);
+    },
+  };
 }
