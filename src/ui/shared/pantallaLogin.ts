@@ -1,4 +1,8 @@
 import { bloquearHastaEntrar, borrarTokens, cerrarSesion, ErrorCredenciales, iniciarSesion, loginConfigurado, recuperarSesion, refrescarUsuario, type ResultadoPerfil } from '@/domain/sesion';
+import { Capacitor } from '@capacitor/core';
+import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
+import { correoHuella, fijarHuella, guardarAcceso, leerAcceso } from '@/data/auth/accesoLocal';
+import { entrarConHuella, entrarSinConexion, usuarioActual } from '@/domain/sesion';
 import { mostrarAviso } from './aviso';
 import logoSPCam from '@/assets/logo-spcam.png';
 
@@ -13,8 +17,8 @@ const MENSAJES: Record<Exclude<ResultadoPerfil, 'ok'> | 'credenciales', string> 
 };
 
 /**
- * Deja pasar solo con sesión. Con una sesión ya guardada entra SIN conexión (offline primero) y comprueba
- * en segundo plano con el servidor; sin sesión muestra la pantalla de acceso (la primera vez hace falta cobertura).
+ * En el APK pide acceso cada vez que se abre la app: contraseña (sin conexión, contra el hash guardado) o huella.
+ * En la web se mantiene la sesión guardada. La primera vez de cada usuario hace falta cobertura.
  */
 export async function exigirSesion(): Promise<void> {
   if (!loginConfigurado) return; // modo desarrollo
@@ -28,8 +32,7 @@ export async function exigirSesion(): Promise<void> {
     /* sin almacenamiento */
   }
 
-  if (await recuperarSesion()) {
-    // Sesión guardada: se entra ya y se comprueba con el servidor cuando hay cobertura
+  const comprobarEnServidor = () =>
     void refrescarUsuario().then(async (r) => {
       if (r === 'sin_acceso' || r === 'sin_sesion') {
         try {
@@ -42,20 +45,35 @@ export async function exigirSesion(): Promise<void> {
         setTimeout(() => location.reload(), 1500);
       }
     });
-    return;
-  }
+
+  const nativa = Capacitor.isNativePlatform();
+  if (!nativa && (await recuperarSesion())) return void comprobarEnServidor();
+  const huella = nativa ? await correoHuella() : null;
+  const acceso = huella ? await leerAcceso(huella) : undefined;
 
   return new Promise<void>((alEntrar) => {
     const pantalla = crearPantalla(async (correo, clave) => {
       pantalla.ocupado(true);
+      let r: ResultadoPerfil = 'sin_conexion';
       try {
-        await iniciarSesion(correo, clave);
+        if (navigator.onLine) {
+          await iniciarSesion(correo, clave);
+          r = await refrescarUsuario();
+        }
       } catch (e) {
-        pantalla.fijarMensaje(e instanceof ErrorCredenciales ? MENSAJES.credenciales : MENSAJES.sin_conexion);
+        if (e instanceof ErrorCredenciales) return void pantalla.fijarMensaje(MENSAJES.credenciales);
+      }
+      if (nativa && r === 'sin_conexion' && (await entrarSinConexion(correo, clave))) {
+        pantalla.quitar();
+        alEntrar();
+        comprobarEnServidor();
         return;
       }
-      const r = await refrescarUsuario();
       if (r === 'ok') {
+        if (nativa) {
+          await guardarAcceso(clave, usuarioActual());
+          await ofrecerHuella(usuarioActual().email);
+        }
         pantalla.quitar();
         alEntrar();
         return;
@@ -64,7 +82,36 @@ export async function exigirSesion(): Promise<void> {
       pantalla.fijarMensaje(MENSAJES[r]);
     });
     pantalla.fijarMensaje(motivo);
+    if (huella && acceso) {
+      const entrar = async () => {
+        try {
+          await BiometricAuth.authenticate({ reason: 'Entrar en SPCam', cancelTitle: 'Usar contraseña', allowDeviceCredential: false });
+        } catch {
+          return; // cancelada o no reconocida: queda la contraseña
+        }
+        if (!(await entrarConHuella(huella))) return;
+        pantalla.quitar();
+        alEntrar();
+        comprobarEnServidor();
+      };
+      pantalla.anadirBoton(`Entrar como ${acceso.usuario.nombre} (huella)`, () => void entrar());
+    }
   });
+}
+
+/** Si entra otro usuario, la huella del anterior se desactiva y se le ofrece activar la suya. */
+async function ofrecerHuella(email: string): Promise<void> {
+  const previa = await correoHuella();
+  if (previa === email.toLowerCase()) return;
+  if (previa) await fijarHuella(null);
+  try {
+    if (!(await BiometricAuth.checkBiometry()).isAvailable) return;
+    if (!window.confirm('¿Quieres entrar con tu huella en este dispositivo? Cualquier huella registrada en él abrirá tu cuenta.')) return;
+    await BiometricAuth.authenticate({ reason: 'Activar la huella', cancelTitle: 'Cancelar', allowDeviceCredential: false });
+    await fijarHuella(email);
+  } catch {
+    /* cancelada: se sigue con contraseña */
+  }
 }
 
 function crearPantalla(alEnviar: (correo: string, clave: string) => Promise<void>) {
@@ -73,7 +120,7 @@ function crearPantalla(alEnviar: (correo: string, clave: string) => Promise<void
   raiz.innerHTML = `
     <div class="login-marca">
       <img class="login-logo-img" src="${logoSPCam}" alt="SPCam" width="230" height="230" />
-      <p class="login-lema">Servicio de Prospecciones<br />de Castilla-La Mancha</p>
+      <p class="login-lema">Sistema de Prospecciones<br />de Castilla-La Mancha</p>
     </div>
     <form class="login-caja" novalidate>
       <p class="login-texto">Inicia sesión para continuar.</p>
@@ -95,6 +142,14 @@ function crearPantalla(alEnviar: (correo: string, clave: string) => Promise<void
   });
   document.body.append(raiz);
   const api = {
+    anadirBoton(texto: string, alPulsar: () => void): void {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn btn-bloque login-boton-huella';
+      b.textContent = texto;
+      b.addEventListener('click', alPulsar);
+      form.append(b);
+    },
     fijarMensaje(m: string | null): void {
       error.hidden = !m;
       error.textContent = m ?? '';

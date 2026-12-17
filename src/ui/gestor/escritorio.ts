@@ -60,8 +60,8 @@ export function montarEscritorio(): Escritorio {
   barra.innerHTML = `
     <div class="g-barra-izq">
       <div class="g-marca">
-        <img class="g-marca-img" src="${logoSPCam}" alt="SPCam" title="Servicio de Prospecciones de Castilla-La Mancha" width="40" height="40" />
-        <span class="g-marca-texto">Servicio de Prospecciones<br />de Castilla-La Mancha</span>
+        <img class="g-marca-img" src="${logoSPCam}" alt="SPCam" title="Sistema de Prospecciones de Castilla-La Mancha" width="40" height="40" />
+        <span class="g-marca-texto">Sistema de Prospecciones<br />de Castilla-La Mancha</span>
       </div>
     </div>
     <div class="g-barra-centro">

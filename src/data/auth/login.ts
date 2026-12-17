@@ -5,12 +5,17 @@ import { db } from '@/data/local/db';
 /**
  * Inicio de sesión con correo y contraseña contra la propia API de SPCam (POST /auth/login).
  * La API devuelve un token de acceso (1 h) y uno de renovación (90 días) que se guardan en el dispositivo: la contraseña
- * se usa una sola vez y NUNCA se guarda. El servidor valida el token de acceso en cada petición.
+ * NUNCA se guarda (para entrar sin conexión, solo un hash: accesoLocal.ts). El servidor valida el token de acceso en cada petición.
  */
 export const loginConfigurado = Boolean(cfg.apiUrl);
 export const URL_API = cfg.apiUrl.replace(/\/$/, '');
 
-const CLAVE_TOKENS = 'auth.sesion';
+/** Cada usuario tiene sus propios tokens: así al entrar sin conexión nunca se envía con los de otro. */
+let cuenta = '';
+export function fijarCuenta(email: string): void {
+  cuenta = email.trim().toLowerCase();
+}
+const claveTokens = (): string => `auth.sesion:${cuenta}`;
 
 export class SinSesion extends Error {
   constructor() {
@@ -40,14 +45,14 @@ interface RespuestaToken {
 }
 
 async function leerTokens(): Promise<Tokens | null> {
-  const f = await db.preferencias.get(CLAVE_TOKENS);
+  const f = await db.preferencias.get(claveTokens());
   return (f?.valor as Tokens | undefined) ?? null;
 }
 async function guardarTokens(t: Tokens): Promise<void> {
-  await db.preferencias.put({ clave: CLAVE_TOKENS, valor: t });
+  await db.preferencias.put({ clave: claveTokens(), valor: t });
 }
 export async function borrarTokens(): Promise<void> {
-  await db.preferencias.delete(CLAVE_TOKENS);
+  await db.preferencias.delete(claveTokens());
   await db.preferencias.delete('auth.tokens'); // restos del login anterior (Microsoft)
 }
 export async function hayTokens(): Promise<boolean> {
@@ -61,6 +66,7 @@ function tokensDe(r: RespuestaToken): Tokens {
 
 /** Entra con correo y contraseña. Lanza ErrorCredenciales o ErrorRed (sin conexión / servidor caído). */
 export async function iniciarSesion(correo: string, clave: string): Promise<void> {
+  fijarCuenta(correo);
   const r = await http('POST', `${URL_API}/auth/login`, { json: { email: correo.trim(), password: clave }, lecturaMs: 40_000 });
   if (r.status === 401) throw new ErrorCredenciales();
   if (r.status !== 200) throw new ErrorRed();

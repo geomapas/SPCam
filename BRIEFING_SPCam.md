@@ -372,3 +372,5 @@ az functionapp config appsettings set --resource-group rg-spcam-dev --name func-
 - **Paso 20 (17-12-2026): ortofoto PNOA como segundo mapa base y fuente de descarga sin conexión.** Sin SQL ni API. Decisión pendiente del usuario: comparar PNOA con la ortofoto Junta 2024 (actualidad/resolución por zona) y, si gusta, cambiar `BASE_POR_DEFECTO` a `'pnoa'` en `catalogo.ts`. No verificado contra el servidor real del IGN (sin acceso desde aquí): URL tomada de la documentación del IGN y la wiki de OSM, nivel máximo 19 según la presentación JIIDE 2018 del CNIG. Si el IGN rechazara la descarga masiva, bajar `concurrenciaTeselas` en `config.ts`.
 
 - **Paso 21 (17-12-2026): el PNOA sustituye a la ortofoto de la Junta** (decisión del usuario; deja sin efecto lo pendiente del paso 20). Visualización, descarga sin conexión y minimapa del sello usan solo PNOA; sin cambios de diseño. Sin SQL ni API. No probado contra el servidor real del IGN.
+
+- **Paso 22 (17-12-2026):** acceso en cada apertura del APK (contraseña o huella), datos locales por usuario, firma fija (`DEBUG_KEYSTORE_B64`) y «Sistema de Prospecciones». Sin SQL ni API. Sin probar en dispositivo.

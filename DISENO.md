@@ -165,3 +165,9 @@ Una herramienta más, como Medir: en el móvil, en Herramientas → **Unir punto
 - Se descarga hasta el nivel 18 (`OFFLINE.zoomMaxDescarga`), unas 4 veces menos teselas que el 19.
 - En el APK el mapa lleva dos capas: abajo lo guardado (estirado por encima de 18) y encima el PNOA online hasta 19. Antes tenía prioridad lo guardado. Sustituye a lo descrito en «Almacén».
 - Las zonas antiguas a medias con nivel 19 no se pueden reanudar: borrar y volver a descargar.
+
+## Acceso y autoría (17-12-2026)
+- APK: pide acceso en cada apertura (contraseña o huella). Sin conexión se compara con un hash PBKDF2 guardado. Huella: un usuario por dispositivo. La web mantiene la sesión.
+- Fichas, recorridos, controles y borrados guardan `propietario`; cada usuario solo ve y envía lo suyo. Lo anterior sin autor se asigna al primero que entra.
+- Tokens por usuario. «Cerrar sesión» borra también el acceso sin conexión y la huella.
+- APK firmado siempre con la misma clave (secreto `DEBUG_KEYSTORE_B64`).

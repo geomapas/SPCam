@@ -3,6 +3,9 @@ import { borrarTokens, cerrarEnServidor, hayTokens, loginConfigurado } from '@/d
 export { ErrorCredenciales, iniciarSesion, loginConfigurado } from '@/data/auth/login';
 export { borrarTokens };
 import { db } from '@/data/local/db';
+import { borrarAcceso, comprobarAcceso, leerAcceso } from '@/data/auth/accesoLocal';
+import { fijarCuenta } from '@/data/auth/login';
+import { fijarPropietario } from '@/data/local/propietario';
 import { fijarPerfil, fijarPermisosServidor, type Perfil } from './permisos';
 
 /**
@@ -48,11 +51,31 @@ export function bloquearHastaEntrar(): void {
 
 /** Recupera la copia guardada de la sesión (funciona sin conexión). false = hay que entrar. */
 export async function recuperarSesion(): Promise<boolean> {
-  if (!(await hayTokens())) return false;
   const guardado = (await db.preferencias.get(CLAVE))?.valor as Usuario | undefined;
   if (!guardado) return false;
+  fijarCuenta(guardado.email);
+  if (!(await hayTokens())) return false;
   aplicar(guardado);
+  await fijarPropietario(guardado.email);
   return true;
+}
+
+/** Entra con un usuario ya guardado en el dispositivo (sin conexión o con huella). */
+async function entrarCon(u: Usuario): Promise<void> {
+  fijarCuenta(u.email);
+  await db.preferencias.put({ clave: CLAVE, valor: u });
+  aplicar(u);
+  await fijarPropietario(u.email);
+}
+export async function entrarSinConexion(correo: string, password: string): Promise<boolean> {
+  const u = await comprobarAcceso(correo, password);
+  if (u) await entrarCon(u);
+  return u !== null;
+}
+export async function entrarConHuella(correo: string): Promise<boolean> {
+  const a = await leerAcceso(correo);
+  if (a) await entrarCon(a.usuario);
+  return a !== undefined;
 }
 
 export type ResultadoPerfil = 'ok' | 'sin_acceso' | 'sin_sesion' | 'sin_conexion' | 'error';
@@ -70,6 +93,7 @@ export async function refrescarUsuario(): Promise<ResultadoPerfil> {
     };
     await db.preferencias.put({ clave: CLAVE, valor: u });
     aplicar(u);
+    await fijarPropietario(u.email);
     return 'ok';
   } catch (e) {
     if (e instanceof SinAcceso) return 'sin_acceso';
@@ -84,6 +108,7 @@ export async function cerrarSesion(): Promise<void> {
   await cerrarEnServidor();
   await borrarTokens();
   await db.preferencias.delete(CLAVE);
+  if (actual) await borrarAcceso(actual.email);
   actual = null;
   bloquearHastaEntrar();
 }

@@ -1,3 +1,4 @@
+import { esMio } from '@/data/local/propietario';
 import type { AlmacenFormularios } from '@/domain/formularios/gestor';
 import { db } from './db';
 
@@ -16,7 +17,7 @@ export const almacenFormularios: AlmacenFormularios = {
     });
   },
 
-  listarRegistros: () => db.registros.orderBy('modificado').reverse().toArray(),
+  listarRegistros: async () => (await db.registros.orderBy('modificado').reverse().toArray()).filter(esMio),
   leerRegistro: (id) => db.registros.get(id),
   async guardarRegistro(r) {
     await db.registros.put(r);
@@ -30,7 +31,7 @@ export const almacenFormularios: AlmacenFormularios = {
   },
   async listarBorrados() {
     // «en» no es un índice de la tabla: se ordena aquí
-    return (await db.borrados.toArray()).sort((a, b) => a.en - b.en).map((b) => b.id);
+    return (await db.borrados.toArray()).filter(esMio).sort((a, b) => a.en - b.en).map((b) => b.id);
   },
   async quitarBorrado(id) {
     await db.borrados.delete(id);

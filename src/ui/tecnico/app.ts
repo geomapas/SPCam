@@ -1,3 +1,4 @@
+import { esMio } from '@/data/local/propietario';
 import { crearGestorFormularios } from '@/domain/formularios';
 import { crearGestorCapas, crearGestorProyecto, type GestorProyecto } from '@/domain/capas';
 import { pedirPersistencia } from '@/domain/tracks/repositorio';
@@ -99,7 +100,7 @@ grabador.suscribir((i) => {
 
 // Seguimiento: los recorridos cerrados suben solos a la nube y, mientras se graba, se envía la posición cada 5 min.
 const sincTracks = new SincronizadorTracks({
-  pendientes: async () => (await db.tracks.where('status').equals('finalizado').toArray()).filter((t) => t.gpxPath && !t.subidoEn && !t.rechazado),
+  pendientes: async () => (await db.tracks.where('status').equals('finalizado').toArray()).filter((t) => t.gpxPath && !t.subidoEn && !t.rechazado && esMio(t)),
   leerGpx: leerTexto,
   subir: subirTrack,
   guardar: async (r) => void (await db.tracks.put(r)),
