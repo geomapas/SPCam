@@ -154,3 +154,8 @@ Una herramienta más, como Medir: en el móvil, en Herramientas → **Unir punto
 - **Redondo sin letras** (`src/assets/logo-redondo.png`): cabecera de la app móvil (se mantiene el texto «SPCam»).
 - **Icono de la app Android:** `assets/android-res/` (iconos clásicos, redondos y adaptativo con fondo en degradado), que `scripts/android-setup.mjs` copia sobre `android/app/src/main/res/` al construir el APK. Favicon y PWA: `public/icon-192.png` y `icon-512.png`.
 - El símbolo sin fondo se extrajo del original de 1024 px (el fondo es un degradado vertical, de `#509D6F` a `#1A5A4D`); si se rediseña el logotipo hay que regenerar estos ficheros.
+
+## Ortofoto PNOA (17-12-2026)
+- Nuevo mapa base «PNOA» (selector: Junta · PNOA · Mapa): PNOA Máxima Actualidad del IGN/CNIG por servicio de teselas WMTS (`GoogleMapsCompatible`, JPEG). Licencia CC BY 4.0 (cita: «PNOA cedido por © Instituto Geográfico Nacional»), que aparece en Ajustes → «Cartografía». Niveles 0–19 pregenerados (25 cm nativos casi siempre); el 20 lo calcula el servidor por interpolación → fuente nativa hasta 19, el resto es ampliación y no se descarga.
+- Ortofoto sin conexión: el panel de zona tiene selector «Ortofoto» (Junta | PNOA, PNOA por defecto). Cada zona recuerda su fuente; las teselas se guardan con la fuente en la clave, así que las zonas antiguas de la Junta siguen valiendo. Descarga de PNOA con 16 peticiones a la vez (teselas pregeneradas) frente a 8 en el WMS de la Junta.
+- Base por defecto sigue siendo la ortofoto de la Junta hasta que se compare.

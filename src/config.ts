@@ -61,14 +61,12 @@ export const FOTOS = {
 
 /** Ortofoto sin conexión (solo en el APK): zonas que el técnico descarga al móvil. */
 export const OFFLINE = {
-  /** Mapa base que se guarda (id del catálogo). */
-  fuente: 'ortofoto',
-  /** Zoom más cercano de la ortofoto (el nativo del servicio). Es el que se descarga siempre. */
-  zoomMax: 19,
-  /** Con «incluir vistas más alejadas»: se guardan también los niveles desde este hasta el máximo-1 (suma ~1/3 más). */
+  /** Con «incluir vistas más alejadas»: se guardan también los niveles desde este hasta el máximo-1 (suma ~1/3 más). El máximo es el zoom nativo de cada fuente (19). */
   zoomMinAlejado: 14,
-  /** Teselas que se piden a la vez al servidor de la Junta (sin pasarse: es un servicio público). */
+  /** Teselas que se piden a la vez a un servicio que las calcula al vuelo (WMS de la Junta): sin pasarse, es un servicio público. */
   concurrencia: 8,
+  /** Ídem a un servicio de teselas pregeneradas (PNOA del IGN): aguantan más peticiones a la vez. */
+  concurrenciaTeselas: 16,
   reintentos: 3,
   /** Fallos seguidos (ya reintentados) tras los cuales se para la descarga por falta de conexión. */
   fallosSeguidosMax: 15,

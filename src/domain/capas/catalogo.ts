@@ -40,7 +40,7 @@ export interface MapaBase {
   etiqueta: string;
   icono: IconoBase;
   fuente: Fuente;
-  /** Se puede guardar en el móvil para verlo sin conexión (solo APK). Solo para fuentes WMS con licencia que lo permita. */
+  /** Se puede guardar en el móvil para verlo sin conexión (solo APK). Solo para fuentes con licencia que lo permita (WMS o teselas XYZ). */
   sinConexion?: boolean;
 }
 
@@ -56,8 +56,8 @@ export interface CapaTematica {
 export const MAPAS_BASE: readonly MapaBase[] = [
   {
     id: 'ortofoto',
-    nombre: 'Ortofoto',
-    etiqueta: 'Orto',
+    nombre: 'Ortofoto Junta 2024',
+    etiqueta: 'Junta',
     icono: 'satelite',
     sinConexion: true,
     // Ortofoto 2024 de la Junta de CLM (misma fuente que GEOmapas). Selector de año: pendiente.
@@ -72,6 +72,23 @@ export const MAPAS_BASE: readonly MapaBase[] = [
       maxZoom: 21,
       maxNativeZoom: 19,
       atribucion: 'Ortofoto 2024 · Junta de Comunidades de Castilla-La Mancha',
+    },
+  },
+  {
+    id: 'pnoa',
+    nombre: 'Ortofoto PNOA',
+    etiqueta: 'PNOA',
+    icono: 'satelite',
+    sinConexion: true,
+    // PNOA Máxima Actualidad del IGN/CNIG, servicio de teselas (WMTS). Licencia CC BY 4.0, sin limitaciones de acceso declaradas.
+    // Niveles 0–19 pregenerados (25 cm nativos en la mayor parte); el 20 lo calcula el servidor al vuelo por interpolación,
+    // por eso la fuente nativa llega a 19 y el resto es ampliación (y no se descarga).
+    fuente: {
+      tipo: 'xyz',
+      url: 'https://www.ign.es/wmts/pnoa-ma?service=WMTS&request=GetTile&version=1.0.0&layer=OI.OrthoimageCoverage&style=default&format=image/jpeg&tilematrixset=GoogleMapsCompatible&tilematrix={z}&tilerow={y}&tilecol={x}',
+      maxZoom: 21,
+      maxNativeZoom: 19,
+      atribucion: 'PNOA cedido por © Instituto Geográfico Nacional (CC BY 4.0)',
     },
   },
   {

@@ -18,17 +18,13 @@ import type { PosicionActual } from '@/domain/ubicacion';
 import type { TrackPoint } from '@/domain/types';
 import { hayOffline } from '@/data/mapaOffline/almacen';
 import { mostrarAviso } from './aviso';
-import { crearCapaWmsOffline } from './capaWmsOffline';
+import { crearCapaWmsOffline, crearCapaXyzOffline } from './capaWmsOffline';
 
-/** `idOffline`: si se indica (y es el APK), la capa WMS usa antes las teselas guardadas en el móvil. */
+/** `idOffline`: si se indica (y es el APK), la capa (WMS o de teselas) usa antes las teselas guardadas en el móvil. */
 function crearCapaLeaflet(f: Fuente, zIndex: number, idOffline?: string): L.TileLayer {
   if (f.tipo === 'xyz') {
-    return L.tileLayer(f.url, {
-      maxZoom: f.maxZoom,
-      maxNativeZoom: f.maxNativeZoom,
-      attribution: f.atribucion,
-      zIndex,
-    });
+    const opcionesXyz: L.TileLayerOptions = { maxZoom: f.maxZoom, maxNativeZoom: f.maxNativeZoom, attribution: f.atribucion, zIndex };
+    return idOffline && hayOffline() ? crearCapaXyzOffline(f.url, opcionesXyz, idOffline) : L.tileLayer(f.url, opcionesXyz);
   }
   const opcionesWms: L.WMSOptions = {
     layers: f.capas,

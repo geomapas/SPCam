@@ -1,7 +1,7 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { OFFLINE } from '@/config';
 import { db } from '@/data/local/db';
-import type { FuenteWms } from '@/domain/capas/catalogo';
+import type { Fuente } from '@/domain/capas/catalogo';
 import { claveTesela, recorrer, rangosDe, urlDeTesela, type CoordTesela, type Limites } from '@/domain/mapaOffline/teselas';
 import type { Calidad, PesosTesela, ZonaOffline } from '@/domain/mapaOffline/zonas';
 
@@ -61,7 +61,7 @@ async function conReintentos<T>(tarea: () => Promise<T>, señal: AbortSignal): P
  * Mide de verdad el peso de las teselas de esta zona: baja unas cuantas repartidas por el recuadro (al zoom máximo) y las comprime
  * con cada calidad. Devuelve el peso medio por tesela; si no hay conexión, null (se usarán los valores por defecto).
  */
-export async function medirMuestra(fuente: FuenteWms, limites: Limites, zoom: number): Promise<PesosTesela | null> {
+export async function medirMuestra(fuente: Fuente, limites: Limites, zoom: number): Promise<PesosTesela | null> {
   const [r] = rangosDe(limites, [zoom]);
   if (!r) return null;
   const columnas = r.x1 - r.x0 + 1;
@@ -110,7 +110,7 @@ export type ResultadoDescarga = 'completa' | 'cancelada' | 'sin-conexion';
  */
 export async function descargarZona(
   zona: ZonaOffline,
-  fuente: FuenteWms,
+  fuente: Fuente,
   señal: AbortSignal,
   alProgreso: (p: Progreso) => void,
 ): Promise<ResultadoDescarga> {
@@ -164,7 +164,7 @@ export async function descargarZona(
         aviso();
       }
     };
-    await Promise.all(Array.from({ length: OFFLINE.concurrencia }, trabajador));
+    await Promise.all(Array.from({ length: fuente.tipo === 'xyz' ? OFFLINE.concurrenciaTeselas : OFFLINE.concurrencia }, trabajador));
     if (nuevas.length) await db.teselas.bulkPut(nuevas);
     await db.zonasOffline.update(zona.id, { hechas, bytes });
   }

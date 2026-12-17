@@ -1,4 +1,4 @@
-import type { FuenteWms } from '@/domain/capas/catalogo';
+import type { Fuente } from '@/domain/capas/catalogo';
 
 /**
  * Matemática de teselas para la ortofoto sin conexión. Es la MISMA cuadrícula que usa Leaflet (Web Mercator, teselas de 256 px,
@@ -92,7 +92,9 @@ export function cajaDeTesela(z: number, x: number, y: number): [number, number, 
 }
 
 /** Dirección WMS de una tesela, con los mismos parámetros que pide Leaflet al dibujar el mapa. */
-export function urlDeTesela(f: FuenteWms, z: number, x: number, y: number): string {
+export function urlDeTesela(f: Fuente, z: number, x: number, y: number): string {
+  // Servicio de teselas (XYZ / WMTS): la dirección lleva {z}, {x} e {y}
+  if (f.tipo === 'xyz') return f.url.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y));
   const [x0, y0, x1, y1] = cajaDeTesela(z, x, y);
   const mayus = f.mayusculas;
   const k = (n: string) => (mayus ? n.toUpperCase() : n);
