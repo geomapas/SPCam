@@ -30,11 +30,11 @@ const fuenteDe = (id: string): Fuente => {
 const fechaCorta = (t: number): string => new Date(t).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 function describirZona(z: ZonaOffline): string {
-  const mapa = mapaPorId(z.fuente)?.etiqueta ?? z.fuente;
+  const antigua = mapaPorId(z.fuente) ? '' : 'Orto antigua, ya no se usa · ';
   const { ancho, alto } = tamanoKm(z.limites);
   const km2 = ancho * alto;
   const area = km2 >= 10 ? `${Math.round(km2)} km²` : km2 >= 1 ? `${km2.toFixed(1).replace('.', ',')} km²` : `${Math.max(1, Math.round(km2 * 100))} ha`;
-  return `${mapa} · ${area} · ${formatoBytes(z.bytes)} · ${fechaCorta(z.creada)}`;
+  return `${antigua}${area} · ${formatoBytes(z.bytes)} · ${fechaCorta(z.creada)}`;
 }
 
 /**
@@ -230,8 +230,7 @@ export function montarOrtofotoOffline(opts: {
 
     let calidad: Calidad = OFFLINE.calidadPorDefecto;
     let alejadas = true;
-    // PNOA por defecto: teselas pregeneradas (descarga mucho más rápida) y licencia abierta
-    let mapaId = (MAPAS_OFFLINE.find((m) => m.id === 'pnoa') ?? MAPAS_OFFLINE[0])!.id;
+    const mapaId = MAPAS_OFFLINE[0]!.id;
     const zoomMaxDe = (): number => fuenteDe(mapaId).maxNativeZoom;
     let pesos: PesosTesela = { ...PESOS_POR_DEFECTO };
     let medido = false;
@@ -256,33 +255,6 @@ export function montarOrtofotoOffline(opts: {
     void listarZonas().then((z) => {
       if (!nombre.value) nombre.value = `Zona ${z.length + 1}`;
     });
-
-    const filaMapa = document.createElement('div');
-    filaMapa.className = 'aj-fila';
-    const etMapa = document.createElement('span');
-    etMapa.className = 'aj-titulo';
-    etMapa.textContent = 'Ortofoto';
-    const segMapa = document.createElement('div');
-    segMapa.className = 'segmentado';
-    const botonesMapa = new Map<string, HTMLButtonElement>();
-    for (const m of MAPAS_OFFLINE) {
-      const bt = document.createElement('button');
-      bt.type = 'button';
-      bt.className = 'seg-opcion';
-      bt.textContent = m.etiqueta;
-      bt.title = m.nombre;
-      bt.addEventListener('click', () => {
-        if (mapaId === m.id) return;
-        mapaId = m.id;
-        txtCasilla.textContent = textoAlejadas();
-        pintar();
-        window.clearTimeout(espera);
-        medir(); // el peso medio es de cada fuente
-      });
-      botonesMapa.set(m.id, bt);
-      segMapa.append(bt);
-    }
-    filaMapa.append(etMapa, segMapa);
 
     const filaCalidad = document.createElement('div');
     filaCalidad.className = 'aj-fila';
@@ -336,13 +308,12 @@ export function montarOrtofotoOffline(opts: {
     descargar.textContent = 'Descargar';
     acciones.append(cancelar, descargar);
 
-    panel.append(titulo, nombre, filaMapa, filaCalidad, filaAlejadas, resumen, acciones);
+    panel.append(titulo, nombre, filaCalidad, filaAlejadas, resumen, acciones);
 
     const niveles = () => nivelesDeZona(zoomMaxDe(), alejadas, OFFLINE.zoomMinAlejado);
 
     function pintar(): void {
       botonesCalidad.forEach((bt, c) => bt.setAttribute('aria-pressed', String(c === calidad)));
-      botonesMapa.forEach((bt, id) => bt.setAttribute('aria-pressed', String(id === mapaId)));
       const est = estimar(limites, niveles(), calidad, pesos);
       const demasiado = est.teselas > OFFLINE.maxTeselasZona;
       const noCabe = libre !== null && est.bytes > libre * 0.9;
@@ -550,7 +521,7 @@ export function montarOrtofotoOffline(opts: {
           window.setTimeout(() => marco.remove(), 3000);
         }),
       );
-      if (z.estado === 'incompleta') {
+      if (z.estado === 'incompleta' && mapaPorId(z.fuente)) {
         bts.append(
           crear('Reanudar', 'btn-acento', () => {
             modal.cerrar();

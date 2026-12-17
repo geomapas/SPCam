@@ -42,6 +42,8 @@ export interface MapaBase {
   fuente: Fuente;
   /** Se puede guardar en el móvil para verlo sin conexión (solo APK). Solo para fuentes con licencia que lo permita (WMS o teselas XYZ). */
   sinConexion?: boolean;
+  /** WMS equivalente, para el minimapa del sello de las fotos. */
+  minimapa?: FuenteWms;
 }
 
 export interface CapaTematica {
@@ -55,31 +57,24 @@ export interface CapaTematica {
 
 export const MAPAS_BASE: readonly MapaBase[] = [
   {
-    id: 'ortofoto',
-    nombre: 'Ortofoto Junta 2024',
-    etiqueta: 'Junta',
+    id: 'pnoa',
+    nombre: 'Ortofoto',
+    etiqueta: 'Ortofoto',
     icono: 'satelite',
     sinConexion: true,
-    // Ortofoto 2024 de la Junta de CLM (misma fuente que GEOmapas). Selector de año: pendiente.
-    fuente: {
+    // El sello de las fotos pide una sola imagen de un recuadro: eso lo da el WMS del mismo PNOA.
+    minimapa: {
       tipo: 'wms',
-      url: 'https://geoservicios.castillalamancha.es/arcgis/services/Raster/ortofoto_2024/MapServer/WMSServer',
-      capas: '0',
+      url: 'https://www.ign.es/wms-inspire/pnoa-ma',
+      capas: 'OI.OrthoimageCoverage',
       formato: 'image/jpeg',
       transparente: false,
-      version: '1.1.1',
+      version: '1.3.0',
       mayusculas: true,
       maxZoom: 21,
       maxNativeZoom: 19,
-      atribucion: 'Ortofoto 2024 · Junta de Comunidades de Castilla-La Mancha',
+      atribucion: 'PNOA cedido por © Instituto Geográfico Nacional (CC BY 4.0)',
     },
-  },
-  {
-    id: 'pnoa',
-    nombre: 'Ortofoto PNOA',
-    etiqueta: 'PNOA',
-    icono: 'satelite',
-    sinConexion: true,
     // PNOA Máxima Actualidad del IGN/CNIG, servicio de teselas (WMTS). Licencia CC BY 4.0, sin limitaciones de acceso declaradas.
     // Niveles 0–19 pregenerados (25 cm nativos en la mayor parte); el 20 lo calcula el servidor al vuelo por interpolación,
     // por eso la fuente nativa llega a 19 y el resto es ampliación (y no se descarga).
@@ -107,7 +102,7 @@ export const MAPAS_BASE: readonly MapaBase[] = [
   },
 ];
 
-export const BASE_POR_DEFECTO = 'ortofoto';
+export const BASE_POR_DEFECTO = 'pnoa';
 
 /** Capas precargadas. Por ahora solo los recintos SIGPAC; para añadir otra, basta una entrada más aquí. */
 export const CAPAS_TEMATICAS: readonly CapaTematica[] = [

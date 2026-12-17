@@ -289,9 +289,9 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
           lon = p.lon;
         }
       }
-      const fuente = MAPAS_BASE.find((m) => m.id === 'ortofoto')?.fuente;
+      const fuente = MAPAS_BASE.find((m) => m.id === 'pnoa')?.minimapa;
       const minimapa =
-        FOTOS.sello.activo && FOTOS.sello.minimapa && lat !== null && lon !== null && fuente?.tipo === 'wms'
+        FOTOS.sello.activo && FOTOS.sello.minimapa && lat !== null && lon !== null && fuente
           ? await cargarMinimapa(lat, lon, fuente)
           : null;
       const cuadricula = r.valores['cuadricula'];

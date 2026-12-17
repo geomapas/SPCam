@@ -156,6 +156,7 @@ Una herramienta más, como Medir: en el móvil, en Herramientas → **Unir punto
 - El símbolo sin fondo se extrajo del original de 1024 px (el fondo es un degradado vertical, de `#509D6F` a `#1A5A4D`); si se rediseña el logotipo hay que regenerar estos ficheros.
 
 ## Ortofoto PNOA (17-12-2026)
-- Nuevo mapa base «PNOA» (selector: Junta · PNOA · Mapa): PNOA Máxima Actualidad del IGN/CNIG por servicio de teselas WMTS (`GoogleMapsCompatible`, JPEG). Licencia CC BY 4.0 (cita: «PNOA cedido por © Instituto Geográfico Nacional»), que aparece en Ajustes → «Cartografía». Niveles 0–19 pregenerados (25 cm nativos casi siempre); el 20 lo calcula el servidor por interpolación → fuente nativa hasta 19, el resto es ampliación y no se descarga.
-- Ortofoto sin conexión: el panel de zona tiene selector «Ortofoto» (Junta | PNOA, PNOA por defecto). Cada zona recuerda su fuente; las teselas se guardan con la fuente en la clave, así que las zonas antiguas de la Junta siguen valiendo. Descarga de PNOA con 16 peticiones a la vez (teselas pregeneradas) frente a 8 en el WMS de la Junta.
-- Base por defecto sigue siendo la ortofoto de la Junta hasta que se compare.
+- La ortofoto de la app (ver, descargar sin conexión y minimapa del sello) es **solo el PNOA Máxima Actualidad** del IGN/CNIG; sustituye por completo a la de la Junta. El diseño no cambia: selector Ortofoto · Mapa y panel de zona sin elegir fuente.
+- Mapa y descarga: teselas WMTS (`GoogleMapsCompatible`, niveles nativos hasta 19, 16 peticiones a la vez). Sello: WMS `wms-inspire/pnoa-ma`.
+- Licencia CC BY 4.0: la cita aparece en Ajustes → «Cartografía».
+- Las zonas descargadas de la Junta ya no se muestran en el mapa: quedan en la lista como «Orto antigua» para borrarlas.
