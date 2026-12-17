@@ -94,7 +94,7 @@ export async function exigirSesion(): Promise<void> {
         alEntrar();
         comprobarEnServidor();
       };
-      pantalla.anadirBoton(`Entrar como ${acceso.usuario.nombre} (huella)`, () => void entrar());
+      pantalla.anadirBoton('Acceso con biometría', () => void entrar());
     }
   });
 }

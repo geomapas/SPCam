@@ -600,6 +600,7 @@ body:not(.vista-mapa) .g-modulo { display: none; }
 .login-caja { width: 100%; max-width: var(--ancho-hud); background: var(--hoja); border-radius: var(--r-3xl); box-shadow: var(--sombra-2xl); padding: 24px; display: flex; flex-direction: column; gap: 16px; }
 .login-logo { display: flex; align-items: center; gap: 10px; }
 .login-texto { font-size: 14px; line-height: 20px; color: var(--texto); }
+.login-boton-huella { background: transparent; color: var(--acento); font-size: 16px; font-weight: 700; min-height: 48px; }
 .login-nota { font-size: 11px; line-height: 16px; color: var(--suave); }
 .login-error { font-size: 12px; line-height: 16px; color: var(--coral); background: color-mix(in srgb, var(--coral) 12%, transparent); border-radius: var(--r-xl); padding: 10px 12px; }
 .login-boton { min-height: var(--tap); }
