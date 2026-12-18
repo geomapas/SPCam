@@ -249,41 +249,46 @@ export function crearCapasSeguimiento(opts: { app: MapaApp }): CapaExtra[] {
 
   /** Al pulsar un recorrido: sus datos y «Eliminar recorrido», con confirmación en el mismo popup. */
   function abrirPopupTrack(t: TrackNube, pos: L.LatLng): void {
+    // Dos vistas ya construidas que se alternan con `hidden`: si se reconstruyera el contenido, el botón pulsado se
+    // sacaría del DOM durante su propio clic y Leaflet cerraría el popup sin llegar a eliminar nada.
     const cont = el('div', 'popup-track');
-    const resumen = (): void => {
-      cont.replaceChildren(el('strong', undefined, t.tecnico_nombre), el('div', 'nota', [fechaHora(t.inicio), km(t.distancia_m)].filter(Boolean).join(' · ')));
-      const b = el('button', 'btn btn-suave btn-mini peligro-texto', 'Eliminar recorrido');
-      b.type = 'button';
-      b.addEventListener('click', confirmar);
-      cont.append(b);
+    const vistaResumen = el('div');
+    const vistaConfirmar = el('div');
+    vistaConfirmar.hidden = true;
+    const ver = (confirmando: boolean): void => {
+      vistaResumen.hidden = confirmando;
+      vistaConfirmar.hidden = !confirmando;
     };
-    const confirmar = (): void => {
-      cont.replaceChildren(el('p', 'nota', `¿Eliminar este recorrido de ${t.tecnico_nombre} (${fechaHora(t.inicio)})? Desaparecerá del mapa y de las descargas.`));
-      const fila = el('div', 'tk-botones');
-      const no = el('button', 'btn btn-suave btn-mini', 'Cancelar');
-      no.type = 'button';
-      no.addEventListener('click', resumen);
-      const si = el('button', 'btn btn-coral btn-mini', 'Eliminar');
-      si.type = 'button';
-      si.addEventListener('click', async () => {
-        si.disabled = no.disabled = true;
-        try {
-          await eliminarTrackNube(t.id);
-          mapa.closePopup();
-          tracks = tracks.filter((x) => x.id !== t.id);
-          cacheGpx.delete(t.id);
-          construirBarra();
-          await dibujarTracks();
-          mostrarAviso('Recorrido eliminado.');
-        } catch (e) {
-          aviso(e);
-          si.disabled = no.disabled = false;
-        }
-      });
-      fila.append(no, si);
-      cont.append(fila);
-    };
-    resumen();
+    vistaResumen.append(el('strong', undefined, t.tecnico_nombre), el('div', 'nota', [fechaHora(t.inicio), km(t.distancia_m)].filter(Boolean).join(' · ')));
+    const pedir = el('button', 'btn btn-suave btn-mini peligro-texto', 'Eliminar recorrido');
+    pedir.type = 'button';
+    pedir.addEventListener('click', () => ver(true));
+    vistaResumen.append(pedir);
+    vistaConfirmar.append(el('p', 'nota', `¿Eliminar este recorrido de ${t.tecnico_nombre} (${fechaHora(t.inicio)})? Desaparecerá del mapa y de las descargas.`));
+    const fila = el('div', 'tk-botones');
+    const no = el('button', 'btn btn-suave btn-mini', 'Cancelar');
+    no.type = 'button';
+    no.addEventListener('click', () => ver(false));
+    const si = el('button', 'btn btn-coral btn-mini', 'Eliminar');
+    si.type = 'button';
+    si.addEventListener('click', async () => {
+      si.disabled = no.disabled = true;
+      try {
+        await eliminarTrackNube(t.id);
+        mapa.closePopup();
+        tracks = tracks.filter((x) => x.id !== t.id);
+        cacheGpx.delete(t.id);
+        construirBarra();
+        await dibujarTracks();
+        mostrarAviso('Recorrido eliminado.');
+      } catch (e) {
+        aviso(e);
+        si.disabled = no.disabled = false;
+      }
+    });
+    fila.append(no, si);
+    vistaConfirmar.append(fila);
+    cont.append(vistaResumen, vistaConfirmar);
     L.popup({ closeButton: true, minWidth: 200 }).setLatLng(pos).setContent(cont).openOn(mapa);
   }
 
