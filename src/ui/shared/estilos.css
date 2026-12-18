@@ -301,6 +301,17 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--acento-tint
 .fila-nombre { font-size: 12px; font-weight: 500; color: var(--texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button.fila-nombre { text-align: left; min-width: 0; }
 .fila-sub { font-size: 11px; color: var(--suave); }
+/* Capas del proyecto: agarradera para reordenar (línea vertical a la izquierda de la fila) */
+.fila-capa { gap: 4px; }
+.fila-capa .fila-izq { gap: 8px; }
+.agarre { flex: none; align-self: stretch; display: flex; align-items: center; justify-content: center; width: 20px; min-height: var(--tap); margin: -10px 0 -10px -6px; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent; border-radius: var(--r-xl); }
+.agarre::before { content: ''; width: 4px; height: 22px; border-radius: 2px; background: var(--suave); opacity: .5; }
+.agarre:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
+.agarre:active { cursor: grabbing; }
+.agarre:active::before, .fila-capa.arrastrando .agarre::before { background: var(--acento); opacity: 1; }
+.fila-capa.arrastrando { position: relative; z-index: 2; background: var(--hoja); box-shadow: var(--sombra-lg); border-radius: var(--r-xl); cursor: grabbing; }
+@media (prefers-reduced-motion: no-preference) { .fila-capa:not(.arrastrando) { transition: transform .12s ease-out; } }
+@media (hover: hover) { .agarre:hover::before { background: var(--acento); opacity: 1; } }
 .punto { width: 10px; height: 10px; flex-shrink: 0; border-radius: 50%; }
 .punto-cuadrado { border-radius: 3px; }
 .vacio { padding: 16px 0; text-align: center; font-size: 12px; color: var(--suave); }

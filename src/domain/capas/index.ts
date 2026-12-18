@@ -20,7 +20,7 @@ export async function crearGestorProyecto(): Promise<GestorProyecto> {
 
 export { GestorCapas } from './gestorCapas';
 export type { EstadoCapas } from './gestorCapas';
-export { GestorProyecto, PALETA, colorRelleno, opacidadRelleno } from './proyecto';
+export { GestorProyecto, PALETA, colorRelleno, estaEnNube, opacidadRelleno } from './proyecto';
 export type { CapaProyecto, ResumenSync } from './proyecto';
 export { NubeNoDisponible } from './nube';
 export type { FichaNube, ResultadoCompartir } from './nube';

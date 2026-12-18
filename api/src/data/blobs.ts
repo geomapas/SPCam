@@ -18,3 +18,8 @@ export async function subirBlob(contenedor: string, ruta: string, datos: Buffer,
 export async function leerBlob(contenedor: string, ruta: string): Promise<Buffer> {
   return cliente().getContainerClient(contenedor).getBlockBlobClient(ruta).downloadToBuffer();
 }
+
+/** Borra un archivo (si no existe, no pasa nada). Con «soft delete» activo en la cuenta, Azure lo conserva unos días. */
+export async function borrarBlob(contenedor: string, ruta: string): Promise<void> {
+  await cliente().getContainerClient(contenedor).getBlockBlobClient(ruta).deleteIfExists();
+}

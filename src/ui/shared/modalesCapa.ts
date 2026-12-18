@@ -236,6 +236,7 @@ export function abrirAnadirCapa(
   cont.style.flexDirection = 'column';
   cont.style.gap = '16px';
   let confirmando: string | null = null;
+  let confirmandoNube: string | null = null;
 
   const secLocal = el('div');
   const secNube = el('div');
@@ -260,13 +261,12 @@ export function abrirAnadirCapa(
   };
 
   const pintarLocal = () => {
-    secLocal.replaceChildren(el('div', 'etiqueta-sec', 'Guardadas en este dispositivo'));
+    secLocal.replaceChildren();
+    // Solo aparece si hay alguna: son capas quitadas del panel que aún no están a salvo en la nube (sin conexión)
+    if (proyecto.guardadas.length === 0) return;
+    secLocal.append(el('div', 'etiqueta-sec', 'Pendientes de subir a la nube'));
     const lista = el('div', 'lista-div');
     secLocal.append(lista);
-    if (proyecto.guardadas.length === 0) {
-      lista.append(el('div', 'vacio', 'No hay capas guardadas.'));
-      return;
-    }
     for (const c of proyecto.guardadas) {
       if (c.id === confirmando) {
         const f = el('div', 'fila');
@@ -309,12 +309,15 @@ export function abrirAnadirCapa(
         confirmando = c.id;
         pintarLocal();
       });
-      lista.append(fila(c.nombre, `${c.nElementos} elementos`, anadir, borrar));
+      lista.append(fila(c.nombre, `${c.nElementos} elementos · en este dispositivo`, anadir, borrar));
     }
   };
 
   const pintarNube = async () => {
-    secNube.replaceChildren(el('div', 'etiqueta-sec', 'En la nube'));
+    const cabecera = () => {
+      secNube.replaceChildren(el('div', 'etiqueta-sec', 'Guardadas en la nube'));
+    };
+    cabecera();
     if (!proyecto.nubeDisponible) {
       secNube.append(el('div', 'vacio', 'Nube no conectada todavía.'));
       return;
@@ -326,7 +329,8 @@ export function abrirAnadirCapa(
     } catch (e) {
       mostrarAviso(`No se pudo consultar la nube: ${msg(e)}`, 'error');
     }
-    secNube.replaceChildren(el('div', 'etiqueta-sec', 'En la nube'));
+    cabecera();
+    secNube.append(el('p', 'nota', 'Las capas que quitas del panel se guardan aquí, en la nube, y se pueden volver a añadir desde cualquier dispositivo.'));
     const lista = el('div', 'lista-div');
     secNube.append(lista);
     if (fichas.length === 0) {
@@ -334,18 +338,55 @@ export function abrirAnadirCapa(
       return;
     }
     for (const f of fichas) {
-      const bajar = mini('Descargar', 'btn-suave', async () => {
+      if (f.id === confirmandoNube) {
+        const fc = el('div', 'fila');
+        fc.style.flexDirection = 'column';
+        fc.style.alignItems = 'stretch';
+        fc.append(el('p', 'nota', `¿Eliminar «${f.nombre}» de la nube para siempre? Dejará de estar disponible en todos tus dispositivos y no se puede deshacer.`));
+        const botones = el('div', 'tk-botones');
+        const no = mini('Cancelar', 'btn-suave', () => {
+          confirmandoNube = null;
+          void pintarNube();
+        });
+        const si = mini('Eliminar definitivamente', 'btn-coral', async () => {
+          si.disabled = no.disabled = true;
+          try {
+            await proyecto.eliminarDeNube(f.id);
+            mostrarAviso(`«${f.nombre}» eliminada de la nube.`);
+          } catch (e) {
+            mostrarAviso(`No se pudo eliminar: ${msg(e)}`, 'error');
+          }
+          confirmandoNube = null;
+          void pintarNube();
+        });
+        botones.append(no, si);
+        fc.append(botones);
+        lista.append(fc);
+        continue;
+      }
+      const bajar = mini('Añadir', 'btn-acento', async () => {
         bajar.disabled = true;
         try {
           const c = await proyecto.recuperarDeNube(f.id);
           m.cerrar();
           opts.alElegir(c.id);
         } catch (e) {
-          mostrarAviso(`No se pudo descargar: ${msg(e)}`, 'error');
+          mostrarAviso(`No se pudo añadir: ${msg(e)}`, 'error');
           bajar.disabled = false;
         }
       });
-      lista.append(fila(f.nombre, `${f.nElementos} elementos`, bajar));
+      bajar.disabled = !puede('anadir_capas_proyecto');
+      const borrar = el('button', 'btn-icono peligro');
+      borrar.type = 'button';
+      borrar.innerHTML = iconoCerrar(16);
+      borrar.title = 'Eliminar definitivamente de la nube';
+      borrar.setAttribute('aria-label', `Eliminar ${f.nombre} definitivamente de la nube`);
+      borrar.hidden = !puede('eliminar_capas_proyecto');
+      borrar.addEventListener('click', () => {
+        confirmandoNube = f.id;
+        void pintarNube();
+      });
+      lista.append(fila(f.nombre, `${f.nElementos} elementos`, bajar, borrar));
     }
   };
 

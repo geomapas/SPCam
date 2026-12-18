@@ -352,6 +352,22 @@ export function crearMapa(contenedor: HTMLElement): MapaApp {
       if (!map.hasLayer(ver)) ver.addTo(map);
       if (map.hasLayer(ocultar)) ocultar.remove();
     }
+    ordenarEnMapa(lista.map((c) => c.id));
+  };
+
+  /**
+   * El orden del panel es el orden en el mapa: lo de arriba de la lista se dibuja encima. Solo se recoloca cuando cambia el orden o lo que se
+   * ve (no en cada zoom), porque llevar al frente una capa grande cuesta.
+   */
+  let firmaOrden = '';
+  const ordenarEnMapa = (ids: string[]): void => {
+    const firma = ids.map((id) => `${id}${entradas.get(id)?.vector && map.hasLayer(entradas.get(id)!.vector!) ? 1 : 0}`).join('|');
+    if (firma === firmaOrden) return;
+    firmaOrden = firma;
+    for (let i = ids.length - 1; i >= 0; i--) {
+      const v = entradas.get(ids[i]!)?.vector;
+      if (v && map.hasLayer(v)) v.bringToFront();
+    }
   };
 
   return {

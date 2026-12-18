@@ -1,6 +1,7 @@
 import {
   CAPAS_TEMATICAS,
   colorRelleno,
+  estaEnNube,
   type CapaProyecto,
   type EstadoCapas,
   type GestorCapas,
@@ -233,7 +234,14 @@ export function montarPanelCapas(opts: {
     );
 
     const fila = (c: CapaProyecto): HTMLElement => {
-      const f = el('div', 'fila');
+      const f = el('div', 'fila fila-capa');
+      f.dataset['id'] = c.id;
+      // Agarradera: una línea vertical a la izquierda para arrastrar y soltar (o con las flechas ↑ ↓ del teclado)
+      const agarre = el('button', 'agarre');
+      agarre.type = 'button';
+      agarre.title = 'Arrastrar para reordenar';
+      agarre.setAttribute('aria-label', `Reordenar «${c.nombre}» (arrastrar, o flechas arriba y abajo)`);
+      agarre.hidden = !puede('ver_capas_proyecto');
       const izq = el('div', 'fila-izq');
       const punto = el('span', 'punto');
       punto.style.background = colorRelleno(c);
@@ -262,19 +270,103 @@ export function montarPanelCapas(opts: {
           'Quitar del panel',
           iconoCerrar(16),
           () => {
+            const aSalvo = proyecto.nubeDisponible && estaEnNube(c);
             proyecto.quitarDelPanel(c.id);
-            mostrarAviso(`«${c.nombre}» quitada del panel. Sigue guardada: recupérala con «Añadir capa».`);
+            mostrarAviso(
+              !proyecto.nubeDisponible
+                ? `«${c.nombre}» quitada del panel. Sigue guardada en este dispositivo: recupérala con «Añadir capa».`
+                : aSalvo
+                  ? `«${c.nombre}» quitada del panel. Sigue guardada en la nube: recupérala con «Añadir capa».`
+                  : `«${c.nombre}» quitada del panel. Se guardará en la nube en cuanto haya conexión.`,
+            );
           },
           'peligro',
           !puede('eliminar_capas_proyecto'),
         ),
         interruptor(c.visible, `Mostrar ${c.nombre}`, (v) => proyecto.alternarVisible(c.id, v)).caja,
       );
-      f.append(izq, der);
+      f.append(agarre, izq, der);
       return f;
     };
 
+    // ── Reordenar: arrastrar la agarradera (ratón o dedo) o usar ↑ ↓ con ella enfocada ──
+    let arrastrando = false;
+    let repintarAlSoltar = false;
+    const idsEnPanel = (): string[] => [...lista.querySelectorAll<HTMLElement>('.fila-capa')].map((f) => f.dataset['id']!);
+
+    lista.addEventListener('pointerdown', (ev) => {
+      const agarre = (ev.target as HTMLElement).closest<HTMLElement>('.agarre');
+      const filaArrastrada = agarre?.closest<HTMLElement>('.fila-capa');
+      if (!agarre || !filaArrastrada || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+      const filas = [...lista.querySelectorAll<HTMLElement>('.fila-capa')];
+      const desde = filas.indexOf(filaArrastrada);
+      if (filas.length < 2 || desde < 0) return;
+      ev.preventDefault();
+      const rects = filas.map((f) => f.getBoundingClientRect());
+      const alto = rects[desde]!.height;
+      const centros = rects.map((r) => r.top + r.height / 2);
+      const inicioY = ev.clientY;
+      let destino = desde;
+      arrastrando = true;
+      agarre.setPointerCapture(ev.pointerId);
+      filaArrastrada.classList.add('arrastrando');
+
+      const mover = (e: PointerEvent): void => {
+        const dy = e.clientY - inicioY;
+        filaArrastrada.style.transform = `translateY(${dy}px)`;
+        const centro = centros[desde]! + dy;
+        // posición que ocuparía: cuántas de las otras filas quedan por encima de su centro
+        destino = centros.filter((c, i) => i !== desde && c < centro).length;
+        filas.forEach((f, i) => {
+          if (i === desde) return;
+          const corrimiento = desde < destino && i > desde && i <= destino ? -alto : desde > destino && i < desde && i >= destino ? alto : 0;
+          f.style.transform = corrimiento ? `translateY(${corrimiento}px)` : '';
+        });
+      };
+      const terminar = (e: PointerEvent, cancelar: boolean): void => {
+        agarre.removeEventListener('pointermove', mover);
+        agarre.removeEventListener('pointerup', alSoltar);
+        agarre.removeEventListener('pointercancel', alCancelar);
+        if (agarre.hasPointerCapture(e.pointerId)) agarre.releasePointerCapture(e.pointerId);
+        filas.forEach((f) => {
+          f.style.transform = '';
+          f.classList.remove('arrastrando');
+        });
+        arrastrando = false;
+        if (!cancelar && destino !== desde) {
+          const ids = filas.map((f) => f.dataset['id']!);
+          ids.splice(destino, 0, ids.splice(desde, 1)[0]!);
+          proyecto.reordenar(ids); // repinta la lista y lo sube a la nube
+        } else if (repintarAlSoltar) pintarProyecto();
+        repintarAlSoltar = false;
+      };
+      const alSoltar = (e: PointerEvent): void => terminar(e, false);
+      const alCancelar = (e: PointerEvent): void => terminar(e, true);
+      agarre.addEventListener('pointermove', mover);
+      agarre.addEventListener('pointerup', alSoltar);
+      agarre.addEventListener('pointercancel', alCancelar);
+    });
+
+    lista.addEventListener('keydown', (ev) => {
+      const agarre = (ev.target as HTMLElement).closest<HTMLElement>('.agarre');
+      if (!agarre || (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown')) return;
+      const id = agarre.closest<HTMLElement>('.fila-capa')?.dataset['id'];
+      const ids = idsEnPanel();
+      const i = id ? ids.indexOf(id) : -1;
+      const j = ev.key === 'ArrowUp' ? i - 1 : i + 1;
+      if (i < 0 || j < 0 || j >= ids.length) return;
+      ev.preventDefault();
+      ids.splice(j, 0, ids.splice(i, 1)[0]!);
+      proyecto.reordenar(ids);
+      // la lista se ha repintado: se devuelve el foco a la agarradera de la misma capa
+      lista.querySelector<HTMLElement>(`.fila-capa[data-id="${id}"] .agarre`)?.focus();
+    });
+
     const pintarProyecto = (): void => {
+      if (arrastrando) {
+        repintarAlSoltar = true; // un cambio de la sincronización no debe romper el arrastre en curso
+        return;
+      }
       const capas = proyecto.capasEnPanel;
       contador.textContent = String(capas.length);
       lista.replaceChildren();

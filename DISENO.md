@@ -180,3 +180,10 @@ Para que el mapa no se resienta cuando haya miles de puntos de todos los técnic
 - **Polígonos de control = un punto más:** se pintan si la capa está encendida y algún punto suyo pasa los filtros y la ventana. «Ver en el mapa» un control desde Datos lo pinta aunque caiga fuera de la ventana.
 - **Móvil (APK y PWA):** sin herramienta de filtro; solo el ajuste y la capa. Se pintan las fichas de la ventana y, **siempre**, las que requieren atención (borradores, sin enviar, no aceptadas). La lista «Fichas de muestreo» no cambia. «Unir puntos» solo ofrece los puntos que se ven.
 - **Capas extra nuevas:** `panelCapas.ts` recuerda qué capas extra ya se habían ofrecido (`mapa.capasExtraConocidas`) para que una capa nueva aparezca encendida aunque el usuario tuviera guardada una lista anterior.
+
+## Capas del proyecto en la nube (sincronización)
+- La nube es la fuente de verdad (`dbo.capas`: `en_panel`, `visible`, `orden`, `version_datos`; migración `db/020_capas_estado.sql`, ejecutar ANTES de desplegar la API 0.18.0). Visibilidad, orden y capas cargadas se sincronizan por usuario entre web y móvil.
+- **Quitar del panel** = `en_panel=0` en la nube y se borra la copia local en cuanto está a salvo; sin conexión o con cambios sin subir, se queda en el dispositivo hasta subirse.
+- **Recuperar** en «Añadir capa → Guardadas en la nube» (arriba del panel, visible). **Eliminar definitivamente** (papelera con confirmación en esa misma ventana) = `DELETE /api/capas/{id}` (borra ficha y blob; un PUT posterior devuelve 410).
+- API: `POST /api/capas/{id}/ficha` (estado/ficha sin geometrías), `PUT` sube todo y aumenta `version_datos`.
+- **Orden:** el de la lista = el del mapa (arriba = encima). Asa `.agarre` a la izquierda de cada fila (barra vertical fina, ≥44 px de alto, `touch-action:none`); arrastre con pointer events y teclado ↑/↓ sobre el asa.

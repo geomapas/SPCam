@@ -4,7 +4,7 @@ import { exportarCapa, type FormatoExport } from '@/data/files/exportarCapa';
 import { entregarArchivo } from '@/data/files/compartir';
 import { OPACIDAD_RELLENO } from '@/config';
 import { puede } from '@/domain/permisos';
-import { nubeNoConectada, NubeNoDisponible, type FichaNube, type Nube, type ResultadoCompartir } from './nube';
+import { CapaEliminadaEnNube, nubeNoConectada, NubeNoDisponible, type CambiosFichaNube, type FichaNube, type Nube, type ResultadoCompartir } from './nube';
 
 /** Capa del proyecto: un archivo cargado por el usuario (SHP, GeoJSON, KML), guardado en el dispositivo. */
 export interface CapaProyecto {
@@ -29,7 +29,20 @@ export interface CapaProyecto {
   pendienteNube?: boolean;
   /** Última edición local de la ficha (ms); sirve para no marcar como sincronizada una edición hecha durante la subida. */
   modificadaEn?: number;
+  /** Posición en el panel (menor = más arriba y dibujada encima). Sin dato = detrás de las ordenadas, por fecha de creación. Se sincroniza. */
+  orden?: number;
+  /** Versión de las geometrías en la nube que tiene este dispositivo; si la nube tiene una mayor, se vuelven a bajar. */
+  versionDatos?: number;
+  /** true = las geometrías cambiaron en este dispositivo y aún no están en la nube (si solo cambió la ficha o el estado, basta una subida ligera). */
+  datosPendientes?: boolean;
 }
+
+/** ¿Está la capa a salvo en la nube con todos sus elementos? (Si no, quitarla del panel no puede borrarla del dispositivo todavía.) */
+export const estaEnNube = (c: Pick<CapaProyecto, 'sincronizadaEn' | 'datosPendientes'>): boolean => c.sincronizadaEn !== undefined && c.datosPendientes !== true;
+
+const MAX_ORDEN = Number.MAX_SAFE_INTEGER;
+/** Orden del panel: primero las ordenadas (menor = más arriba) y luego las demás por fecha de creación. */
+const porOrden = (a: CapaProyecto, b: CapaProyecto): number => (a.orden ?? MAX_ORDEN) - (b.orden ?? MAX_ORDEN) || a.creada - b.creada;
 
 /** Resultado de una vuelta de sincronización con la nube. */
 export interface ResumenSync {
@@ -38,6 +51,7 @@ export interface ResumenSync {
   actualizadas: number;
   errores: number;
 }
+const RESUMEN_VACIO = (): ResumenSync => ({ subidas: 0, descargadas: 0, actualizadas: 0, errores: 0 });
 
 export type CambiosCapa = Partial<Omit<CapaProyecto, 'id' | 'creada' | 'nElementos'>>;
 
@@ -81,7 +95,16 @@ export class GestorProyecto {
 
   async cargar(): Promise<void> {
     try {
-      this._capas = (await this.almacen.listar()).sort((a, b) => a.creada - b.creada);
+      this._capas = (await this.almacen.listar()).sort(porOrden);
+      // Capas quitadas del panel con la versión anterior (se guardaban en el dispositivo): ahora «quitada» se anota también en la nube,
+      // así que se marcan pendientes; al subirse se borran del dispositivo y siguen en la nube.
+      for (const c of this._capas) {
+        if (c.enPanel === false && c.sincronizadaEn !== undefined && !c.pendienteNube && c.propia !== false) {
+          const cambios = { pendienteNube: true, modificadaEn: Date.now() };
+          Object.assign(c, cambios);
+          void this.almacen.actualizar(c.id, cambios).catch(() => undefined);
+        }
+      }
     } catch (e) {
       console.warn('No se pudieron leer las capas del proyecto', e);
     }
@@ -95,10 +118,19 @@ export class GestorProyecto {
 
   /** Las que se ven en el panel (y se pueden dibujar en el mapa). */
   get capasEnPanel(): readonly CapaProyecto[] {
-    return this._capas.filter((c) => c.enPanel !== false);
+    return this._capas.filter((c) => c.enPanel !== false).sort(porOrden);
   }
 
-  /** Guardadas en el dispositivo pero quitadas del panel: se recuperan con «Añadir capa». */
+  /** El orden que deja una capa nueva (o recuperada) encima de todas las del panel. */
+  private ordenSuperior(): number {
+    const ordenes = this._capas.filter((c) => c.enPanel !== false && c.orden !== undefined).map((c) => c.orden!);
+    return ordenes.length > 0 ? Math.min(...ordenes) - 1 : 0;
+  }
+
+  /**
+   * Quitadas del panel que aún están en el dispositivo porque todavía no están a salvo en la nube (sin conexión, o pendientes de subir):
+   * en cuanto se suben, se borran del dispositivo y pasan a verse solo en «En la nube».
+   */
   get guardadas(): readonly CapaProyecto[] {
     return this._capas.filter((c) => c.enPanel === false);
   }
@@ -130,7 +162,9 @@ export class GestorProyecto {
       creada: Date.now(),
       nElementos: datos.features.length,
       enPanel: true,
+      orden: this.ordenSuperior(), // las nuevas, encima
       pendienteNube: true,
+      datosPendientes: true,
       modificadaEn: Date.now(),
     };
     await this.almacen.guardarNueva(capa, datos); // si falla (p. ej. sin espacio), no se añade nada
@@ -158,7 +192,7 @@ export class GestorProyecto {
     const actuales = await this.almacen.leerDatos(id);
     if (!actuales) throw new Error('No se encontraron los datos de la capa');
     const datos: FeatureCollection = { ...actuales, features: [...actuales.features, ...elementos] };
-    const ficha = { nElementos: datos.features.length, pendienteNube: true, modificadaEn: Math.max(Date.now(), (capa.modificadaEn ?? 0) + 1) };
+    const ficha = { nElementos: datos.features.length, pendienteNube: true, datosPendientes: true, modificadaEn: Math.max(Date.now(), (capa.modificadaEn ?? 0) + 1) };
     await this.almacen.reemplazarDatos(id, datos, ficha); // si falla (p. ej. sin espacio), la capa queda como estaba
     this.versiones.set(id, this.versionDatos(id) + 1);
     const nueva: CapaProyecto = { ...capa, ...ficha };
@@ -224,22 +258,34 @@ export class GestorProyecto {
     return true;
   }
 
-  /** Quita la capa del panel y del mapa, pero la conserva en el dispositivo: se puede recuperar con «Añadir capa». */
+  /**
+   * Quita la capa del panel y del mapa. Queda guardada en la nube (se recupera con «Añadir capa», en este dispositivo o en otro) y se
+   * borra de este dispositivo en cuanto está a salvo allí; si aún no lo está (sin conexión), se sube primero y no se pierde nada.
+   */
   quitarDelPanel(id: string): void {
     if (!puede('eliminar_capas_proyecto')) return;
     this.cambiar(id, { enPanel: false });
   }
 
-  /** Vuelve a poner en el panel una capa guardada (y la hace visible). */
+  /** Vuelve a poner en el panel una capa guardada en el dispositivo (y la hace visible, encima de las demás). */
   ponerEnPanel(id: string): void {
     if (!puede('anadir_capas_proyecto')) return;
-    this.cambiar(id, { enPanel: true, visible: true });
+    this.cambiar(id, { enPanel: true, visible: true, orden: this.ordenSuperior() });
+  }
+
+  /** Reordena el panel: `ids` son las capas del panel de arriba abajo. Lo de arriba se dibuja encima en el mapa. */
+  reordenar(ids: string[]): void {
+    if (!puede('ver_capas_proyecto')) return;
+    ids.forEach((id, i) => {
+      if (this._capas.find((c) => c.id === id)?.orden !== i) this.cambiar(id, { orden: i });
+    });
   }
 
   /** Cambio hecho por el usuario: si toca la ficha (nombre, color, opacidad) de una capa propia, queda pendiente de subir. */
   private cambiar(id: string, cambios: CambiosCapa): void {
     const capa = this._capas.find((c) => c.id === id);
-    const tocaFicha = ['nombre', 'color', 'relleno', 'opacidad'].some((k) => k in cambios);
+    // Ficha y estado (visible, en el panel, orden) viajan a la nube: así web y móvil ven lo mismo
+    const tocaFicha = ['nombre', 'color', 'relleno', 'opacidad', 'visible', 'enPanel', 'orden'].some((k) => k in cambios);
     const todo: CambiosCapa =
       tocaFicha && capa?.propia !== false ? { ...cambios, pendienteNube: true, modificadaEn: Math.max(Date.now(), (capa?.modificadaEn ?? 0) + 1) } : cambios;
     this.guardarCambios(id, todo);
@@ -289,14 +335,37 @@ export class GestorProyecto {
     const datos = capa ? await this.almacen.leerDatos(id) : undefined;
     if (!capa || !datos) throw new Error('No se encontraron los datos de la capa');
     const antes = capa.modificadaEn;
-    const hora = await this.nube.subir(capa, datos);
-    this.guardarCambios(id, this.cambiosTrasSubir(id, antes, hora));
+    const r = await this.nube.subir(capa, datos);
+    this.guardarCambios(id, this.cambiosTrasSubir(id, antes, r.hora, r.versionDatos));
+    await this.soltarSiQuitada(id);
   }
 
-  /** Marca como sincronizada la versión subida, salvo que se haya editado mientras tanto. */
-  private cambiosTrasSubir(id: string, modificadaAntes: number | undefined, hora: number): CambiosCapa {
+  /**
+   * Marca como sincronizada la versión subida, salvo que se haya editado mientras tanto. `versionDatos` solo llega cuando se subieron
+   * las geometrías (subida completa): entonces ya no hay geometrías pendientes.
+   */
+  private cambiosTrasSubir(id: string, modificadaAntes: number | undefined, hora: number, versionDatos?: number): CambiosCapa {
     const ahora = this._capas.find((c) => c.id === id);
-    return ahora?.modificadaEn === modificadaAntes ? { sincronizadaEn: hora, pendienteNube: false } : { sincronizadaEn: hora };
+    const limpio: CambiosCapa = ahora?.modificadaEn === modificadaAntes ? { sincronizadaEn: hora, pendienteNube: false } : { sincronizadaEn: hora };
+    if (versionDatos !== undefined) {
+      limpio.versionDatos = versionDatos;
+      if (ahora?.modificadaEn === modificadaAntes) limpio.datosPendientes = false;
+    }
+    return limpio;
+  }
+
+  /** Borra la capa del dispositivo (la ficha y las geometrías). No toca la nube. */
+  private async borrarLocal(id: string): Promise<void> {
+    await this.almacen.borrar(id);
+    this._capas = this._capas.filter((c) => c.id !== id);
+    this.versiones.delete(id);
+    this.avisar();
+  }
+
+  /** Si la capa se quitó del panel y ya está a salvo en la nube (sin nada pendiente), deja de ocupar espacio en el dispositivo. */
+  private async soltarSiQuitada(id: string): Promise<void> {
+    const c = this._capas.find((x) => x.id === id);
+    if (c && c.enPanel === false && c.propia !== false && !c.pendienteNube && estaEnNube(c)) await this.borrarLocal(id);
   }
 
   /** Da una copia de la capa a cada destinatario (pasa a ser suya). Si aún no está en la nube, la sube antes. */
@@ -305,26 +374,42 @@ export class GestorProyecto {
     if (!this.nube.disponible) throw new NubeNoDisponible();
     const capa = this._capas.find((c) => c.id === id);
     if (!capa) throw new Error('La capa ya no existe');
-    if (!capa.sincronizadaEn) await this.sincronizar(id); // para compartirla tiene que estar antes en la nube
+    if (!estaEnNube(capa)) await this.sincronizar(id); // para compartirla tiene que estar antes en la nube, con sus últimos elementos
     return this.nube.compartirCon(correos, capa);
   }
 
-  /** Capas que están en la nube y no en este dispositivo. */
+  /** Capas que están en la nube y no en este dispositivo (las quitadas del panel y las que aún no se han bajado). */
   async listarEnNube(): Promise<FichaNube[]> {
     if (!this.nube.disponible) return [];
     const locales = new Set(this._capas.map((c) => c.id));
     return (await this.nube.listar()).filter((f) => !locales.has(f.id));
   }
 
-  /** Descarga una capa de la nube, la guarda en el dispositivo y la pone en el panel. */
-  async recuperarDeNube(id: string): Promise<CapaProyecto> {
+  /**
+   * Descarga una capa de la nube y la guarda en el dispositivo. Con `alPanel` (por defecto, «Añadir capa») la pone en el panel, visible y
+   * encima de las demás, y lo anota en la nube; sin él (sincronización automática) respeta el estado que tiene en la nube.
+   */
+  async recuperarDeNube(id: string, alPanel = true): Promise<CapaProyecto> {
     if (!puede('anadir_capas_proyecto')) throw new Error('No tienes permiso para añadir capas');
     const { capa, datos } = await this.nube.descargar(id);
-    const nueva: CapaProyecto = { ...capa, enPanel: true, visible: true };
+    const nueva: CapaProyecto = alPanel
+      ? { ...capa, enPanel: true, visible: true, orden: this.ordenSuperior(), pendienteNube: true, modificadaEn: Date.now() }
+      : capa;
     await this.almacen.guardarNueva(nueva, datos);
     this._capas = [...this._capas, nueva];
     this.avisar();
+    if (alPanel) this.programarSync(); // anota en la nube que vuelve a estar cargada
     return nueva;
+  }
+
+  /**
+   * Elimina DEFINITIVAMENTE una capa de la nube (y, si está en este dispositivo, también de aquí). No se puede deshacer; la interfaz pide
+   * confirmación. Las copias que se dieron a otros usuarios no se tocan.
+   */
+  async eliminarDeNube(id: string): Promise<void> {
+    if (!puede('eliminar_capas_proyecto')) throw new Error('No tienes permiso para eliminar capas');
+    await this.nube.eliminar(id);
+    if (this._capas.some((c) => c.id === id)) await this.borrarLocal(id);
   }
 
   // ── sincronización automática ──
@@ -376,26 +461,47 @@ export class GestorProyecto {
   }
 
   private async vueltaSync(): Promise<ResumenSync> {
-    const r: ResumenSync = { subidas: 0, descargadas: 0, actualizadas: 0, errores: 0 };
+    const r = RESUMEN_VACIO();
     if (!this.nube.disponible || (typeof navigator !== 'undefined' && navigator.onLine === false)) return r;
 
-    // 1) subir lo pendiente
+    // 1) subir lo pendiente: con geometrías si son nuevas o cambiaron; si solo cambió la ficha o el estado (visible, orden, quitada…), una subida ligera
     if (puede('sincronizar_capas_proyecto')) {
       for (const c of this._capas.filter((x) => this.pendiente(x))) {
         try {
-          const datos = await this.almacen.leerDatos(c.id);
-          if (!datos) continue;
-          const hora = await this.nube.subir(c, datos);
-          this.guardarCambios(c.id, this.cambiosTrasSubir(c.id, c.modificadaEn, hora));
+          const antes = c.modificadaEn;
+          let cambios: CambiosCapa;
+          if (c.sincronizadaEn === undefined || c.datosPendientes) {
+            const datos = await this.almacen.leerDatos(c.id);
+            if (!datos) continue;
+            const s = await this.nube.subir(c, datos);
+            cambios = this.cambiosTrasSubir(c.id, antes, s.hora, s.versionDatos);
+          } else {
+            const s = await this.nube.cambiarFicha(c.id, {
+              nombre: c.nombre,
+              color: c.color,
+              opacidad: c.opacidad ?? null,
+              visible: c.visible,
+              enPanel: c.enPanel !== false,
+              orden: c.orden ?? null,
+            });
+            cambios = this.cambiosTrasSubir(c.id, antes, s.hora);
+          }
+          this.guardarCambios(c.id, cambios);
+          await this.soltarSiQuitada(c.id);
           r.subidas++;
         } catch (e) {
+          if (e instanceof CapaEliminadaEnNube) {
+            await this.borrarLocal(c.id); // se eliminó definitivamente desde otro dispositivo
+            r.actualizadas++;
+            continue;
+          }
           r.errores++;
           console.warn(`No se pudo subir «${c.nombre}»`, e);
         }
       }
     }
 
-    // 2) bajar lo que falta y aplicar cambios de ficha hechos en otros dispositivos
+    // 2) bajar lo que falta y aplicar lo que cambió en otros dispositivos (ficha, estado y geometrías)
     if (puede('ver_capas_proyecto')) {
       let fichas: FichaNube[];
       try {
@@ -405,22 +511,33 @@ export class GestorProyecto {
         console.warn('No se pudo consultar la nube', e);
         return r;
       }
+      const enNube = new Map(fichas.map((f) => [f.id, f]));
       const descartadas = new Set(await this.almacen.leerDescartadas());
+      // Eliminadas de este dispositivo con la versión anterior («Eliminar para siempre»): se anotan en la nube como quitadas y no se vuelven a bajar
+      let anotadas = true;
+      for (const id of descartadas) {
+        const f = enNube.get(id);
+        if (!f || this._capas.some((c) => c.id === id)) continue;
+        if (!f.enPanel) continue;
+        try {
+          await this.nube.cambiarFicha(id, { enPanel: false });
+          f.enPanel = false;
+        } catch (e) {
+          anotadas = false;
+          console.warn('No se pudo anotar en la nube una capa quitada', e);
+        }
+      }
+      if (descartadas.size > 0 && anotadas) await this.almacen.guardarDescartadas([]);
+
       for (const f of fichas) {
         const local = this._capas.find((c) => c.id === f.id);
         try {
           if (!local) {
-            if (descartadas.has(f.id) || !puede('anadir_capas_proyecto')) continue;
-            await this.recuperarDeNube(f.id);
+            if (descartadas.has(f.id) || !f.enPanel || !puede('anadir_capas_proyecto')) continue;
+            await this.recuperarDeNube(f.id, false);
             r.descargadas++;
           } else if (!this.pendiente(local) && local.sincronizadaEn !== undefined && f.actualizada > local.sincronizadaEn) {
-            this.guardarCambios(f.id, {
-              nombre: f.nombre,
-              color: f.color,
-              relleno: f.color,
-              opacidad: f.opacidad,
-              sincronizadaEn: f.actualizada,
-            });
+            await this.aplicarDeNube(local, f);
             r.actualizadas++;
           }
         } catch (e) {
@@ -428,9 +545,46 @@ export class GestorProyecto {
           console.warn(`No se pudo bajar «${f.nombre}»`, e);
         }
       }
+      // Una capa sincronizada que ya no está en la nube se eliminó definitivamente desde otro dispositivo
+      for (const c of [...this._capas]) {
+        if (c.sincronizadaEn !== undefined && c.propia !== false && !this.pendiente(c) && !enNube.has(c.id)) {
+          await this.borrarLocal(c.id);
+          r.actualizadas++;
+        }
+      }
     }
 
     this.oyentesSync.forEach((fn) => fn(r));
     return r;
+  }
+
+  /** Aplica a la capa local lo que cambió en la nube: ficha, estado (visible, orden), si se quitó del panel y, si hace falta, las geometrías. */
+  private async aplicarDeNube(local: CapaProyecto, f: FichaNube): Promise<void> {
+    if (!f.enPanel) {
+      await this.borrarLocal(local.id); // quitada del panel en otro dispositivo: sigue en la nube
+      return;
+    }
+    const cambios: CambiosCapa = {
+      nombre: f.nombre,
+      color: f.color,
+      relleno: f.color,
+      opacidad: f.opacidad,
+      visible: f.visible,
+      enPanel: true,
+      orden: f.orden ?? undefined,
+      sincronizadaEn: f.actualizada,
+    };
+    // Sin versión local (capas de antes de este cambio) solo se bajan las geometrías si el número de elementos no cuadra
+    const geometriasNuevas = !local.datosPendientes && (local.versionDatos === undefined ? f.nElementos !== local.nElementos : f.versionDatos > local.versionDatos);
+    if (!geometriasNuevas) {
+      this.guardarCambios(local.id, { ...cambios, versionDatos: Math.max(local.versionDatos ?? 0, f.versionDatos) });
+      return;
+    }
+    const { datos } = await this.nube.descargar(f.id);
+    const ficha = { ...cambios, nElementos: datos.features.length, versionDatos: f.versionDatos };
+    await this.almacen.reemplazarDatos(local.id, datos, ficha); // si falla, la capa queda como estaba
+    this.versiones.set(local.id, this.versionDatos(local.id) + 1); // el mapa vuelve a leer lo que dibuja
+    this._capas = this._capas.map((c) => (c.id === local.id ? { ...c, ...ficha } : c));
+    this.avisar();
   }
 }
