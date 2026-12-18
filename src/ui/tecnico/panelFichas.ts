@@ -4,10 +4,11 @@ import { crearGestorFormularios, idControl, type FormularioLocal, type GestorFor
 import { puede } from '@/domain/permisos';
 import { EVENTO_VENTANA, fichaVisibleEnMapa, fijarControlesVisibles } from '@/domain/ventanaControles';
 import { mostrarAviso } from '@/ui/shared/aviso';
-import { iconoMas, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
+import { iconoFiltros, iconoMas, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
 import { iconoPin } from '@/ui/shared/mapa';
-import { crearHoja } from '@/ui/shared/superficies';
+import { crearPanelDeslizable, crearPopover } from '@/ui/shared/superficies';
+import { defFecha } from '@/ui/gestor/filtrosRegistros';
 import { montarDibujoArea } from './dibujarArea';
 import { montarEditorFicha } from './editorFicha';
 
@@ -21,12 +22,19 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto
 const fechaCorta = (t: number) =>
   new Date(t).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
+/** Cuántas filas se pintan como máximo en la lista (el filtro por fechas sirve para afinar). */
+const MAX_FILAS = 200;
+
 /**
- * «Fichas de muestreo»: lista de las fichas guardadas en el dispositivo, botón para crear una nueva
- * (de los formularios asignados, ya descargados) y para actualizar los formularios desde la nube.
+ * Fichas de muestreo del dispositivo.
+ *  · «+ Control» (`boton`): despliega la opción de crear una ficha nueva (de los formularios asignados, ya descargados) y
+ *    la de actualizar los formularios desde la nube.
+ *  · «Fichas» (`botonFichas`): hoja deslizable (media pantalla, ampliable arrastrando) con las fichas guardadas, borradores y
+ *    completas, y un filtro por fechas. Tocar una ficha lleva el mapa a su punto SIN abrirla; la ficha se abre tocando su chincheta.
  */
 export function montarPanelFichas(opts: {
   boton: HTMLElement;
+  botonFichas: HTMLElement;
   mapa: L.Map;
   gestor?: GestorFormularios;
   /** Mientras se dibuja un área, tocar una geometría del mapa no debe abrir su ventana de atributos. */
@@ -34,8 +42,6 @@ export function montarPanelFichas(opts: {
 }): void {
   const { boton, mapa } = opts;
   const gestor = opts.gestor ?? crearGestorFormularios();
-  const aviso = el('button'); // la hoja necesita un botón propio; el del dock lo gestionamos aquí (hay que comprobar el permiso)
-  aviso.hidden = true;
   const dibujo = montarDibujoArea({ mapa, suspenderConsulta: opts.suspenderConsulta });
   const editor = montarEditorFicha({ gestor, dibujo });
   let descargando = false;
@@ -46,9 +52,53 @@ export function montarPanelFichas(opts: {
   let formularios: FormularioLocal[] = [];
   let registros: RegistroLocal[] = [];
 
-  const hoja = crearHoja({ boton: aviso, titulo: 'Fichas de muestreo', alAbrir: () => void refrescar() });
+  const panel = crearPanelDeslizable({ boton: opts.botonFichas, titulo: 'Fichas', alAbrir: () => void refrescar() });
   const raiz = el('div', 'fichas-lista');
-  hoja.cuerpo.append(raiz);
+  const filtro = { desde: '', hasta: '' };
+  const cajaFiltro = el('div', 'desliz-filtro');
+  cajaFiltro.hidden = true;
+  const btnFiltro = el('button', 'btn-icono');
+  btnFiltro.type = 'button';
+  btnFiltro.title = 'Filtrar por fechas';
+  btnFiltro.setAttribute('aria-label', 'Filtrar por fechas');
+  btnFiltro.innerHTML = iconoFiltros(18);
+  panel.acciones.prepend(btnFiltro);
+  const filtroActivo = (): boolean => filtro.desde !== '' || filtro.hasta !== '';
+  const marcarFiltro = (): void => void btnFiltro.classList.toggle('activo', !cajaFiltro.hidden || filtroActivo());
+  const defF = defFecha(filtro);
+  const montarFiltro = (): void => {
+    cajaFiltro.replaceChildren();
+    defF.construir(cajaFiltro, () => {
+      marcarFiltro();
+      pintar();
+    });
+    const quitar = el('button', 'btn btn-suave btn-mini', 'Quitar filtro');
+    quitar.type = 'button';
+    quitar.addEventListener('click', () => {
+      defF.quitar();
+      montarFiltro();
+      marcarFiltro();
+      pintar();
+    });
+    cajaFiltro.append(quitar);
+  };
+  montarFiltro();
+  btnFiltro.addEventListener('click', () => {
+    cajaFiltro.hidden = !cajaFiltro.hidden;
+    marcarFiltro();
+  });
+  panel.cuerpo.append(cajaFiltro, raiz);
+  const cumpleFecha = (r: RegistroLocal): boolean => {
+    if (filtro.desde && r.fecha_hora < new Date(`${filtro.desde}T00:00:00`).getTime()) return false;
+    if (filtro.hasta && r.fecha_hora > new Date(`${filtro.hasta}T23:59:59.999`).getTime()) return false;
+    return true;
+  };
+
+  // «+ Control»: solo despliega crear un control nuevo (uno por formulario asignado) y actualizar los formularios
+  const nueva = el('div', 'fichas-nueva');
+  const menuNuevo = crearPopover({ boton, zona: 'dock', alinear: 'centro', etiqueta: 'Nuevo control', contenido: nueva });
+  /** La hoja de fichas estaba abierta al abrir una ficha: se vuelve a abrir al cerrarla. */
+  let reabrir = false;
 
   // Pinpoints: una chincheta por cada ficha con posición (ámbar = borrador, verde = completa). Al pulsarla se abre la ficha.
   const pines = L.layerGroup().addTo(mapa);
@@ -62,21 +112,49 @@ export function montarPanelFichas(opts: {
         .addTo(pines);
     }
   }
-  /** Acerca el mapa al punto de la ficha (sin alejarlo si ya está más cerca). */
+  /**
+   * Acerca el mapa al punto de la ficha (sin alejarlo si ya está más cerca). Con la hoja de fichas abierta, el punto
+   * queda centrado en la parte del mapa que se ve por encima de ella.
+   */
   function irA(r: RegistroLocal): void {
     if (r.lat === null || r.lon === null) return;
-    mapa.setView([r.lat, r.lon], Math.max(mapa.getZoom(), FORMULARIOS.zoomAlAbrir));
+    const zoom = Math.max(mapa.getZoom(), FORMULARIOS.zoomAlAbrir);
+    const tapado = panel.alturaOcupada();
+    const punto = L.latLng(r.lat, r.lon);
+    const centro = tapado > 0 ? mapa.unproject(mapa.project(punto, zoom).add([0, tapado / 2]), zoom) : punto;
+    mapa.setView(centro, zoom);
+  }
+  /** Un aro que late un instante alrededor del punto, para verlo enseguida entre el resto de chinchetas. */
+  let aro: L.CircleMarker | null = null;
+  function resaltar(r: RegistroLocal): void {
+    if (r.lat === null || r.lon === null) return;
+    aro?.remove();
+    const a = L.circleMarker([r.lat, r.lon], { radius: 26, color: 'var(--acento)', weight: 3, fillOpacity: 0.12, interactive: false }).addTo(mapa);
+    aro = a;
+    window.setTimeout(() => {
+      a.remove();
+      if (aro === a) aro = null;
+    }, 3000);
+  }
+  /** Tocar una ficha de la lista: lleva al punto (no la abre). Sin posición GPS no hay chincheta, así que esa sí se abre. */
+  function llevarA(r: RegistroLocal): void {
+    if (r.lat === null || r.lon === null) return void abrirFicha(r);
+    panel.plegar(); // si estaba ampliada, vuelve a media pantalla para que el punto se vea
+    irA(r);
+    resaltar(r);
   }
 
-  // Al cerrar la ficha sin completarla se vuelve a la lista; al completarla se cierra todo y se ve la chincheta en el mapa.
+  // Al cerrar la ficha sin completarla se vuelve a la hoja de fichas (si estaba abierta); al completarla se ve la chincheta en el mapa.
   editor.alCerrar((r) => {
     if (r) irA(r);
-    hoja.abrir();
+    if (reabrir) panel.abrir();
+    reabrir = false;
     void refrescar();
   });
   editor.alCompletar((r) => {
     fijarControlesVisibles(true); // la ficha recién completada debe verse en el mapa aunque la capa estuviera apagada
-    hoja.cerrar();
+    reabrir = false;
+    panel.cerrar();
     irA(r);
     void enviar('tras-completar');
   });
@@ -155,11 +233,14 @@ export function montarPanelFichas(opts: {
       return;
     }
     irA(r);
+    reabrir = panel.abierta;
     editor.abrir(r, f);
   }
 
   async function nuevaFicha(f: FormularioLocal): Promise<void> {
+    menuNuevo.cerrar();
     const r = await gestor.nuevoRegistro(f);
+    reabrir = false;
     editor.abrir(r, f);
   }
 
@@ -193,23 +274,11 @@ export function montarPanelFichas(opts: {
     return ['pendiente', 'Sin enviar'];
   }
 
-  function pintar(): void {
-    const nombreDe = (r: RegistroLocal) => formularios.find((f) => f.id_formulario === r.id_formulario)?.nombre ?? r.id_formulario;
-    raiz.replaceChildren();
-
-    const cab = el('div', 'seccion-cab');
-    cab.append(el('h3', 'etiqueta-sec', 'Nueva ficha'));
-    const act = el('button', 'btn btn-suave btn-mini');
-    act.type = 'button';
-    act.disabled = descargando;
-    act.insertAdjacentHTML('beforeend', iconoSync(14));
-    act.append(el('span', undefined, 'Actualizar formularios'));
-    act.addEventListener('click', () => void descargar(true));
-    cab.append(act);
-    raiz.append(cab);
-
+  /** Contenido del desplegable de «+ Control». */
+  function pintarNueva(): void {
+    nueva.replaceChildren();
     if (formularios.length === 0) {
-      raiz.append(
+      nueva.append(
         el(
           'p',
           'vacio',
@@ -225,13 +294,23 @@ export function montarPanelFichas(opts: {
       b.insertAdjacentHTML('beforeend', iconoMas(14));
       b.append(el('span', undefined, f.nombre));
       b.addEventListener('click', () => void nuevaFicha(f));
-      raiz.append(b);
+      nueva.append(b);
     }
-    if (estadoDescarga) raiz.append(el('p', 'nota', estadoDescarga));
+    const act = el('button', 'btn btn-suave btn-mini');
+    act.type = 'button';
+    act.disabled = descargando;
+    act.insertAdjacentHTML('beforeend', iconoSync(14));
+    act.append(el('span', undefined, 'Actualizar formularios'));
+    act.addEventListener('click', () => void descargar(true));
+    nueva.append(act);
+    if (estadoDescarga) nueva.append(el('p', 'nota', estadoDescarga));
+  }
 
-    const cab2 = el('div', 'seccion-cab');
-    cab2.append(el('h3', 'etiqueta-sec', 'Fichas en este dispositivo'));
-    raiz.append(cab2);
+  function pintar(): void {
+    pintarNueva();
+    const nombreDe = (r: RegistroLocal) => formularios.find((f) => f.id_formulario === r.id_formulario)?.nombre ?? r.id_formulario;
+    raiz.replaceChildren();
+
     const pendientes = registros.filter((r) => r.estado === 'COMPLETO' && r.pendienteNube).length;
     if (gestor.nubeDisponible && (pendientes > 0 || enviando)) {
       const barra = el('div', 'fichas-envio');
@@ -246,19 +325,28 @@ export function montarPanelFichas(opts: {
       raiz.append(barra);
     }
     if (registros.length === 0) {
-      raiz.append(el('p', 'vacio', 'Aún no hay fichas. Crea una con el botón de arriba.'));
+      raiz.append(el('p', 'vacio', 'Aún no hay fichas. Crea una con «+ Control».'));
       return;
     }
+    const visibles = registros.filter(cumpleFecha);
+    if (visibles.length === 0) {
+      raiz.append(el('p', 'vacio', 'Ninguna ficha en estas fechas.'));
+      return;
+    }
+    raiz.append(el('p', 'nota', `${visibles.length} de ${registros.length} ficha${registros.length === 1 ? '' : 's'}${visibles.length > MAX_FILAS ? ` · se muestran las ${MAX_FILAS} más recientes: afina el filtro` : ''}`));
     const lista = el('div', 'lista-div');
-    for (const r of registros) {
+    for (const r of visibles.slice(0, MAX_FILAS)) {
       const fila = el('div', 'fila');
       const abrir = el('button', 'ficha-item');
       abrir.type = 'button';
       const cuadricula = typeof r.valores['cuadricula'] === 'string' && r.valores['cuadricula'] ? ` · cuadrícula ${r.valores['cuadricula']}` : '';
       const linea1 = el('div', 'fila-nombre', `${r.nombre_punto || idControl(r)}${cuadricula}`);
+      const sinPos = r.lat === null || r.lon === null;
       const linea2 = el('div', 'fila-sub', `${nombreDe(r)} · ${fechaCorta(r.modificado)}`);
       abrir.append(linea1, linea2);
-      abrir.addEventListener('click', () => void abrirFicha(r));
+      if (sinPos) abrir.append(el('div', 'ficha-sinpos', 'Sin posición GPS · se abre al tocarla'));
+      abrir.title = sinPos ? 'Abrir la ficha' : 'Ir al punto en el mapa';
+      abrir.addEventListener('click', () => llevarA(r));
       const der = el('div', 'fila-der');
       const [claseChip, textoChip] = chipDe(r);
       der.append(el('span', `chip-estado ${claseChip}`, textoChip));
@@ -275,13 +363,13 @@ export function montarPanelFichas(opts: {
     raiz.append(lista);
   }
 
-  boton.addEventListener('click', () => {
+  // Sin permiso para rellenar fichas, los botones ni se ofrecen (dock.ts); por si acaso, el menú no se abre.
+  boton.addEventListener('click', (ev) => {
     if (!puede('rellenar_formularios')) {
+      ev.stopImmediatePropagation();
       mostrarAviso('No tienes permiso para rellenar fichas.', 'error');
-      return;
     }
-    hoja.alternar();
-  });
+  }, true);
 
   // Descarga y envío automáticos: al arrancar, al recuperar la conexión y al volver a la app (con un mínimo entre vueltas).
   const auto = () => {

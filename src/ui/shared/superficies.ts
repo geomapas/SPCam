@@ -266,3 +266,129 @@ export function crearHoja(opts: {
   registrarEscape();
   return api;
 }
+
+/**
+ * Hoja deslizable NO modal: se apoya sobre el dock (que sigue a la vista), sin fondo oscuro, y deja tocar el mapa.
+ * Se abre a media pantalla; arrastrando el tirador hacia arriba pasa a casi toda la pantalla, hacia abajo vuelve a media y,
+ * si se baja más, se cierra. Cabecera: título, hueco para acciones (filtro…) y botón de cerrar.
+ */
+export function crearPanelDeslizable(opts: {
+  boton: HTMLElement;
+  titulo: string;
+  alAbrir?: () => void;
+  alCerrar?: () => void;
+}): Superficie & { cuerpo: HTMLElement; acciones: HTMLElement; plegar(): void; alturaOcupada(): number } {
+  const { boton, titulo, alAbrir, alCerrar } = opts;
+  const raiz = document.createElement('section');
+  raiz.className = 'desliz';
+  raiz.hidden = true;
+  raiz.setAttribute('role', 'region');
+  raiz.setAttribute('aria-label', titulo);
+  const panel = document.createElement('div');
+  panel.className = 'desliz-panel';
+  const asa = document.createElement('div');
+  asa.className = 'desliz-asa';
+  const barra = document.createElement('div');
+  barra.className = 'hoja-barra';
+  const cab = document.createElement('div');
+  cab.className = 'hoja-cab';
+  const h = document.createElement('h2');
+  h.className = 'hoja-titulo';
+  h.textContent = titulo;
+  const acciones = document.createElement('div');
+  acciones.className = 'desliz-acciones';
+  const cerrarBtn = document.createElement('button');
+  cerrarBtn.type = 'button';
+  cerrarBtn.className = 'btn-cerrar';
+  cerrarBtn.setAttribute('aria-label', 'Cerrar');
+  cerrarBtn.innerHTML = iconoCerrar(14);
+  acciones.append(cerrarBtn);
+  cab.append(h, acciones);
+  asa.append(barra, cab);
+  const cuerpo = document.createElement('div');
+  cuerpo.className = 'desliz-cuerpo';
+  panel.append(asa, cuerpo);
+  raiz.append(panel);
+  document.body.append(raiz);
+  boton.setAttribute('aria-expanded', 'false');
+
+  const alturaMedia = (): number => Math.round(window.innerHeight * 0.45);
+  const alturaMaxima = (): number => {
+    const estilo = getComputedStyle(raiz);
+    const bajo = parseFloat(estilo.bottom) || 0;
+    // casi toda la pantalla, sin tapar la cabecera (≈ 64 px)
+    return Math.max(alturaMedia(), window.innerHeight - bajo - 72);
+  };
+  let grande = false;
+  const poner = (px: number): void => void (panel.style.height = `${Math.round(px)}px`);
+  const aplicarEstado = (): void => poner(grande ? alturaMaxima() : alturaMedia());
+
+  const api: Superficie & { cuerpo: HTMLElement; acciones: HTMLElement; plegar(): void; alturaOcupada(): number } = {
+    cuerpo,
+    acciones,
+    get abierta() {
+      return !raiz.hidden;
+    },
+    abrir() {
+      cerrarOtras(api);
+      grande = false;
+      raiz.hidden = false;
+      aplicarEstado();
+      boton.setAttribute('aria-expanded', 'true');
+      alAbrir?.();
+    },
+    cerrar() {
+      if (raiz.hidden) return;
+      raiz.hidden = true;
+      boton.setAttribute('aria-expanded', 'false');
+      alCerrar?.();
+    },
+    alternar() {
+      if (raiz.hidden) api.abrir();
+      else api.cerrar();
+    },
+    plegar() {
+      grande = false;
+      if (!raiz.hidden) aplicarEstado();
+    },
+    /** Píxeles de pantalla que tapa la hoja por abajo (0 si está cerrada): sirve para centrar el mapa en lo que queda a la vista. */
+    alturaOcupada() {
+      return raiz.hidden ? 0 : Math.max(0, window.innerHeight - panel.getBoundingClientRect().top);
+    },
+  };
+  boton.addEventListener('click', () => api.alternar());
+  cerrarBtn.addEventListener('click', () => api.cerrar());
+  window.addEventListener('resize', () => !raiz.hidden && aplicarEstado());
+
+  // Arrastrar el tirador: sigue al dedo y al soltar se queda en media, en grande o se cierra
+  let y0: number | null = null;
+  let h0 = 0;
+  asa.addEventListener('pointerdown', (ev) => {
+    if ((ev.target as HTMLElement).closest('button, input')) return;
+    y0 = ev.clientY;
+    h0 = panel.offsetHeight;
+    asa.setPointerCapture?.(ev.pointerId);
+  });
+  asa.addEventListener('pointermove', (ev) => {
+    if (y0 === null) return;
+    poner(Math.min(alturaMaxima(), Math.max(80, h0 + (y0 - ev.clientY))));
+  });
+  const soltar = (ev: PointerEvent): void => {
+    if (y0 === null) return;
+    const alto = panel.offsetHeight;
+    const dy = y0 - ev.clientY;
+    y0 = null;
+    const media = alturaMedia();
+    const max = alturaMaxima();
+    if (Math.abs(dy) < 6) return aplicarEstado(); // un toque: no cambia nada
+    if (alto < media - 70) return api.cerrar();
+    grande = alto > (media + max) / 2;
+    aplicarEstado();
+  };
+  asa.addEventListener('pointerup', soltar);
+  asa.addEventListener('pointercancel', soltar);
+
+  todas.add(api);
+  registrarEscape();
+  return api;
+}

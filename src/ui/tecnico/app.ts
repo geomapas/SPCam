@@ -22,7 +22,7 @@ import { montarPanelCapas } from '@/ui/shared/panelCapas';
 import { crearCapaControlesExtra, crearFilaVentanaControles } from '@/ui/shared/ajusteControles';
 import { montarPanelUsuario } from '@/ui/shared/panelUsuario';
 import { montarOrtofotoOffline, type OrtofotoOffline } from './ortofotoOffline';
-import { montarSelectorBase } from '@/ui/shared/selectorBase';
+import { crearFilaMapaBase } from '@/ui/shared/selectorBase';
 import { montarSincronizacionAuto } from '@/ui/shared/sincronizacion';
 import { montarControlesMovil } from './controlesMovil';
 import { montarPanelFichas } from './panelFichas';
@@ -68,7 +68,7 @@ const app = crearMapa(document.getElementById('mapa')!);
 if (botonUbicacion) montarBotonUbicacion({ boton: botonUbicacion, app });
 const mapa = app.map;
 const fichas = crearGestorFormularios();
-montarPanelFichas({ boton: dock.botonControl, mapa, gestor: fichas, suspenderConsulta: (s) => app.suspenderConsulta(s) });
+montarPanelFichas({ boton: dock.botonControl, botonFichas: dock.botonFichas, mapa, gestor: fichas, suspenderConsulta: (s) => app.suspenderConsulta(s) });
 unir = montarControlesMovil({ app, fichas }).herramienta;
 let proyectoActual: GestorProyecto | null = null;
 medicion = montarMedicion({ app, proyecto: () => proyectoActual });
@@ -136,7 +136,9 @@ async function arrancar(): Promise<void> {
   app.conectar(gestor);
   app.conectarProyecto(proyecto);
   proyectoActual = proyecto;
-  montarSelectorBase({ gestor, boton: dock.botonBase, pintarBoton: dock.pintarBase });
+  // El mapa base (Ortofoto | Mapa) se elige en Ajustes, como en la web
+  const filaBase = crearFilaMapaBase(gestor);
+  if (filaBase) ajustes.anadir(filaBase);
   montarPanelCapas({ gestor, proyecto, boton: dock.botonCapas, alZoom: (id) => void app.zoomACapa(id), capasExtra: [crearCapaControlesExtra(), ...crearCapasSeguimiento({ app })] });
   montarSincronizacionAuto(proyecto);
 
