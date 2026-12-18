@@ -187,3 +187,8 @@ Para que el mapa no se resienta cuando haya miles de puntos de todos los técnic
 - **Recuperar** en «Añadir capa → Guardadas en la nube» (arriba del panel, visible). **Eliminar definitivamente** (papelera con confirmación en esa misma ventana) = `DELETE /api/capas/{id}` (borra ficha y blob; un PUT posterior devuelve 410).
 - API: `POST /api/capas/{id}/ficha` (estado/ficha sin geometrías), `PUT` sube todo y aumenta `version_datos`.
 - **Orden:** el de la lista = el del mapa (arriba = encima). Asa `.agarre` a la izquierda de cada fila (barra vertical fina, ≥44 px de alto, `touch-action:none`); arrastre con pointer events y teclado ↑/↓ sobre el asa.
+
+## Recorridos, fechas rápidas y Exportar SHP (18-12-2026)
+- **Eliminar recorrido (web del gestor):** al pulsar un recorrido en el mapa se abre un popup con técnico, fecha y km y el botón «Eliminar recorrido», con confirmación en el mismo popup. `DELETE /api/tracks/{id}` (API 0.19.0): borrado lógico (`eliminado_en`; el GPX se conserva); el gestor borra cualquiera, otro usuario solo los suyos. Se recupera con `UPDATE dbo.tracks SET eliminado_en = NULL WHERE id_track = '…'`.
+- **Fechas rápidas (Hoy · Últimos 7 · Últimos 30):** el botón cuyo rango coincide con las fechas actuales se ve «Seleccionado» (`aria-pressed`, relleno de acento); cambia al elegir otro, al tocar las fechas a mano y al «Quitar».
+- **Datos → Exportar SHP**, junto a Exportar CSV: ZIP con puntos (WGS84) y los mismos campos que el CSV (nombres ≤ 10 letras: PUNTO, FECHA_HORA, TECNICO, ESTADO, CONTROL, GRUPOS, FORMULARIO, VERSION, LATITUD, LONGITUD, FOTOS, ENVIADA, ID). Respeta los filtros; los controles sin coordenadas se omiten y se avisa.

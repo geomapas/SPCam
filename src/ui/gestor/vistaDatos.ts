@@ -3,6 +3,8 @@ import { describirRespuestas, especiesObservadas, etiquetaRegistro, type FilaEsp
 import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoBaseDatos, iconoCheck, iconoFlechaDer, iconoLapiz, iconoDescargar, iconoMira, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
+import { exportarCapa } from '@/data/files/exportarCapa';
+import type { FeatureCollection } from 'geojson';
 import { controlesDisponibles, deshacerControlNube, listarControles } from '@/data/api/controlesApi';
 import type { ControlNube } from '@/domain/controles/tipos';
 import { cargadoBasta, copiarFiltros, crearBarraFiltros, crearFiltros, cumpleFiltros, type FiltrosRegistros } from './filtrosRegistros';
@@ -79,6 +81,38 @@ export function aCsv(lista: ResumenRegistro[], nombreControl: (id: string) => st
     r.lat, r.lon, r.fotos, r.enviado_en ? fechaExcel(r.enviado_en) : '', r.id,
   ]);
   return '﻿' + [cab, ...filas].map((f) => f.map(celdaCsv).join(';')).join('\r\n');
+}
+
+/** Los mismos datos que el CSV, como puntos (lon, lat) para el shapefile. Los campos tienen ≤ 10 letras (límite del DBF). Sin coordenadas no hay punto. */
+export function aPuntosShp(lista: ResumenRegistro[], nombreControl: (id: string) => string = () => ''): { fc: FeatureCollection; sinCoordenadas: number } {
+  const features: FeatureCollection['features'] = [];
+  let sin = 0;
+  for (const r of lista) {
+    if (r.lat === null || r.lon === null) {
+      sin++;
+      continue;
+    }
+    features.push({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [r.lon, r.lat] },
+      properties: {
+        PUNTO: etiquetaRegistro(r),
+        FECHA_HORA: fechaExcel(r.fecha_hora),
+        TECNICO: r.tecnico_nombre,
+        ESTADO: TEXTO_ESTADO[r.estado].texto,
+        CONTROL: nombreControl(r.id),
+        GRUPOS: r.grupos.map(nombreGrupo).join(', '),
+        FORMULARIO: r.id_formulario,
+        VERSION: r.version,
+        LATITUD: r.lat,
+        LONGITUD: r.lon,
+        FOTOS: r.fotos,
+        ENVIADA: r.enviado_en ? fechaExcel(r.enviado_en) : '',
+        ID: r.id,
+      },
+    });
+  }
+  return { fc: { type: 'FeatureCollection', features }, sinCoordenadas: sin };
 }
 
 /**
@@ -223,6 +257,22 @@ export function montarVistaDatos(): HTMLElement {
     window.setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
 
+  function exportarShp(lista: ResumenRegistro[]): void {
+    const { fc, sinCoordenadas } = aPuntosShp(lista, nombreControl);
+    if (fc.features.length === 0) return mostrarAviso('Ninguno de estos controles tiene coordenadas.');
+    const d = new Date();
+    const a = exportarCapa('shp', `controles ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, fc);
+    const url = URL.createObjectURL(new Blob([a.bytes as BlobPart], { type: a.mime }));
+    const enlace = el('a');
+    enlace.href = url;
+    enlace.download = a.nombre;
+    document.body.append(enlace);
+    enlace.click();
+    enlace.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+    if (sinCoordenadas > 0) mostrarAviso(`${sinCoordenadas} control${sinCoordenadas === 1 ? '' : 'es'} sin coordenadas no se ha${sinCoordenadas === 1 ? '' : 'n'} incluido.`);
+  }
+
   function botonIcono(titulo: string, icono: string, alPulsar: () => void, clase = ''): HTMLButtonElement {
     const b = el('button', `btn-icono ${clase}`.trim());
     b.type = 'button';
@@ -347,7 +397,16 @@ export function montarVistaDatos(): HTMLElement {
       if (l.length === 0) mostrarAviso('No hay nada que exportar con estos filtros.');
       else exportar(l);
     });
-    acciones.append(contador, act, validar, exp);
+    const expShp = el('button', 'btn btn-suave btn-mini');
+    expShp.type = 'button';
+    expShp.insertAdjacentHTML('beforeend', iconoDescargar(14));
+    expShp.append(el('span', undefined, 'Exportar SHP'));
+    expShp.addEventListener('click', () => {
+      const l = visibles();
+      if (l.length === 0) mostrarAviso('No hay nada que exportar con estos filtros.');
+      else exportarShp(l);
+    });
+    acciones.append(contador, act, validar, exp, expShp);
     tarjeta.append(acciones);
 
     const envoltorio = el('div', 'datos-tabla-marco');

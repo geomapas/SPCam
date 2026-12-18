@@ -159,15 +159,31 @@ export function defFecha(f: { desde: string; hasta: string }): DefFiltro {
       };
       const desde = campo(f.desde, 'Desde', (v) => (f.desde = v));
       const hasta = campo(f.hasta, 'Hasta', (v) => (f.hasta = v));
+      // Cada acceso rápido es un rango (desde, hasta); el que coincide con las fechas actuales se ve «Seleccionado» (verde)
+      const rango = (dias: number): { desde: string; hasta: string } => {
+        const hoy = new Date();
+        return { hasta: dias === 0 ? localISO(hoy) : '', desde: localISO(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - dias)) };
+      };
+      const chips: Array<{ b: HTMLButtonElement; dias: number }> = [];
+      const marcar = (): void => {
+        for (const { b, dias } of chips) {
+          const r = rango(dias);
+          b.setAttribute('aria-pressed', String(f.desde === r.desde && f.hasta === r.hasta));
+        }
+      };
+      desde.querySelector('input')!.addEventListener('change', marcar);
+      hasta.querySelector('input')!.addEventListener('change', marcar);
       const rapido = (texto: string, dias: number): void => {
         const b = el('button', 'opcion-cap mini', texto);
         b.type = 'button';
+        chips.push({ b, dias });
         b.addEventListener('click', () => {
-          const hoy = new Date();
-          f.hasta = dias === 0 ? localISO(hoy) : '';
-          f.desde = localISO(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - dias));
+          const r = rango(dias);
+          f.desde = r.desde;
+          f.hasta = r.hasta;
           (desde.querySelector('input') as HTMLInputElement).value = f.desde;
           (hasta.querySelector('input') as HTMLInputElement).value = f.hasta;
+          marcar();
           cambio();
         });
         rapidos.append(b);
@@ -175,6 +191,7 @@ export function defFecha(f: { desde: string; hasta: string }): DefFiltro {
       rapido('Hoy', 0);
       rapido('Últimos 7 días', 7);
       rapido('Últimos 30 días', 30);
+      marcar();
       c.append(rapidos, desde, hasta);
     },
     quitar: () => ((f.desde = ''), (f.hasta = '')),

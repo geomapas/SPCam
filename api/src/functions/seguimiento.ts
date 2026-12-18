@@ -1,7 +1,7 @@
 import { app, type HttpRequest, type HttpResponseInit } from '@azure/functions';
 import { protegida } from '../auth/sesion';
 import { esUuid } from '../domain/registros';
-import { gpxDeTrack, guardarPosicion, guardarTrack, listarPosiciones, listarTracks, MAX_BYTES_TRACK } from '../domain/seguimiento';
+import { eliminarTrack, gpxDeTrack, guardarPosicion, guardarTrack, listarPosiciones, listarTracks, MAX_BYTES_TRACK } from '../domain/seguimiento';
 
 const SIN_CACHE = { 'Cache-Control': 'no-store' };
 const fallo = (status: number, error: string): HttpResponseInit => ({ status, headers: SIN_CACHE, jsonBody: { error } });
@@ -18,20 +18,27 @@ async function cuerpoJson(p: HttpRequest, max: number): Promise<unknown | undefi
   }
 }
 
-/** PUT /api/tracks/{id} — sube un track cerrado: `{nombre, inicio, fin, distancia_m, gpx}`. Idempotente por UUID. Exige «grabar_recorridos». */
+/**
+ * PUT /api/tracks/{id} — sube un track cerrado: `{nombre, inicio, fin, distancia_m, gpx}`. Idempotente por UUID. Exige «grabar_recorridos».
+ * DELETE /api/tracks/{id} — borra un track (borrado lógico): el gestor cualquiera; otro usuario, solo los suyos. Exige «ver_pestana_mapa».
+ */
 app.http('tracksGuardar', {
-  methods: ['PUT'],
+  methods: ['PUT', 'DELETE'],
   authLevel: 'anonymous',
   route: 'tracks/{id}',
-  handler: protegida('grabar_recorridos', async (p, c, u) => {
-    const id = p.params['id']?.toLowerCase();
-    if (!esUuid(id)) return fallo(400, 'peticion_no_valida');
-    const cuerpo = await cuerpoJson(p, MAX_BYTES_TRACK + 100_000);
-    if (cuerpo === undefined) return fallo(400, 'peticion_no_valida');
-    const r = await guardarTrack(id, u, cuerpo, (m) => c.warn(m));
-    if (r.tipo !== 'ok') return r.tipo === 'invalido' ? fallo(400, 'peticion_no_valida') : fallo(404, 'no_encontrada');
-    return { status: 200, headers: SIN_CACHE, jsonBody: { id, puntos: r.puntos } };
-  }),
+  handler: async (peticion, contexto) =>
+    protegida(peticion.method === 'DELETE' ? 'ver_pestana_mapa' : 'grabar_recorridos', async (p, c, u) => {
+      const id = p.params['id']?.toLowerCase();
+      if (!esUuid(id)) return fallo(400, 'peticion_no_valida');
+      if (p.method === 'DELETE') {
+        return (await eliminarTrack(u, id)) ? { status: 200, headers: SIN_CACHE, jsonBody: { id, eliminado: true } } : fallo(404, 'no_encontrada');
+      }
+      const cuerpo = await cuerpoJson(p, MAX_BYTES_TRACK + 100_000);
+      if (cuerpo === undefined) return fallo(400, 'peticion_no_valida');
+      const r = await guardarTrack(id, u, cuerpo, (m) => c.warn(m));
+      if (r.tipo !== 'ok') return r.tipo === 'invalido' ? fallo(400, 'peticion_no_valida') : fallo(404, 'no_encontrada');
+      return { status: 200, headers: SIN_CACHE, jsonBody: { id, puntos: r.puntos } };
+    })(peticion, contexto),
 });
 
 /** GET /api/tracks — lista de tracks (sin los puntos). El gestor ve todos; otro usuario, solo los suyos. */

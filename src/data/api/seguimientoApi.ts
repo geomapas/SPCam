@@ -76,3 +76,12 @@ export async function listarPosicionesNube(): Promise<PosicionNube[]> {
     throw traducir(e, 'las posiciones');
   }
 }
+
+/** Borra un recorrido de la nube (borrado lógico). */
+export async function eliminarTrackNube(id: string): Promise<void> {
+  try {
+    await apiLlamar('DELETE', `/tracks/${id}`, undefined, 30_000);
+  } catch (e) {
+    throw traducir(e, 'el recorrido');
+  }
+}

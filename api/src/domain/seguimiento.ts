@@ -139,6 +139,22 @@ export async function gpxDeTrack(u: UsuarioActual, id: string): Promise<Buffer |
   }
 }
 
+/**
+ * Borrado lógico de un track (`eliminado_en`; el GPX se conserva en Storage, así se puede recuperar a mano con
+ * `UPDATE dbo.tracks SET eliminado_en = NULL`). El gestor puede borrar cualquiera; otro usuario, solo los suyos.
+ * Devuelve false si no existe, ya estaba borrado o no puede verlo.
+ */
+export async function eliminarTrack(u: UsuarioActual, id: string): Promise<boolean> {
+  if (!esUuid(id)) return false;
+  const f = await consultar<{ id_track: string }>(
+    `UPDATE dbo.tracks SET eliminado_en = SYSUTCDATETIME()
+     OUTPUT inserted.id_track
+      WHERE id_track = @id AND eliminado_en IS NULL AND (@todos = 1 OR tecnico_email = @email)`,
+    { id, todos: esGestor(u), email: u.email },
+  );
+  return f.length > 0;
+}
+
 const NOMBRE_TABLA = 'posiciones';
 const clave = (email: string): string => Buffer.from(email.toLowerCase(), 'utf8').toString('base64url');
 
