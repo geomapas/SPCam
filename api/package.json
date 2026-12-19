@@ -1,6 +1,6 @@
 {
   "name": "spcam-api",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "private": true,
   "description": "API de SPCam (Azure Functions, modelo de programación v4)",
   "main": "dist/functions/*.js",
@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@azure/communication-email": "^1.0.0",
     "@azure/data-tables": "^13.3.2",
     "@azure/functions": "^4.7.0",
     "@azure/identity": "^4.14.1",

@@ -63,7 +63,7 @@ export function montarAlertasGestion(contenedor: HTMLElement): void {
     destCaja.replaceChildren();
     const tabla = el('table', 'datos-tabla');
     const cab = el('tr');
-    for (const t of ['Usuario', 'Recibe alertas', 'Correo', 'Push']) cab.append(el('th', undefined, t));
+    for (const t of ['Usuario', 'Recibe alertas', 'Correo', 'Push (próximamente)']) cab.append(el('th', undefined, t));
     const cabeza = el('thead');
     cabeza.append(cab);
     const cuerpo = el('tbody');
@@ -71,7 +71,7 @@ export function montarAlertasGestion(contenedor: HTMLElement): void {
     tabla.append(cabeza, cuerpo);
     const marco = el('div', 'datos-tabla-marco');
     marco.append(tabla);
-    destCaja.append(marco, el('p', 'nota', 'El envío por correo y por notificación push se activará más adelante; mientras tanto las alertas aparecen en la campana de la web y en la pestaña Fichas del móvil.'));
+    destCaja.append(marco, el('p', 'nota', 'El correo se envía si está configurado en Azure; la notificación push llegará más adelante. Las alertas aparecen siempre en la campana de la web y en la pestaña Fichas del móvil.'));
   }
 
   function filaRegla(c: ConfigAlertas, r: Regla): HTMLElement {
