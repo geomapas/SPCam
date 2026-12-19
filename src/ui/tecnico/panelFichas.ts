@@ -1,13 +1,15 @@
 import L from 'leaflet';
 import { FORMULARIOS } from '@/config';
+import { alertasPendientes, descartarAlerta, suscribirAlertas } from '@/data/api/alertasApi';
 import { crearGestorFormularios, idControl, type FormularioLocal, type GestorFormularios, type RegistroLocal } from '@/domain/formularios';
 import { puede } from '@/domain/permisos';
 import { EVENTO_VENTANA, fichaVisibleEnMapa, fijarControlesVisibles } from '@/domain/ventanaControles';
 import { mostrarAviso } from '@/ui/shared/aviso';
-import { iconoFiltros, iconoMas, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
+import { iconoCerrar, iconoFiltros, iconoMas, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
 import { iconoPin } from '@/ui/shared/mapa';
 import { crearPanelDeslizable, crearPopover } from '@/ui/shared/superficies';
+import { detalleAlerta, resumenAlerta } from '@/ui/gestor/campanaAlertas';
 import { defFecha } from '@/ui/gestor/filtrosRegistros';
 import { montarDibujoArea } from './dibujarArea';
 import { montarEditorFicha } from './editorFicha';
@@ -116,7 +118,7 @@ export function montarPanelFichas(opts: {
    * Acerca el mapa al punto de la ficha (sin alejarlo si ya está más cerca). Con la hoja de fichas abierta, el punto
    * queda centrado en la parte del mapa que se ve por encima de ella.
    */
-  function irA(r: RegistroLocal): void {
+  function irA(r: { lat: number | null; lon: number | null }): void {
     if (r.lat === null || r.lon === null) return;
     const zoom = Math.max(mapa.getZoom(), FORMULARIOS.zoomAlAbrir);
     const tapado = panel.alturaOcupada();
@@ -126,7 +128,7 @@ export function montarPanelFichas(opts: {
   }
   /** Un aro que late un instante alrededor del punto, para verlo enseguida entre el resto de chinchetas. */
   let aro: L.CircleMarker | null = null;
-  function resaltar(r: RegistroLocal): void {
+  function resaltar(r: { lat: number | null; lon: number | null }): void {
     if (r.lat === null || r.lon === null) return;
     aro?.remove();
     const a = L.circleMarker([r.lat, r.lon], { radius: 26, color: 'var(--acento)', weight: 3, fillOpacity: 0.12, interactive: false }).addTo(mapa);
@@ -306,10 +308,46 @@ export function montarPanelFichas(opts: {
     if (estadoDescarga) nueva.append(el('p', 'nota', estadoDescarga));
   }
 
+  /** Alertas pendientes, arriba del todo (solo si las hay). Tocar una lleva al punto; la X borra la alerta, no la ficha. */
+  const cuentaDock = el('span', 'dock-cuenta');
+  cuentaDock.hidden = true;
+  opts.botonFichas.append(cuentaDock);
+  function pintarAlertas(): void {
+    const lista = alertasPendientes();
+    cuentaDock.hidden = lista.length === 0;
+    cuentaDock.textContent = lista.length > 99 ? '99+' : String(lista.length);
+    if (lista.length === 0) return;
+    const sec = el('section', 'alertas-seccion');
+    sec.append(el('h3', 'etiqueta-sec', `Alertas · ${lista.length}`));
+    for (const a of lista) {
+      const fila = el('div', 'alerta-fila');
+      const ir = el('button', 'alerta-ir');
+      ir.type = 'button';
+      ir.append(el('span', 'campana-titulo', resumenAlerta(a)), el('span', 'nota', detalleAlerta(a)));
+      ir.addEventListener('click', () => {
+        if (a.lat === null || a.lon === null) return void mostrarAviso('Este control no tiene posición GPS.', 'error');
+        panel.plegar();
+        irA(a);
+        resaltar(a);
+      });
+      const x = el('button', 'btn-icono');
+      x.type = 'button';
+      x.title = 'Borrar la alerta (la ficha se conserva)';
+      x.setAttribute('aria-label', 'Borrar la alerta');
+      x.innerHTML = iconoCerrar(16);
+      x.addEventListener('click', () => void descartarAlerta(a.id).catch((e: unknown) => mostrarAviso(e instanceof Error ? e.message : 'No se pudo borrar.', 'error')));
+      fila.append(ir, x);
+      sec.append(fila);
+    }
+    raiz.append(sec);
+  }
+  suscribirAlertas(() => pintar());
+
   function pintar(): void {
     pintarNueva();
     const nombreDe = (r: RegistroLocal) => formularios.find((f) => f.id_formulario === r.id_formulario)?.nombre ?? r.id_formulario;
     raiz.replaceChildren();
+    pintarAlertas();
 
     const pendientes = registros.filter((r) => r.estado === 'COMPLETO' && r.pendienteNube).length;
     if (gestor.nubeDisponible && (pendientes > 0 || enviando)) {

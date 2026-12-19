@@ -13,6 +13,7 @@ import { montarEscritorio } from './escritorio';
 import { pedirDestinoMedicion } from './guardarMedicion';
 import { montarEdicionFicha } from './edicionFicha';
 import { montarRegistrosMapa } from './registrosMapa';
+import { cargarUmbrales, iniciarAlertas } from '@/data/api/alertasApi';
 import { montarControlesWeb } from './controlesWeb';
 
 // Estructura de escritorio: barra con pestañas, herramientas, Capas | Filtros, ajustes y usuario, y paneles laterales
@@ -45,6 +46,8 @@ if (seguimiento.length === 0) {
 // Registros de la nube: chinchetas en el mapa y, en el panel de Filtros, la lista y la ficha de cada uno
 const registrosMapa = montarRegistrosMapa({ app, panel: escritorio.panelFiltros,
     detalle: escritorio.panelDetalle, fijarFiltrosActivos: (n) => escritorio.paneles.fijarFiltrosActivos(n) });
+iniciarAlertas();
+void cargarUmbrales();
 // «Abrir en el mapa» desde la pestaña Datos
 window.addEventListener('spcam:ver-en-datos', () => escritorio.mostrar('datos'));
 window.addEventListener('spcam:abrir-registro', (ev) => {

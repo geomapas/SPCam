@@ -25,6 +25,8 @@ import { montarOrtofotoOffline, type OrtofotoOffline } from './ortofotoOffline';
 import { crearFilaMapaBase } from '@/ui/shared/selectorBase';
 import { montarSincronizacionAuto } from '@/ui/shared/sincronizacion';
 import { montarControlesMovil } from './controlesMovil';
+import { cargarUmbrales, iniciarAlertas } from '@/data/api/alertasApi';
+import { puede } from '@/domain/permisos';
 import { montarPanelFichas } from './panelFichas';
 import { montarPanelTrack } from './panelTrack';
 
@@ -68,6 +70,10 @@ const app = crearMapa(document.getElementById('mapa')!);
 if (botonUbicacion) montarBotonUbicacion({ boton: botonUbicacion, app });
 const mapa = app.map;
 const fichas = crearGestorFormularios();
+if (puede('rellenar_formularios')) {
+  iniciarAlertas(); // alertas de densidad para gestores (la sección de Fichas solo aparece si hay)
+  void cargarUmbrales(); // para pintar en rojo la densidad que las supera
+}
 montarPanelFichas({ boton: dock.botonControl, botonFichas: dock.botonFichas, mapa, gestor: fichas, suspenderConsulta: (s) => app.suspenderConsulta(s) });
 unir = montarControlesMovil({ app, fichas }).herramienta;
 let proyectoActual: GestorProyecto | null = null;

@@ -19,6 +19,7 @@ import {
   type Valor,
   textoAPoligono,
 } from '@/domain/formularios';
+import { reglaQueSupera } from '@/data/api/alertasApi';
 import { puede } from '@/domain/permisos';
 import { usuarioActual } from '@/domain/sesion';
 import { miUbicacion } from '@/domain/ubicacion';
@@ -199,6 +200,30 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
       if (!e || bloque === undefined) continue;
       const fila = filaUid ? (reg.filas[bloque] ?? []).find((f) => f.uid === filaUid) : undefined;
       nodo.textContent = formatearCalculado(fila ? fila.valores[e.pregunta.codigo] : reg.valores[e.pregunta.codigo], e.pregunta.unidad);
+    }
+    marcarAlertas();
+  }
+  /** Campo calculado que cumple una regla de alerta (p. ej. densidad alta): se pinta en rojo y avisa de que al completar se notificará. */
+  function marcarAlertas(): void {
+    if (!reg || !formulario) return;
+    for (const nodo of contenido.querySelectorAll<HTMLElement>('[data-calc]')) {
+      const [bloque, filaUid, pregunta] = (nodo.dataset['calc'] ?? '').split('|');
+      if (filaUid || bloque === undefined) continue; // solo valores de nivel de ficha
+      const caja = nodo.closest<HTMLElement>('.ficha-calc');
+      const campo = nodo.closest<HTMLElement>('.ficha-campo');
+      if (!caja || !campo) continue;
+      const regla = reglaQueSupera(formulario.id_formulario, pregunta ?? '', reg.valores[pregunta ?? '']);
+      caja.classList.toggle('en-alerta', regla !== null);
+      let aviso = campo.querySelector<HTMLElement>('.ficha-alerta-aviso');
+      if (!regla) {
+        aviso?.remove();
+        continue;
+      }
+      if (!aviso) {
+        aviso = el('div', 'ficha-alerta-aviso');
+        campo.append(aviso);
+      }
+      aviso.textContent = `Por encima del umbral (${regla.operador} ${new Intl.NumberFormat('es-ES').format(regla.umbral)}). Al guardar y confirmar la ficha se avisará a los gestores.`;
     }
   }
   /** Tras cualquier cambio: recalcula, repinta solo si cambió lo visible (o si se pide) y programa el guardado. */
@@ -595,6 +620,7 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
       if (s) contenido.append(s);
     }
     ultimaFirma = firma(ind, reg);
+    marcarAlertas();
     hoja.cuerpo.scrollTop = alto;
     if (foco) {
       const nuevo = contenido.querySelector<HTMLElement>(`[data-foco="${CSS.escape(foco)}"]`);

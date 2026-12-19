@@ -1,5 +1,6 @@
 import { app, type HttpRequest, type HttpResponseInit } from '@azure/functions';
 import { protegida } from '../auth/sesion';
+import { evaluarAlertas } from '../domain/alertas';
 import { archivoDeFoto, desdeComoFechaSql, detalleRegistro, listarRegistros } from '../domain/lectura';
 import { borrarRegistro, cambiarEstado, esUuid, guardarRegistro, historialRegistro, MAX_BYTES_REGISTRO, restaurarVersion } from '../domain/registros';
 
@@ -36,6 +37,7 @@ app.http('registrosGuardar', {
     const r = await guardarRegistro(id, u, cuerpo, (m) => c.warn(m));
     switch (r.tipo) {
       case 'ok':
+        await evaluarAlertas(id, (m) => c.warn(m)); // si la ficha está COMPLETA y cumple una regla, avisa a los gestores
         return {
           status: 200,
           headers: SIN_CACHE,

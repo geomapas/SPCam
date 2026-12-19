@@ -1,6 +1,7 @@
 import logoSPCam from '@/assets/logo-spcam.png';
 import { puede, type Permiso } from '@/domain/permisos';
 import { iconoAjustes, iconoBaseDatos, iconoCapas, iconoFicha, iconoGestion, iconoMapaPlegado, iconoUsuario, iconoUsuarios } from '@/ui/shared/iconos';
+import { montarCampana } from './campanaAlertas';
 import { crearModuloPaneles, type ModuloPaneles } from './botonesBarra';
 import { crearModuloHerramientas, type ModuloHerramientas } from './herramientasMapa';
 import { crearPanelLateral, type PanelLateral } from './panelLateral';
@@ -70,6 +71,7 @@ export function montarEscritorio(): Escritorio {
     <div class="g-barra-der">
       <div class="segmentado g-grupo">
         <span class="g-sep g-modulo" aria-hidden="true"></span>
+        <div class="g-anclaje" id="g-anclaje-alertas"></div>
         <div class="g-anclaje" id="g-anclaje-ajustes">
           <button class="seg-opcion g-tab" id="btn-ajustes" type="button" aria-label="Ajustes" title="Ajustes">${iconoAjustes(16)}</button>
         </div>
@@ -149,6 +151,11 @@ export function montarEscritorio(): Escritorio {
     tabs.append(b);
     botones.set(p.id, b);
   }
+
+  // Campana de alertas (a la izquierda del engranaje): tocar una lleva al control en el mapa y abre su ficha
+  montarCampana(barra.querySelector<HTMLElement>('#g-anclaje-alertas')!, (id) =>
+    window.dispatchEvent(new CustomEvent('spcam:abrir-registro', { detail: id })),
+  );
 
   const deHash = location.hash.slice(1) as Pestana;
   // Arranca en el mapa salvo que la dirección pida otra sección (o no haya permiso para el mapa)

@@ -204,3 +204,10 @@ Para que el mapa no se resienta cuando haya miles de puntos de todos los técnic
 - **Ajustes (móvil)** ocupa todo el ancho del dock. Cada ajuste es una sección separada de la siguiente por una línea fina, con el título (13 px, 600) siempre a la izquierda: `.aj-fila` = título + control en la misma línea (Apariencia, Ortofoto sin conexión); `.aj-bloque` = título y debajo el control a todo el ancho con su nota alineada a la izquierda (Controles al abrir, Mapa base). Los nuevos ajustes deben usar una de las dos clases. Contenedor: `.aj-lista`.
 - **Usuario** y **Registro de track** (móvil) salen centrados bajo la cabecera (en escritorio siguen alineados a la derecha). El registro de track ya no lista «Recorridos guardados»: para eso está la capa «Recorridos de técnicos».
 - **Cámara:** la foto es el fotograma de la vista previa (que ya se pide a 2560×1920, el máximo que se guarda) en vez de `ImageCapture.takePhoto()`, que en el WebView tardaba 2-6 s. En apaisado el disparador va centrado en el lado derecho (`@media (orientation: landscape)`).
+
+## Alertas
+
+- **Campana (web)**: botón de la barra a la izquierda del engranaje (`.g-campana`), con contador coral (`.campana-cuenta`). Despliega `.campana-panel` (hoja con `--sombra-lg`): cada fila tiene borde izquierdo coral, texto «Ir al control» (verde) y una X que borra solo la alerta. Cabecera con «Borrar todas».
+- **Móvil**: sección `.alertas-seccion` al principio de la hoja de Fichas, solo si hay alertas (tinte coral suave); contador `.dock-cuenta` sobre el botón Fichas. Tocar una alerta lleva al punto (aro de 3 s); la X no borra la ficha.
+- **Campo en rojo**: un campo calculado que cumple una regla usa `.ficha-calc.en-alerta` (borde y texto coral) y `.ficha-alerta-aviso` debajo. Solo tokens (`--coral`, `--acento-sobre`).
+- **Gestión → Alertas**: filas de regla `.regla-fila` (nombre, formulario, campo, condición, umbral, activa) y tabla de destinatarios con casillas (`.casilla`), como «Formularios y técnicos».
