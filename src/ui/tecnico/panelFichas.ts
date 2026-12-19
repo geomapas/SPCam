@@ -1,5 +1,7 @@
 import L from 'leaflet';
 import { FORMULARIOS } from '@/config';
+import { detalleRegistro } from '@/data/api/lecturaApi';
+import { crearFichaDetalle, type VistaDetalle } from '@/ui/gestor/fichaDetalle';
 import { alertasPendientes, descartarAlerta, suscribirAlertas } from '@/data/api/alertasApi';
 import { crearGestorFormularios, idControl, type FormularioLocal, type GestorFormularios, type RegistroLocal } from '@/domain/formularios';
 import { puede } from '@/domain/permisos';
@@ -8,7 +10,7 @@ import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoCerrar, iconoFiltros, iconoMas, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
 import { iconoPin } from '@/ui/shared/mapa';
-import { crearPanelDeslizable, crearPopover } from '@/ui/shared/superficies';
+import { crearHoja, crearPanelDeslizable, crearPopover } from '@/ui/shared/superficies';
 import { detalleAlerta, resumenAlerta } from '@/ui/gestor/campanaAlertas';
 import { defFecha } from '@/ui/gestor/filtrosRegistros';
 import { montarDibujoArea } from './dibujarArea';
@@ -308,6 +310,35 @@ export function montarPanelFichas(opts: {
     if (estadoDescarga) nueva.append(el('p', 'nota', estadoDescarga));
   }
 
+  // Control de una alerta (puede ser de otro técnico, así que no está en el dispositivo): chincheta coral temporal y detalle de solo lectura desde la nube.
+  let pinAlerta: L.Marker | null = null;
+  let vistaAlerta: VistaDetalle | null = null;
+  const hojaAlerta = crearHoja({
+    boton: document.createElement('button'),
+    titulo: 'Control en alerta',
+    alCerrar: () => {
+      vistaAlerta?.liberar();
+      vistaAlerta = null;
+    },
+  });
+  async function abrirDetalleAlerta(idRegistro: string): Promise<void> {
+    hojaAlerta.cuerpo.replaceChildren(el('p', 'nota', 'Cargando…'));
+    hojaAlerta.abrir();
+    try {
+      const d = await detalleRegistro(idRegistro);
+      vistaAlerta?.liberar();
+      vistaAlerta = crearFichaDetalle(d, { alVolver: () => hojaAlerta.cerrar(), alVerArea: () => null, textoVolver: 'Cerrar' });
+      hojaAlerta.cuerpo.replaceChildren(vistaAlerta.elemento);
+    } catch (e) {
+      hojaAlerta.cuerpo.replaceChildren(el('p', 'nota', e instanceof Error ? e.message : 'No se pudo cargar el control. Revisa la conexión.'));
+    }
+  }
+  function mostrarPinAlerta(a: { id_registro: string; lat: number; lon: number }): void {
+    pinAlerta?.remove();
+    pinAlerta = L.marker([a.lat, a.lon], { icon: iconoPin('var(--coral)'), title: 'Control en alerta', keyboard: false })
+      .on('click', () => void abrirDetalleAlerta(a.id_registro))
+      .addTo(mapa);
+  }
   /** Alertas pendientes, arriba del todo (solo si las hay). Tocar una lleva al punto; la X borra la alerta, no la ficha. */
   const cuentaDock = el('span', 'dock-cuenta');
   cuentaDock.hidden = true;
@@ -329,6 +360,7 @@ export function montarPanelFichas(opts: {
         panel.plegar();
         irA(a);
         resaltar(a);
+        mostrarPinAlerta({ id_registro: a.id_registro, lat: a.lat, lon: a.lon });
       });
       const x = el('button', 'btn-icono');
       x.type = 'button';

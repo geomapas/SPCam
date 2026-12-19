@@ -19,7 +19,7 @@ import {
   type Valor,
   textoAPoligono,
 } from '@/domain/formularios';
-import { cargarUmbrales, reglaQueSupera } from '@/data/api/alertasApi';
+import { cargarUmbrales, hayReglaPara, reglaQueSupera } from '@/data/api/alertasApi';
 import { puede } from '@/domain/permisos';
 import { usuarioActual } from '@/domain/sesion';
 import { miUbicacion } from '@/domain/ubicacion';
@@ -203,7 +203,6 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
     }
     marcarAlertas();
   }
-  void cargarUmbrales().then(() => marcarAlertas()); // por si al arrancar aún no había sesión o conexión
   /** Campo calculado que cumple una regla de alerta (p. ej. densidad alta): se pinta en rojo y avisa de que al completar se notificará. */
   function marcarAlertas(): void {
     if (!reg || !formulario) return;
@@ -559,7 +558,8 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
 
   function pintarBloque(b: BloqueDef): HTMLElement | null {
     if (!reg || !ind || !bloqueVisible(ind, reg, b.codigo)) return null;
-    if (b.preguntas.every((p) => p.tipo_respuesta === 'CALCULADO')) return null; // solo cálculos (p. ej. el resumen): no se muestra
+    // Solo cálculos (p. ej. el resumen): no se muestra, salvo que alguno tenga una regla de alerta (la densidad que se pone en rojo).
+    if (b.preguntas.every((p) => p.tipo_respuesta === 'CALCULADO' && !(formulario && hayReglaPara(formulario.id_formulario, p.codigo)))) return null;
     const sec = el('section', 'ficha-bloque');
     const cab = el('div', 'seccion-cab');
     cab.append(el('h3', 'etiqueta-sec', b.titulo));
@@ -709,6 +709,8 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
       botonCompletar.hidden = false;
       marcarGuardado(opts.web ? 'Los cambios se guardan al pulsar «Guardar cambios»' : registro.estado === 'COMPLETO' ? 'Completa' : 'Guardado en el dispositivo');
       pintar();
+      // Umbrales de alerta al día (la primera vez, o si al arrancar no había sesión): si cambian, se repinta para mostrar/colorear la densidad.
+      void cargarUmbrales().then(() => (reg === registro ? pintar() : undefined));
       hoja.abrir();
       void gestor.listarFotos(registro.id).then((l) => {
         if (reg === registro) {

@@ -139,6 +139,9 @@ export async function cargarUmbrales(): Promise<void> {
   }
 }
 
+/** ¿Hay alguna regla de alerta sobre esta pregunta? (sirve para mostrar su campo aunque sea un cálculo oculto). */
+export const hayReglaPara = (id_formulario: string, pregunta: string): boolean => umbrales.some((u) => u.id_formulario === id_formulario && u.pregunta === pregunta);
+
 /** La regla que cumple este valor (o null). */
 export function reglaQueSupera(id_formulario: string, pregunta: string, valor: unknown): Umbral | null {
   if (typeof valor !== 'number' || !Number.isFinite(valor)) return null;

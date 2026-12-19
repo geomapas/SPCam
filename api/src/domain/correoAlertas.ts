@@ -64,8 +64,8 @@ export async function enviarCorreosPendientes(log: (m: string) => void): Promise
         url ? `Ábrelo en SPCam: ${url}` : 'Ábrelo en SPCam: campana de alertas de la web o pestaña Fichas del móvil.',
       ].filter(Boolean);
       try {
-        // beginSend devuelve en cuanto Azure acepta el mensaje; no esperamos a la entrega final.
-        await cliente.beginSend({
+        // beginSend devuelve en cuanto Azure acepta el mensaje; esperamos unos segundos a ver si lo entrega o lo rechaza.
+        const poller = await cliente.beginSend({
           senderAddress: remitente,
           recipients: { to: [{ address: a.email }] },
           content: {
@@ -74,6 +74,12 @@ export async function enviarCorreosPendientes(log: (m: string) => void): Promise
             html: `<div style="font-family:system-ui,sans-serif;font-size:15px;line-height:1.5">${lineas.map((l) => `<p style="margin:0 0 8px">${esc(l)}</p>`).join('')}</div>`,
           },
         });
+        const final = await Promise.race([poller.pollUntilDone(), new Promise<null>((r) => setTimeout(() => r(null), 12_000))]);
+        if (final === null) log(`Correo de alerta aceptado por Azure para ${a.email} (aún sin confirmar la entrega, id ${poller.getOperationState().result?.id ?? '?'})`);
+        else if (final.status !== 'Succeeded') {
+          log(`Azure NO ha entregado el correo de alerta a ${a.email}: ${final.status} ${final.error ? `${final.error.code} ${final.error.message}` : ''}`);
+          continue; // sin marcar como enviado: se reintenta en el siguiente guardado
+        }
         await consultar(`UPDATE dbo.alertas SET correo_enviado_en = SYSUTCDATETIME() WHERE id_alerta = CAST(@id AS uniqueidentifier)`, { id: a.id });
         enviados++;
       } catch (e) {
