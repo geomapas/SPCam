@@ -107,7 +107,11 @@ export function iniciarAlertas(): void {
   if (iniciado) return;
   iniciado = true;
   void refrescarAlertas();
-  window.setInterval(() => document.visibilityState === 'visible' && void refrescarAlertas(), 120_000);
+  window.setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    void refrescarAlertas();
+    void cargarUmbrales();
+  }, 120_000);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void refrescarAlertas());
   window.addEventListener('online', () => void refrescarAlertas());
 }

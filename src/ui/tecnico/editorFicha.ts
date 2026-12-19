@@ -19,7 +19,7 @@ import {
   type Valor,
   textoAPoligono,
 } from '@/domain/formularios';
-import { reglaQueSupera } from '@/data/api/alertasApi';
+import { cargarUmbrales, reglaQueSupera } from '@/data/api/alertasApi';
 import { puede } from '@/domain/permisos';
 import { usuarioActual } from '@/domain/sesion';
 import { miUbicacion } from '@/domain/ubicacion';
@@ -203,6 +203,7 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
     }
     marcarAlertas();
   }
+  void cargarUmbrales().then(() => marcarAlertas()); // por si al arrancar aún no había sesión o conexión
   /** Campo calculado que cumple una regla de alerta (p. ej. densidad alta): se pinta en rojo y avisa de que al completar se notificará. */
   function marcarAlertas(): void {
     if (!reg || !formulario) return;
