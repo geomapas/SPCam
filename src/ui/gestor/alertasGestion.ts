@@ -158,15 +158,27 @@ export function montarAlertasGestion(contenedor: HTMLElement): void {
     const nombre = el('td');
     nombre.append(el('div', undefined, d.nombre || d.email), el('div', 'nota', d.email));
     fila.append(nombre);
+    const cajas: Partial<Record<'activo' | 'por_correo' | 'por_push', HTMLInputElement>> = {};
+    // «Correo» y «Push» solo cuentan si «Recibe alertas» está marcado: si no, se ven inactivas.
+    const sincronizar = (): void => {
+      for (const k of ['por_correo', 'por_push'] as const) {
+        const c = cajas[k];
+        if (!c) continue;
+        c.disabled = !estado.activo;
+        c.closest('td')?.classList.toggle('apagado', !estado.activo);
+      }
+    };
     for (const clave of ['activo', 'por_correo', 'por_push'] as const) {
       const td = el('td');
       td.style.textAlign = 'center';
       const c = el('input', 'casilla');
       c.type = 'checkbox';
       c.checked = estado[clave];
+      cajas[clave] = c;
       c.addEventListener('change', () => {
         const valor = c.checked;
         estado[clave] = valor;
+        sincronizar();
         c.disabled = true;
         guardarDestinatarioAlerta(estado)
           .catch((e: unknown) => {
@@ -174,11 +186,15 @@ export function montarAlertasGestion(contenedor: HTMLElement): void {
             estado[clave] = !valor;
             aviso(e);
           })
-          .finally(() => (c.disabled = false));
+          .finally(() => {
+            c.disabled = false;
+            sincronizar();
+          });
       });
       td.append(c);
       fila.append(td);
     }
+    sincronizar();
     return fila;
   }
 

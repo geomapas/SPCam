@@ -960,3 +960,4 @@ body:not(.escritorio) .popover-dock .tarjeta-popover.ancho-64 { width: 100%; }
 .regla-fila .campo-texto { min-height: 36px; width: auto; flex: 1 1 140px; }
 .regla-fila input[type="number"] { flex: 0 1 100px; }
 .regla-activa { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.datos-tabla td.apagado { opacity: .4; }
