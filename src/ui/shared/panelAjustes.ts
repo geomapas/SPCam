@@ -8,6 +8,7 @@ export function montarPanelAjustes(opts: { boton: HTMLButtonElement; /** Escrito
   centrado?: boolean;
 }): { anadir(bloque: HTMLElement): void; cerrar(): void } {
   const cont = document.createElement('div');
+  cont.className = 'aj-lista';
   const fila = document.createElement('div');
   fila.className = 'aj-fila';
   const titulo = document.createElement('span');

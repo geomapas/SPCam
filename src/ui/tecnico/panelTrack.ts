@@ -1,9 +1,7 @@
 import { puede } from '@/domain/permisos';
-import { compartirGpx, listarTracksFinalizados } from '@/domain/tracks/repositorio';
-import { puntosDe, type Instantanea, type TrackRecorder } from '@/domain/tracks/trackRecorder';
-import type { TrackRecord } from '@/domain/types';
+import type { Instantanea, TrackRecorder } from '@/domain/tracks/trackRecorder';
 import { mostrarAviso } from '@/ui/shared/aviso';
-import { iconoDescargar, iconoPause, iconoPlay, iconoStop } from '@/ui/shared/iconos';
+import { iconoPause, iconoPlay, iconoStop } from '@/ui/shared/iconos';
 import type { Traza } from '@/ui/shared/mapa';
 import { crearPopover } from '@/ui/shared/superficies';
 
@@ -19,7 +17,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto
 }
 
 /**
- * Panel del recorrido (popover bajo la cabecera): iniciar, pausar, continuar y finalizar, más la lista de recorridos guardados.
+ * Panel del recorrido (popover bajo la cabecera, centrado): iniciar, pausar, continuar y finalizar.
+ * Los recorridos ya subidos se consultan en la capa «Recorridos de técnicos», no aquí.
  * Este panel solo manda órdenes al grabador y pinta su estado: cerrarlo NO detiene la grabación.
  * El botón de la cabecera se pone coral al grabar y ámbar en pausa (sin puntos que parpadeen).
  */
@@ -28,13 +27,9 @@ export function montarPanelTrack(opts: {
   grabador: TrackRecorder;
   /** Línea del recorrido en curso */
   trazaEnCurso: Traza;
-  /** Línea de un recorrido guardado que se está consultando */
-  trazaGuardada: Traza;
 }): void {
-  const { boton, grabador, trazaEnCurso, trazaGuardada } = opts;
-  const verGrabar = puede('grabar_recorridos');
-  const verLista = puede('ver_recorridos_guardados');
-  if (!verGrabar && !verLista) return;
+  const { boton, grabador, trazaEnCurso } = opts;
+  if (!puede('grabar_recorridos')) return;
 
   const cont = el('div');
   const cab = el('div', 'popover-cab');
@@ -42,23 +37,15 @@ export function montarPanelTrack(opts: {
   cab.append(el('span', 'etiqueta-sec', 'Registro de track'), stats);
   const botones = el('div', 'tk-botones');
   const datos = el('div', 'tk-datos');
-  if (verGrabar) cont.append(cab, botones, datos);
+  cont.append(cab, botones, datos);
 
-  const lista = el('div', 'lista-div');
-  if (verLista) {
-    const sec = el('div', 'tk-lista');
-    sec.append(el('div', 'etiqueta-sec', 'Recorridos guardados'), lista);
-    cont.append(sec);
-  }
-
-  const pop = crearPopover({
+  crearPopover({
     boton,
     zona: 'cabecera',
-    alinear: 'fin',
+    alinear: 'centro',
     etiqueta: 'Recorrido (track)',
     contenido: cont,
     ancho: 'tk-ancho',
-    alAbrir: () => void pintarLista(),
   });
 
   let confirmando = false;
@@ -89,7 +76,6 @@ export function montarPanelTrack(opts: {
   }
 
   function pintar(i: Instantanea): void {
-    if (!verGrabar) return;
     const reg = i.registro;
     stats.textContent = reg ? `${reg.pointCount} pts · ${km(reg.lengthM)}` : '';
     if (reg) {
@@ -123,7 +109,6 @@ export function montarPanelTrack(opts: {
           confirmando = false;
           const fin = await grabador.parar();
           mostrarAviso(`Recorrido guardado: ${fin.pointCount} puntos, ${km(fin.lengthM)}.`);
-          await pintarLista();
         }),
       );
       return;
@@ -134,49 +119,6 @@ export function montarPanelTrack(opts: {
         : btn('Continuar', 'btn-acento', iconoPlay(14), () => grabador.reanudar()),
       btn('Finalizar', 'btn-coral', iconoStop(14), () => void (confirmando = true)),
     );
-  }
-
-  async function compartir(reg: TrackRecord): Promise<void> {
-    try {
-      const abierto = await compartirGpx(reg);
-      if (!abierto) mostrarAviso('En el navegador no hay «compartir»; usa el móvil.', 'error');
-    } catch (e) {
-      mostrarAviso(`No se pudo compartir: ${msg(e)}`, 'error');
-    }
-  }
-
-  async function pintarLista(): Promise<void> {
-    if (!verLista) return;
-    const todos = await listarTracksFinalizados();
-    lista.replaceChildren();
-    if (todos.length === 0) {
-      lista.append(el('div', 'vacio', 'Aún no hay recorridos.'));
-      return;
-    }
-    for (const reg of todos) {
-      const f = el('div', 'fila');
-      const info = el(
-        'span',
-        'fila-nombre',
-        `${new Date(reg.startedAt).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${reg.pointCount} pts · ${km(reg.lengthM)}${reg.recuperado ? ' · recuperado' : ''}`,
-      );
-      const der = el('div', 'fila-der');
-      const ver = el('button', 'btn btn-mini btn-suave', 'Ver');
-      ver.type = 'button';
-      ver.addEventListener('click', async () => {
-        trazaGuardada.dibujar(await puntosDe(reg));
-        pop.cerrar();
-      });
-      const gpx = el('button', 'btn-icono');
-      gpx.type = 'button';
-      gpx.title = 'Compartir GPX';
-      gpx.setAttribute('aria-label', 'Compartir GPX');
-      gpx.innerHTML = iconoDescargar(16);
-      gpx.addEventListener('click', () => void compartir(reg));
-      der.append(ver, gpx);
-      f.append(info, der);
-      lista.append(f);
-    }
   }
 
   // El botón de la cabecera refleja el estado aunque el panel esté cerrado: coral = grabando, ámbar = en pausa.
@@ -195,5 +137,4 @@ export function montarPanelTrack(opts: {
   });
   pintarBoton(grabador.instantanea);
   pintar(grabador.instantanea);
-  void pintarLista();
 }

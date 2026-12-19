@@ -57,7 +57,7 @@ export function montarCabecera(opciones: OpcionesCabecera = {}): Cabecera {
   window.addEventListener('offline', pintarRed);
 
   const botonTrack = raiz.querySelector<HTMLButtonElement>('#btn-track');
-  if (botonTrack && !puede('grabar_recorridos') && !puede('ver_recorridos_guardados')) botonTrack.hidden = true;
+  if (botonTrack && !puede('grabar_recorridos')) botonTrack.hidden = true;
   const botonUbicacion = raiz.querySelector<HTMLButtonElement>('#btn-ubicacion')!;
   if (!puede('ver_mi_ubicacion')) botonUbicacion.hidden = true;
   return { botonUsuario, botonTrack, botonUbicacion: botonUbicacion.hidden ? null : botonUbicacion };

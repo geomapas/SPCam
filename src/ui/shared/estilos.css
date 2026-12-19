@@ -719,6 +719,10 @@ body.dibujando-area .leaflet-marker-icon { pointer-events: none !important; }
 .camara-pie { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 28px); }
 .camara-disparador { width: 76px; height: 76px; border-radius: 999px; background: #fff; border: 5px solid rgba(255, 255, 255, 0.45); background-clip: padding-box; }
 .camara-disparador:disabled { opacity: 0.5; }
+/* Apaisado: el disparador va centrado en el lado derecho, como en cualquier cámara de móvil */
+@media (orientation: landscape) {
+  .camara-pie { left: auto; top: 0; bottom: 0; right: 0; flex-direction: column; justify-content: center; align-items: center; padding: 16px calc(env(safe-area-inset-right, 0px) + 28px) 16px 16px; }
+}
 .camara-mensaje { position: relative; margin: auto 24px; padding: 20px; border-radius: var(--r-2xl); background: rgba(0, 0, 0, 0.6); display: flex; flex-direction: column; gap: 16px; align-items: center; text-align: center; font-size: 14px; }
 .camara-mensaje .btn { min-height: var(--tap); }
 @media (hover: hover) { .camara-cerrar:hover { background: rgba(0, 0, 0, 0.65); } }
@@ -913,3 +917,19 @@ body.navegando .leaflet-marker-icon { pointer-events: none !important; } /* mien
 .desliz-filtro > .det-chips, .desliz-filtro > .btn { grid-column: 1 / -1; }
 .fichas-nueva { display: flex; flex-direction: column; gap: 8px; padding: 12px; min-width: 220px; }
 .ficha-sinpos { font-size: 11px; color: var(--suave); }
+
+/* ── App (móvil): paneles centrados y Ajustes a todo el ancho del dock ─────────────────────────────────── */
+body:not(.escritorio) .popover-cabecera .popover-fila { justify-content: center; }
+body:not(.escritorio) .popover-dock .tarjeta-popover.ancho-64 { width: 100%; }
+
+/* Ajustes: cada ajuste es una sección separada por una línea, título a la izquierda y siempre igual.
+   · .aj-fila  = título a la izquierda y el control (interruptor, botones) en la misma línea, a la derecha
+   · .aj-bloque = título arriba y el control a todo el ancho debajo, con su nota alineada a la izquierda */
+.aj-lista > .aj-fila, .aj-lista > .aj-bloque { margin: 0; padding: 14px 0; border-top: 1px solid var(--linea); text-align: left; }
+.aj-lista > :first-child { padding-top: 2px; border-top: 0; }
+.aj-lista > :last-child { padding-bottom: 2px; }
+.aj-lista > .aj-bloque > .campo-texto { width: 100%; }
+.ancho-64 .aj-titulo { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--texto); }
+.ancho-64 .aj-bloque > .nota { margin: 0; text-align: left; font-size: 11px; line-height: 16px; color: var(--suave); }
+.ancho-64 .aj-offline { margin-top: 0; }
+.ancho-64 .aj-creditos { margin: 0; padding-top: 12px; border-top: 1px solid var(--linea); text-align: left; }

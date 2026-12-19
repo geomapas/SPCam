@@ -84,7 +84,6 @@ ortofoto = montarOrtofotoOffline({
   },
 });
 const trazaEnCurso = new Traza(mapa); // coral: el recorrido que se está grabando
-const trazaGuardada = new Traza(mapa, '#38bdf8'); // azul: un recorrido guardado que se consulta
 
 let centrado = false;
 const grabador = new TrackRecorder({
@@ -128,7 +127,7 @@ if (seguimientoDisponible) {
   });
 }
 
-if (botonTrack) montarPanelTrack({ boton: botonTrack, grabador, trazaEnCurso, trazaGuardada });
+if (botonTrack) montarPanelTrack({ boton: botonTrack, grabador, trazaEnCurso });
 
 async function arrancar(): Promise<void> {
   // Mapa base y capas (preferencias y capas guardadas en el dispositivo)

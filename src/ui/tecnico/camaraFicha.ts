@@ -96,7 +96,7 @@ export function abrirCamara(): Promise<FotoTomada | null> {
       if (!navigator.mediaDevices?.getUserMedia) return alternativa('Este dispositivo no permite usar la cámara dentro de la app.');
       try {
         flujo = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 4032 }, height: { ideal: 3024 } },
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1920 } },
           audio: false,
         });
       } catch {
@@ -115,7 +115,7 @@ export function abrirCamara(): Promise<FotoTomada | null> {
       if (!flujo) return;
       const azimut = brujula.rumbo(); // se lee en el instante del disparo
       disparador.disabled = true;
-      void capturar(flujo, video).then(
+      void capturar(video).then(
         (imagen) => terminar({ imagen, azimut }),
         () => {
           disparador.disabled = false;
@@ -132,17 +132,12 @@ export function abrirCamara(): Promise<FotoTomada | null> {
   });
 }
 
-/** Foto a máxima resolución (ImageCapture si el WebView la tiene) o, si no, un fotograma de la vista previa. */
-async function capturar(flujo: MediaStream, video: HTMLVideoElement): Promise<Blob> {
-  const pista = flujo.getVideoTracks()[0];
-  const IC = (globalThis as unknown as { ImageCapture?: new (t: MediaStreamTrack) => { takePhoto(): Promise<Blob> } }).ImageCapture;
-  if (pista && IC) {
-    try {
-      return await new IC(pista).takePhoto();
-    } catch {
-      /* se usa el fotograma */
-    }
-  }
+/**
+ * La foto es el fotograma que se está viendo en la vista previa: sale al instante. (`ImageCapture.takePhoto()` del WebView
+ * tarda de 2 a 6 s porque enfoca y dispara una captura aparte a resolución completa; no hace falta: la foto final se reduce a
+ * 2560 px de lado mayor y la vista previa ya se pide a esa resolución.)
+ */
+async function capturar(video: HTMLVideoElement): Promise<Blob> {
   const lienzo = document.createElement('canvas');
   lienzo.width = video.videoWidth;
   lienzo.height = video.videoHeight;
