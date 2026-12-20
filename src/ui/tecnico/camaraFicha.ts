@@ -100,10 +100,25 @@ export function abrirCamara(): Promise<FotoTomada | null> {
     async function arrancar(): Promise<void> {
       if (!navigator.mediaDevices?.getUserMedia) return alternativa('Este dispositivo no permite usar la cámara dentro de la app.');
       try {
-        flujo = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1920 } },
-          audio: false,
-        });
+        // Misma configuración que la herramienta de fotos de GEOfotos, que va rápida: 2560×1440 (16:9) y la cámara trasera PRINCIPAL
+        // (con varias traseras, el navegador puede escoger el gran angular o un modo 4:3 de más píxeles, más lento).
+        const RES = { width: { ideal: 2560 }, height: { ideal: 1440 } };
+        flujo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, ...RES }, audio: false });
+        try {
+          const dispositivos = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+          const traseras = dispositivos.filter((d) => /back|trasera|rear|environment/i.test(d.label));
+          const actual = flujo.getVideoTracks()[0]?.getSettings().deviceId;
+          const principal =
+            traseras.find((d) => /\b0,\s*facing back/i.test(d.label)) ??
+            (traseras.length > 1 ? traseras.find((d) => !/wide|ultra|tele|macro|depth/i.test(d.label)) : undefined);
+          if (principal && principal.deviceId !== actual) {
+            const otro = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: principal.deviceId }, ...RES }, audio: false });
+            flujo.getTracks().forEach((t) => t.stop());
+            flujo = otro;
+          }
+        } catch {
+          /* sin elegir cámara: se queda la que dio el sistema */
+        }
       } catch {
         return alternativa('No se pudo abrir la cámara. Comprueba que has dado permiso de cámara a la app.');
       }
