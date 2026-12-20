@@ -27,7 +27,7 @@ import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoMas, iconoMira, iconoPapelera } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
 import { crearHoja } from '@/ui/shared/superficies';
-import { procesarImagen } from '@/data/camara/imagen';
+import { procesarImagen, procesarLienzo } from '@/data/camara/imagen';
 import { cargarMinimapa } from '@/data/camara/sello';
 import { FOTOS } from '@/config';
 import { MAPAS_BASE } from '@/domain/capas/catalogo';
@@ -364,10 +364,11 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
       minimapa = sello.minimapa;
       const { lat, lon } = sello;
       const cuadricula = r.valores['cuadricula'];
-      const blob = await procesarImagen(tomada.imagen, {
+      const datosSello = {
         datos: { idControl: idControl(r), cuadricula: typeof cuadricula === 'string' && cuadricula ? cuadricula : null, fecha, lat, lon, azimut: tomada.azimut },
         minimapa,
-      });
+      };
+      const blob = tomada.lienzo ? await procesarLienzo(tomada.lienzo, datosSello) : await procesarImagen(tomada.imagen!, datosSello);
       const t2 = performance.now();
       const f = await gestor.anadirFoto(r, codigo, filaUid, blob, { lat, lon, azimut: tomada.azimut, fecha: fecha.getTime() });
       if (reg === r) fotosReg.push(f);

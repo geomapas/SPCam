@@ -1,9 +1,12 @@
+import { FOTOS } from '@/config';
 import { iniciarBrujula, puntoCardinal } from '@/data/camara/brujula';
 import { iconoCerrar } from '@/ui/shared/iconos';
 
 export interface FotoTomada {
-  /** Imagen tal como la entrega la cámara (sin sello ni compresión). */
-  imagen: Blob;
+  /** Imagen de la cámara del sistema (sin sello ni compresión). Null si la foto viene en `lienzo`. */
+  imagen: Blob | null;
+  /** Fotograma de la vista previa ya a tamaño final (sin sello): se evita codificar y decodificar un JPEG intermedio, que era lo más lento. */
+  lienzo?: HTMLCanvasElement;
   /** Rumbo de la cámara en el momento del disparo; null si no se pudo medir (cámara del sistema, sin sensor). */
   azimut: number | null;
   /** Milisegundos que tardó el disparo (diagnóstico temporal). */
@@ -119,7 +122,7 @@ export function abrirCamara(): Promise<FotoTomada | null> {
       disparador.disabled = true;
       const ini = performance.now();
       void capturar(video).then(
-        (imagen) => terminar({ imagen, azimut, disparoMs: performance.now() - ini }),
+        (lienzo) => terminar({ imagen: null, lienzo, azimut, disparoMs: performance.now() - ini }),
         () => {
           disparador.disabled = false;
           alternativa('No se pudo hacer la foto con la cámara de la app.');
@@ -137,15 +140,19 @@ export function abrirCamara(): Promise<FotoTomada | null> {
 
 /**
  * La foto es el fotograma que se está viendo en la vista previa: sale al instante. (`ImageCapture.takePhoto()` del WebView
- * tarda de 2 a 6 s porque enfoca y dispara una captura aparte a resolución completa; no hace falta: la foto final se reduce a
- * 2560 px de lado mayor y la vista previa ya se pide a esa resolución.)
+ * tarda de 2 a 6 s porque enfoca y dispara una captura aparte a resolución completa.) El fotograma se dibuja ya reducido al lado
+ * mayor máximo, sin pasar por un JPEG intermedio (codificar a 12 MP y volver a leerlo costaba varios segundos en el móvil).
  */
-async function capturar(video: HTMLVideoElement): Promise<Blob> {
+async function capturar(video: HTMLVideoElement): Promise<HTMLCanvasElement> {
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+  if (!vw || !vh) throw new Error('sin imagen');
+  const escala = Math.min(1, FOTOS.maxLado / Math.max(vw, vh));
   const lienzo = document.createElement('canvas');
-  lienzo.width = video.videoWidth;
-  lienzo.height = video.videoHeight;
-  lienzo.getContext('2d')?.drawImage(video, 0, 0);
-  const blob = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, 'image/jpeg', 0.92));
-  if (!blob) throw new Error('sin imagen');
-  return blob;
+  lienzo.width = Math.max(1, Math.round(vw * escala));
+  lienzo.height = Math.max(1, Math.round(vh * escala));
+  const ctx = lienzo.getContext('2d');
+  if (!ctx) throw new Error('sin imagen');
+  ctx.drawImage(video, 0, 0, lienzo.width, lienzo.height);
+  return lienzo;
 }
