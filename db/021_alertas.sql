@@ -51,7 +51,7 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_alertas_email' AND ob
 IF NOT EXISTS (SELECT 1 FROM dbo.alertas_reglas)
    AND EXISTS (SELECT 1 FROM dbo.SPCMTFORMU WHERE id_formulario = N'LANGOSTA_2026')
     INSERT INTO dbo.alertas_reglas (nombre, id_formulario, pregunta, operador, umbral)
-    VALUES (N'Densidad anormal', N'LANGOSTA_2026', N'densidad_ind_m2', N'>', 20);
+    VALUES (N'Densidad anormal', N'LANGOSTA_2026', N'densidad_fila_ind_m2', N'>', 20);
 
 IF NOT EXISTS (SELECT 1 FROM dbo.esquema_version WHERE script = N'021_alertas')
     INSERT INTO dbo.esquema_version (script) VALUES (N'021_alertas');

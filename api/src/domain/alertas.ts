@@ -82,24 +82,31 @@ export async function descartarTodas(u: UsuarioActual): Promise<number> {
 
 // ───────────────────────── Evaluación al completar una ficha ─────────────────────────
 /**
- * Crea las alertas de un registro ya guardado. Solo cuenta el valor de nivel de ficha (fila NULL: p. ej. la densidad total).
+ * Crea las alertas de un registro ya guardado. Vale para valores de la ficha (p. ej. la densidad total) y para los de bloques repetibles (la densidad de cada especie/estado): en ese caso salta si cualquier fila cumple.
  * Si no hay reglas o destinatarios, no hace nada. Nunca lanza hacia arriba: un fallo aquí no debe impedir guardar la ficha.
  */
 export async function evaluarAlertas(idRegistro: string, log: (m: string) => void): Promise<number> {
   try {
+    // Una alerta por regla, registro y destinatario. Si la pregunta es de un bloque repetible (p. ej. la densidad de cada especie),
+    // salta cuando CUALQUIER fila cumple la condición (máximo para > y >=, mínimo para < y <=) y guarda ese valor.
     const f = await consultar<{ n: number }>(
       `INSERT INTO dbo.alertas (id_regla, id_registro, email, valor, umbral)
-         SELECT r.id_regla, g.id_registro, d.email, v.valor_numero, r.umbral
-           FROM dbo.SPCMTREGIS g
-           JOIN dbo.alertas_reglas r ON r.id_formulario = g.id_formulario AND r.activa = 1 AND r.eliminada_en IS NULL AND r.umbral IS NOT NULL
-           JOIN dbo.SPCMTRESPU v ON v.id_registro = g.id_registro AND v.pregunta = r.pregunta AND v.fila IS NULL
-                                AND v.eliminado_en IS NULL AND v.valor_numero IS NOT NULL
-           CROSS JOIN dbo.alertas_destinatarios d
-          WHERE g.id_registro = CAST(@id AS uniqueidentifier) AND g.eliminado_en IS NULL AND g.estado IN (N'COMPLETO', N'VALIDADO')
-            AND d.activo = 1
-            AND ((r.operador = N'>' AND v.valor_numero > r.umbral) OR (r.operador = N'>=' AND v.valor_numero >= r.umbral)
-              OR (r.operador = N'<' AND v.valor_numero < r.umbral) OR (r.operador = N'<=' AND v.valor_numero <= r.umbral))
-            AND NOT EXISTS (SELECT 1 FROM dbo.alertas a WHERE a.id_regla = r.id_regla AND a.id_registro = g.id_registro AND a.email = d.email);
+         SELECT x.id_regla, x.id_registro, x.email, x.valor, x.umbral
+           FROM (
+             SELECT r.id_regla, g.id_registro, d.email, r.umbral, r.operador,
+                    CASE WHEN r.operador IN (N'>', N'>=') THEN MAX(v.valor_numero) ELSE MIN(v.valor_numero) END AS valor
+               FROM dbo.SPCMTREGIS g
+               JOIN dbo.alertas_reglas r ON r.id_formulario = g.id_formulario AND r.activa = 1 AND r.eliminada_en IS NULL AND r.umbral IS NOT NULL
+               JOIN dbo.SPCMTRESPU v ON v.id_registro = g.id_registro AND v.pregunta = r.pregunta
+                                    AND v.eliminado_en IS NULL AND v.valor_numero IS NOT NULL
+               CROSS JOIN dbo.alertas_destinatarios d
+              WHERE g.id_registro = CAST(@id AS uniqueidentifier) AND g.eliminado_en IS NULL AND g.estado IN (N'COMPLETO', N'VALIDADO')
+                AND d.activo = 1
+              GROUP BY r.id_regla, g.id_registro, d.email, r.umbral, r.operador
+           ) x
+          WHERE ((x.operador = N'>' AND x.valor > x.umbral) OR (x.operador = N'>=' AND x.valor >= x.umbral)
+              OR (x.operador = N'<' AND x.valor < x.umbral) OR (x.operador = N'<=' AND x.valor <= x.umbral))
+            AND NOT EXISTS (SELECT 1 FROM dbo.alertas a WHERE a.id_regla = x.id_regla AND a.id_registro = x.id_registro AND a.email = x.email);
        SELECT @@ROWCOUNT AS n;`,
       { id: idRegistro },
     );
@@ -163,7 +170,7 @@ export interface ConfigAlertas {
 
 const TIPOS_NUMERICOS = new Set(['NUMERO_ENTERO', 'NUMERO_DECIMAL', 'CALCULADO']);
 
-/** Campos numéricos del nivel de ficha (no de filas repetibles) de la última versión publicada de cada formulario. */
+/** Campos numéricos de la última versión publicada de cada formulario (los de bloques repetibles se marcan «en cada fila»). */
 async function formulariosConCampos(): Promise<FormularioConCampos[]> {
   const filas = await consultar<{ id_formulario: string; nombre: string; definicion_json: string | null }>(
     `SELECT f.id_formulario, f.nombre, v.definicion_json
@@ -180,8 +187,9 @@ async function formulariosConCampos(): Promise<FormularioConCampos[]> {
         bloques?: Array<{ repetible?: boolean; preguntas?: Array<{ codigo: string; texto: string; tipo_respuesta: string; unidad: string | null }> }>;
       };
       for (const b of def.bloques ?? []) {
-        if (b.repetible) continue;
-        for (const p of b.preguntas ?? []) if (TIPOS_NUMERICOS.has(p.tipo_respuesta)) campos.push({ codigo: p.codigo, texto: p.texto, unidad: p.unidad ?? null });
+        for (const p of b.preguntas ?? []) {
+          if (TIPOS_NUMERICOS.has(p.tipo_respuesta)) campos.push({ codigo: p.codigo, texto: b.repetible ? `${p.texto} (en cada fila)` : p.texto, unidad: p.unidad ?? null });
+        }
       }
     } catch {
       /* definición ilegible: el formulario sale sin campos */

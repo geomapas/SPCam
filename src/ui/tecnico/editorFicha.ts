@@ -19,7 +19,7 @@ import {
   type Valor,
   textoAPoligono,
 } from '@/domain/formularios';
-import { cargarUmbrales, hayReglaPara, reglaQueSupera } from '@/data/api/alertasApi';
+import { cargarUmbrales, reglaQueSupera } from '@/data/api/alertasApi';
 import { puede } from '@/domain/permisos';
 import { usuarioActual } from '@/domain/sesion';
 import { miUbicacion } from '@/domain/ubicacion';
@@ -203,27 +203,27 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
     }
     marcarAlertas();
   }
-  /** Campo calculado que cumple una regla de alerta (p. ej. densidad alta): se pinta en rojo y avisa de que al completar se notificará. */
+  /**
+   * Reglas de alerta sobre cálculos (p. ej. densidad de la fila > 20): cada cajetín calculado que cumple una regla se pinta en rojo
+   * y lleva debajo el aviso de que, al completar la ficha, se notificará. En bloques repetibles se evalúa fila a fila
+   * (puede haber alerta por una especie y no por otra).
+   */
   function marcarAlertas(): void {
     if (!reg || !formulario) return;
+    contenido.querySelectorAll('.ficha-alerta-aviso').forEach((n) => n.remove());
+    contenido.querySelectorAll('.ficha-calc.en-alerta').forEach((n) => n.classList.remove('en-alerta'));
     for (const nodo of contenido.querySelectorAll<HTMLElement>('[data-calc]')) {
       const [bloque, filaUid, pregunta] = (nodo.dataset['calc'] ?? '').split('|');
-      if (filaUid || bloque === undefined) continue; // solo valores de nivel de ficha
+      if (bloque === undefined || pregunta === undefined) continue;
+      const valor = filaUid ? (reg.filas[bloque] ?? []).find((f) => f.uid === filaUid)?.valores[pregunta] : reg.valores[pregunta];
+      const regla = reglaQueSupera(formulario.id_formulario, pregunta, valor);
       const caja = nodo.closest<HTMLElement>('.ficha-calc');
       const campo = nodo.closest<HTMLElement>('.ficha-campo');
-      if (!caja || !campo) continue;
-      const regla = reglaQueSupera(formulario.id_formulario, pregunta ?? '', reg.valores[pregunta ?? '']);
-      caja.classList.toggle('en-alerta', regla !== null);
-      let aviso = campo.querySelector<HTMLElement>('.ficha-alerta-aviso');
-      if (!regla) {
-        aviso?.remove();
-        continue;
-      }
-      if (!aviso) {
-        aviso = el('div', 'ficha-alerta-aviso');
-        campo.append(aviso);
-      }
+      if (!regla || !caja || !campo) continue;
+      caja.classList.add('en-alerta');
+      const aviso = el('div', 'ficha-alerta-aviso');
       aviso.textContent = `Por encima del umbral (${regla.operador} ${new Intl.NumberFormat('es-ES').format(regla.umbral)}). Al guardar y confirmar la ficha se avisará a los gestores.`;
+      campo.append(aviso);
     }
   }
   /** Tras cualquier cambio: recalcula, repinta solo si cambió lo visible (o si se pide) y programa el guardado. */
@@ -558,8 +558,7 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
 
   function pintarBloque(b: BloqueDef): HTMLElement | null {
     if (!reg || !ind || !bloqueVisible(ind, reg, b.codigo)) return null;
-    // Solo cálculos (p. ej. el resumen): no se muestra, salvo que alguno tenga una regla de alerta (la densidad que se pone en rojo).
-    if (b.preguntas.every((p) => p.tipo_respuesta === 'CALCULADO' && !(formulario && hayReglaPara(formulario.id_formulario, p.codigo)))) return null;
+    if (b.preguntas.every((p) => p.tipo_respuesta === 'CALCULADO')) return null; // solo cálculos (p. ej. el resumen): no se muestra
     const sec = el('section', 'ficha-bloque');
     const cab = el('div', 'seccion-cab');
     cab.append(el('h3', 'etiqueta-sec', b.titulo));
