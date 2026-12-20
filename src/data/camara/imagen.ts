@@ -5,6 +5,25 @@ import { dibujarSello, type DatosSello } from './sello';
  * Foto de la cámara de la app: el fotograma ya viene en un lienzo a tamaño final. Se imprime el sello encima y se codifica UNA vez
  * (si pasa del tamaño objetivo se baja la calidad y, si hace falta, el tamaño).
  */
+/**
+ * Codifica un lienzo como JPEG. Se usa `toDataURL` (síncrono) y no `toBlob`: en el WebView de Android `toBlob` tardaba ~13 s en una foto
+ * de 2560 px, mientras que `toDataURL` (lo que usa la herramienta de GEOfotos) es rápido.
+ */
+async function lienzoAJpeg(c: HTMLCanvasElement, calidad: number): Promise<Blob | null> {
+  await new Promise<void>((ok) => setTimeout(ok, 0)); // deja pintar «Procesando…» antes del trabajo pesado
+  try {
+    const url = c.toDataURL('image/jpeg', calidad);
+    const coma = url.indexOf(',');
+    if (coma < 0) return null;
+    const bin = atob(url.slice(coma + 1));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: 'image/jpeg' });
+  } catch {
+    return new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/jpeg', calidad));
+  }
+}
+
 /** Tiempos de la última foto (diagnóstico temporal): dibujar el sello y codificar. */
 export const tiemposUltimaFoto = { selloMs: 0, codificarMs: 0, codificaciones: 0, ancho: 0, alto: 0 };
 
@@ -14,8 +33,7 @@ export async function procesarLienzo(lienzo: HTMLCanvasElement, sello?: { datos:
   const t0 = performance.now();
   if (sello && FOTOS.sello.activo) dibujarSello(ctx, lienzo.width, lienzo.height, sello.datos, sello.minimapa);
   const t1 = performance.now();
-  const codificar = (c: HTMLCanvasElement, calidad: number) =>
-    new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/jpeg', calidad));
+  const codificar = lienzoAJpeg;
   // Como mucho DOS codificaciones: una a 0,78 y, si pasa del tamaño objetivo, una segunda con el tamaño reducido en proporción (antes
   // se repetía hasta 8 veces, y cada una cuesta segundos en el móvil).
   let n = 1;
@@ -68,7 +86,7 @@ export async function procesarImagen(archivo: Blob, sello?: { datos: DatosSello;
       ctx.drawImage(imagen, 0, 0, w, h);
       if (sello && FOTOS.sello.activo) dibujarSello(ctx, w, h, sello.datos, sello.minimapa);
       for (;;) {
-        const blob = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, 'image/jpeg', calidad));
+        const blob = await lienzoAJpeg(lienzo, calidad);
         if (!blob) throw new Error('No se pudo preparar la imagen.');
         ultimo = blob;
         if (blob.size <= FOTOS.maxBytes) return blob;
