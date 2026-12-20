@@ -3,7 +3,7 @@ import { borrarTokens, cerrarEnServidor, hayTokens, loginConfigurado } from '@/d
 export { ErrorCredenciales, iniciarSesion, loginConfigurado } from '@/data/auth/login';
 export { borrarTokens };
 import { db } from '@/data/local/db';
-import { borrarAcceso, comprobarAcceso, leerAcceso } from '@/data/auth/accesoLocal';
+import { actualizarUsuarioDeAcceso, borrarAcceso, comprobarAcceso, leerAcceso } from '@/data/auth/accesoLocal';
 import { fijarCuenta } from '@/data/auth/login';
 import { fijarPropietario } from '@/data/local/propietario';
 import { fijarPerfil, fijarPermisosServidor, type Perfil } from './permisos';
@@ -92,6 +92,7 @@ export async function refrescarUsuario(): Promise<ResultadoPerfil> {
       permisos: yo.permisos,
     };
     await db.preferencias.put({ clave: CLAVE, valor: u });
+    await actualizarUsuarioDeAcceso(u);
     aplicar(u);
     await fijarPropietario(u.email);
     return 'ok';

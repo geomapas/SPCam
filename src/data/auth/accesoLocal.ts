@@ -23,6 +23,11 @@ export async function guardarAcceso(password: string, usuario: Usuario): Promise
   const sal = crypto.getRandomValues(new Uint8Array(16));
   await db.preferencias.put({ clave: clave(usuario.email), valor: { sal, hash: await derivar(password, sal), usuario } });
 }
+/** Pone al día los permisos de la copia de acceso (la contraseña no cambia). Sin esto, entrar con huella o sin conexión usaría permisos viejos. */
+export async function actualizarUsuarioDeAcceso(usuario: Usuario): Promise<void> {
+  const a = await leerAcceso(usuario.email);
+  if (a) await db.preferencias.put({ clave: clave(usuario.email), valor: { ...a, usuario } });
+}
 export async function comprobarAcceso(email: string, password: string): Promise<Usuario | null> {
   const a = await leerAcceso(email);
   return a && (await derivar(password, a.sal)) === a.hash ? a.usuario : null;

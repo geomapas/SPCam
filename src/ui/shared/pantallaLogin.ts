@@ -33,7 +33,7 @@ export async function exigirSesion(): Promise<void> {
   }
 
   const comprobarEnServidor = () =>
-    void refrescarUsuario().then(async (r) => {
+    refrescarUsuario().then(async (r) => {
       if (r === 'sin_acceso' || r === 'sin_sesion') {
         try {
           localStorage.setItem(CLAVE_MOTIVO, MENSAJES[r]);
@@ -46,8 +46,13 @@ export async function exigirSesion(): Promise<void> {
       }
     });
 
+  // Al entrar con la copia guardada (huella o sesión recordada) se espera un momento a que el servidor confirme los permisos ANTES de
+  // montar la app: los botones se deciden al montarla y, si no, se quedarían con los permisos viejos.
+  const esperarPermisos = (): Promise<unknown> =>
+    navigator.onLine ? Promise.race([comprobarEnServidor(), new Promise((r) => setTimeout(r, 4000))]) : Promise.resolve();
+
   const nativa = Capacitor.isNativePlatform();
-  if (!nativa && (await recuperarSesion())) return void comprobarEnServidor();
+  if (!nativa && (await recuperarSesion())) return void (await esperarPermisos());
   const huella = nativa ? await correoHuella() : null;
   const acceso = huella ? await leerAcceso(huella) : undefined;
 
@@ -66,7 +71,7 @@ export async function exigirSesion(): Promise<void> {
       if (nativa && r === 'sin_conexion' && (await entrarSinConexion(correo, clave))) {
         pantalla.quitar();
         alEntrar();
-        comprobarEnServidor();
+        void comprobarEnServidor();
         return;
       }
       if (r === 'ok') {
@@ -90,9 +95,10 @@ export async function exigirSesion(): Promise<void> {
           return; // cancelada o no reconocida: queda la contraseña
         }
         if (!(await entrarConHuella(huella))) return;
+        pantalla.ocupado(true);
+        await esperarPermisos();
         pantalla.quitar();
         alEntrar();
-        comprobarEnServidor();
       };
       pantalla.anadirBoton('Acceso con biometría', () => void entrar());
     }
