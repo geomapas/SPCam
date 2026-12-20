@@ -317,16 +317,24 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
     let lat = r.lat;
     let lon = r.lon;
     try {
+      const fuente = MAPAS_BASE.find((m) => m.id === 'pnoa')?.minimapa;
+      const quiereMapa = FOTOS.sello.activo && FOTOS.sello.minimapa && fuente;
+      // El fondo del minimapa se baja YA desde el punto del control (si lo tiene), a la vez que se pide la posición: antes se esperaba
+      // primero al GPS (hasta 2,5 s) y luego a la red (hasta 3 s), y la foto tardaba 5-6 s en estar lista.
+      const conControl = r.lat !== null && r.lon !== null;
+      const mapaYa = quiereMapa && conControl ? cargarMinimapa(r.lat!, r.lon!, fuente) : null;
       if (puede('ver_mi_ubicacion')) {
-        const p = await Promise.race([miUbicacion().catch(() => null), new Promise<null>((ok) => setTimeout(() => ok(null), 2500))]);
+        const p = await Promise.race([miUbicacion().catch(() => null), new Promise<null>((ok) => setTimeout(() => ok(null), 1500))]);
         if (p) {
           lat = p.lat;
           lon = p.lon;
         }
       }
-      const fuente = MAPAS_BASE.find((m) => m.id === 'pnoa')?.minimapa;
-      const minimapa =
-        FOTOS.sello.activo && FOTOS.sello.minimapa && lat !== null && lon !== null && fuente ? await cargarMinimapa(lat, lon, fuente) : null;
+      const minimapa = mapaYa
+        ? await mapaYa
+        : quiereMapa && lat !== null && lon !== null
+          ? await cargarMinimapa(lat, lon, fuente)
+          : null;
       return { lat, lon, minimapa };
     } catch {
       return { lat, lon, minimapa: null };

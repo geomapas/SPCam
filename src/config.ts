@@ -55,7 +55,7 @@ export const FOTOS = {
     /** Lado del minimapa sobre el terreno, en metros. */
     minimapaMetros: 250,
     /** Milisegundos máximos para bajar el fondo del minimapa (sin conexión se dibuja sin fondo). */
-    minimapaEsperaMs: 3000,
+    minimapaEsperaMs: 2000,
   },
 } as const;
 

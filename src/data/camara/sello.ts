@@ -54,12 +54,28 @@ export function urlMinimapa(f: FuenteWms, lat: number, lon: number, metros: numb
   return `${f.url}?${p.toString()}`;
 }
 
+let cacheMinimapa: { lat: number; lon: number; t: number; blob: Blob } | null = null;
+/** Distancia aproximada en metros (de sobra para comparar puntos cercanos). */
+function distanciaM(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const dy = (lat2 - lat1) * 111_320;
+  const dx = (lon2 - lon1) * 111_320 * Math.cos((lat1 * Math.PI) / 180);
+  return Math.hypot(dx, dy);
+}
+
 /**
  * Baja el fondo del minimapa (ortofoto alrededor del punto). Sin conexión, sin permiso del servidor (CORS en el navegador)
  * o pasado el tiempo de espera devuelve null y el sello se dibuja con un fondo liso.
  */
 export async function cargarMinimapa(lat: number, lon: number, fuente: FuenteWms): Promise<ImageBitmap | null> {
-  const url = urlMinimapa(fuente, lat, lon, FOTOS.sello.minimapaMetros, 512);
+  // Varias fotos seguidas en el mismo sitio reutilizan el fondo ya descargado (sin esperar a la red).
+  if (cacheMinimapa && Date.now() - cacheMinimapa.t < 10 * 60_000 && distanciaM(cacheMinimapa.lat, cacheMinimapa.lon, lat, lon) < 40) {
+    try {
+      return await createImageBitmap(cacheMinimapa.blob);
+    } catch {
+      cacheMinimapa = null;
+    }
+  }
+  const url = urlMinimapa(fuente, lat, lon, FOTOS.sello.minimapaMetros, 384);
   const espera = new Promise<null>((ok) => setTimeout(() => ok(null), FOTOS.sello.minimapaEsperaMs));
   const bajar = async (): Promise<ImageBitmap | null> => {
     try {
@@ -75,7 +91,9 @@ export async function cargarMinimapa(lat: number, lon: number, fuente: FuenteWms
         if (!r.ok || !(r.headers.get('content-type') ?? '').startsWith('image/')) return null;
         blob = await r.blob();
       }
-      return await createImageBitmap(blob);
+      const bmp = await createImageBitmap(blob);
+      cacheMinimapa = { lat, lon, t: Date.now(), blob };
+      return bmp;
     } catch {
       return null;
     }
