@@ -27,7 +27,7 @@ import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoMas, iconoMira, iconoPapelera } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
 import { crearHoja } from '@/ui/shared/superficies';
-import { procesarImagen, procesarLienzo } from '@/data/camara/imagen';
+import { procesarImagen, procesarLienzo, tiemposUltimaFoto } from '@/data/camara/imagen';
 import { cargarMinimapa } from '@/data/camara/sello';
 import { FOTOS } from '@/config';
 import { MAPAS_BASE } from '@/domain/capas/catalogo';
@@ -374,7 +374,7 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
       if (reg === r) fotosReg.push(f);
       // Diagnóstico temporal (se quitará): dónde se va el tiempo de cada foto.
       const s = (a: number, b: number) => ((b - a) / 1000).toFixed(1);
-      mostrarAviso(`Foto: disparo ${((tomada.disparoMs ?? 0) / 1000).toFixed(1)} s · sello ${s(t0, t1)} s · imagen ${s(t1, t2)} s · guardado ${s(t2, performance.now())} s · ${(blob.size / 1e6).toFixed(1)} MB${sello.minimapa ? '' : ' · sin minimapa'}`);
+      mostrarAviso(`Foto: disparo ${((tomada.disparoMs ?? 0) / 1000).toFixed(1)} s · sello ${s(t0, t1)} s · imagen ${s(t1, t2)} s (dibujar sello ${(tiemposUltimaFoto.selloMs / 1000).toFixed(1)} · codificar ${(tiemposUltimaFoto.codificarMs / 1000).toFixed(1)} ×${tiemposUltimaFoto.codificaciones}, ${tiemposUltimaFoto.ancho}×${tiemposUltimaFoto.alto}) · guardado ${s(t2, performance.now())} s · ${(blob.size / 1e6).toFixed(1)} MB${sello.minimapa ? '' : ' · sin minimapa'}`);
     } catch (e) {
       mostrarAviso(e instanceof Error ? e.message : 'No se pudo guardar la foto.', 'error');
     } finally {

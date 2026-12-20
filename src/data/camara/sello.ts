@@ -192,10 +192,12 @@ export function dibujarSello(ctx: CanvasRenderingContext2D, w: number, h: number
     ctx.font = `700 ${Math.round(lado * 0.13)}px system-ui, sans-serif`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.shadowColor = 'rgba(0,0,0,0.8)';
-    ctx.shadowBlur = lado * 0.03;
+    // Sin sombra difuminada (`shadowBlur`): en el lienzo del WebView de Android es muy lenta. Un trazo oscuro da el mismo contraste.
+    ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+    ctx.lineWidth = Math.max(2, lado * 0.025);
+    ctx.lineJoin = 'round';
+    ctx.strokeText('N', x + lado * 0.06, y + lado * 0.04);
     ctx.fillText('N', x + lado * 0.06, y + lado * 0.04);
-    ctx.shadowBlur = 0;
   }
 
   const lineas = lineasDelSello(datos);
@@ -205,8 +207,6 @@ export function dibujarSello(ctx: CanvasRenderingContext2D, w: number, h: number
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    ctx.shadowColor = 'rgba(0,0,0,0.8)';
-    ctx.shadowBlur = fuente * 0.2;
     const paso = alto / lineas.length;
     lineas.forEach((t, i) => {
       ctx.font = `${i === 0 ? 700 : 500} ${Math.round(fuente)}px system-ui, sans-serif`;
