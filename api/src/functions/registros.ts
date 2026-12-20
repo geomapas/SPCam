@@ -92,7 +92,7 @@ app.http('registrosFoto', {
   methods: ['GET'],
   authLevel: 'anonymous',
   route: 'registros/{id}/fotos/{idFoto}',
-  handler: protegida('ver_fotos', async (p, _c, u) => {
+  handler: protegida('ver_detalle_ficha', async (p, _c, u) => {
     const id = p.params['id']?.toLowerCase();
     const idFoto = p.params['idFoto']?.toLowerCase();
     if (!esUuid(id) || !esUuid(idFoto)) return fallo(400, 'peticion_no_valida');
