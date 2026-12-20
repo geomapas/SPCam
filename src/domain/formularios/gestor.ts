@@ -183,9 +183,14 @@ export class GestorFormularios {
     blob: Blob,
     toma: { lat: number | null; lon: number | null; azimut: number | null; fecha: number } | null = null,
   ): Promise<FotoLocal> {
-    const previas = await this.almacen.listarFotos(r.id);
-    if (previas.length >= FOTOS.maxPorRegistro) throw new Error(`Máximo ${FOTOS.maxPorRegistro} fotos por ficha.`);
-    if (previas.reduce((n, f) => n + f.blob.size, 0) + blob.size > FOTOS.maxBytesFicha) {
+    // Leer todas las fotos de la ficha (con sus imágenes) en cada disparo se hacía cada vez más lento: se cuenta una vez y se va sumando.
+    let res = this.resumenFotos.get(r.id);
+    if (!res) {
+      const previas = await this.almacen.listarFotos(r.id);
+      res = { n: previas.length, bytes: previas.reduce((n, f) => n + f.blob.size, 0) };
+    }
+    if (res.n >= FOTOS.maxPorRegistro) throw new Error(`Máximo ${FOTOS.maxPorRegistro} fotos por ficha.`);
+    if (res.bytes + blob.size > FOTOS.maxBytesFicha) {
       throw new Error('Las fotos de esta ficha pesan demasiado para enviarlas juntas. Quita alguna.');
     }
     const f: FotoLocal = {
@@ -200,10 +205,15 @@ export class GestorFormularios {
       blob,
     };
     await this.almacen.guardarFoto(f);
+    this.resumenFotos.set(r.id, { n: res.n + 1, bytes: res.bytes + blob.size });
     return f;
   }
 
+  /** Nº de fotos y bytes por ficha, para no releerlas todas al hacer una nueva. Se vacía al quitar fotos. */
+  private readonly resumenFotos = new Map<string, { n: number; bytes: number }>();
+
   quitarFotos(ids: string[]): Promise<void> {
+    this.resumenFotos.clear();
     return ids.length > 0 ? this.almacen.borrarFotos(ids) : Promise.resolve();
   }
 

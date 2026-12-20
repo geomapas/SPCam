@@ -6,6 +6,8 @@ export interface FotoTomada {
   imagen: Blob;
   /** Rumbo de la cámara en el momento del disparo; null si no se pudo medir (cámara del sistema, sin sensor). */
   azimut: number | null;
+  /** Milisegundos que tardó el disparo (diagnóstico temporal). */
+  disparoMs?: number;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto?: string): HTMLElementTagNameMap[K] {
@@ -115,8 +117,9 @@ export function abrirCamara(): Promise<FotoTomada | null> {
       if (!flujo) return;
       const azimut = brujula.rumbo(); // se lee en el instante del disparo
       disparador.disabled = true;
+      const ini = performance.now();
       void capturar(video).then(
-        (imagen) => terminar({ imagen, azimut }),
+        (imagen) => terminar({ imagen, azimut, disparoMs: performance.now() - ini }),
         () => {
           disparador.disabled = false;
           alternativa('No se pudo hacer la foto con la cámara de la app.');

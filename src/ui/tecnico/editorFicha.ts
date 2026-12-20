@@ -323,7 +323,8 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
       // primero al GPS (hasta 2,5 s) y luego a la red (hasta 3 s), y la foto tardaba 5-6 s en estar lista.
       const conControl = r.lat !== null && r.lon !== null;
       const mapaYa = quiereMapa && conControl ? cargarMinimapa(r.lat!, r.lon!, fuente) : null;
-      if (puede('ver_mi_ubicacion')) {
+      // Si la ficha ya tiene su punto (se toma al crearla), no se espera al GPS: las fotos se sellan con ese punto.
+      if (!conControl && puede('ver_mi_ubicacion')) {
         const p = await Promise.race([miUbicacion().catch(() => null), new Promise<null>((ok) => setTimeout(() => ok(null), 1500))]);
         if (p) {
           lat = p.lat;
@@ -352,12 +353,14 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
       return;
     }
     const fecha = new Date();
+    const t0 = performance.now();
     const clave = claveFoto(codigo, filaUid);
     cambiarProceso(clave, 1);
     pintar(); // la celda «Procesando…» sale ya, sin esperar al sello
     let minimapa: ImageBitmap | null = null;
     try {
       const sello = await previo;
+      const t1 = performance.now();
       minimapa = sello.minimapa;
       const { lat, lon } = sello;
       const cuadricula = r.valores['cuadricula'];
@@ -365,8 +368,12 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
         datos: { idControl: idControl(r), cuadricula: typeof cuadricula === 'string' && cuadricula ? cuadricula : null, fecha, lat, lon, azimut: tomada.azimut },
         minimapa,
       });
+      const t2 = performance.now();
       const f = await gestor.anadirFoto(r, codigo, filaUid, blob, { lat, lon, azimut: tomada.azimut, fecha: fecha.getTime() });
       if (reg === r) fotosReg.push(f);
+      // Diagnóstico temporal (se quitará): dónde se va el tiempo de cada foto.
+      const s = (a: number, b: number) => ((b - a) / 1000).toFixed(1);
+      mostrarAviso(`Foto: disparo ${((tomada.disparoMs ?? 0) / 1000).toFixed(1)} s · sello ${s(t0, t1)} s · imagen ${s(t1, t2)} s · guardado ${s(t2, performance.now())} s · ${(blob.size / 1e6).toFixed(1)} MB${sello.minimapa ? '' : ' · sin minimapa'}`);
     } catch (e) {
       mostrarAviso(e instanceof Error ? e.message : 'No se pudo guardar la foto.', 'error');
     } finally {
@@ -719,6 +726,11 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
       // Umbrales de alerta al día (la primera vez, o si al arrancar no había sesión): si cambian, se repinta para mostrar/colorear la densidad.
       void cargarUmbrales().then(() => (reg === registro ? pintar() : undefined));
       hoja.abrir();
+      // El fondo del minimapa del sello se baja ya, al abrir la ficha: así, al hacer la primera foto, ya está listo.
+      const fuenteMini = MAPAS_BASE.find((m) => m.id === 'pnoa')?.minimapa;
+      if (!opts.web && FOTOS.sello.activo && FOTOS.sello.minimapa && fuenteMini && registro.lat !== null && registro.lon !== null) {
+        void cargarMinimapa(registro.lat, registro.lon, fuenteMini).then((b) => b?.close());
+      }
       void gestor.listarFotos(registro.id).then((l) => {
         if (reg === registro) {
           fotosReg = l;
