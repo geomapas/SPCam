@@ -20,14 +20,14 @@ async function cuerpoJson(p: HttpRequest, max: number): Promise<unknown | undefi
 
 /**
  * PUT /api/tracks/{id} — sube un track cerrado: `{nombre, inicio, fin, distancia_m, gpx}`. Idempotente por UUID. Exige «grabar_recorridos».
- * DELETE /api/tracks/{id} — borra un track (borrado lógico): el gestor cualquiera; otro usuario, solo los suyos. Exige «ver_pestana_mapa».
+ * DELETE /api/tracks/{id} — borra un track (borrado lógico): el gestor cualquiera; otro usuario, solo los suyos. Exige «eliminar_recorridos».
  */
 app.http('tracksGuardar', {
   methods: ['PUT', 'DELETE'],
   authLevel: 'anonymous',
   route: 'tracks/{id}',
   handler: async (peticion, contexto) =>
-    protegida(peticion.method === 'DELETE' ? 'ver_pestana_mapa' : 'grabar_recorridos', async (p, c, u) => {
+    protegida(peticion.method === 'DELETE' ? 'eliminar_recorridos' : 'grabar_recorridos', async (p, c, u) => {
       const id = p.params['id']?.toLowerCase();
       if (!esUuid(id)) return fallo(400, 'peticion_no_valida');
       if (p.method === 'DELETE') {
@@ -46,7 +46,7 @@ app.http('tracksListar', {
   methods: ['GET'],
   authLevel: 'anonymous',
   route: 'tracks',
-  handler: protegida('ver_pestana_mapa', async (_p, _c, u) => ({ status: 200, headers: SIN_CACHE, jsonBody: await listarTracks(u) })),
+  handler: protegida('ver_recorridos_guardados', async (_p, _c, u) => ({ status: 200, headers: SIN_CACHE, jsonBody: await listarTracks(u) })),
 });
 
 /** GET /api/tracks/{id}/gpx — el GPX de un track. */
@@ -54,7 +54,7 @@ app.http('tracksGpx', {
   methods: ['GET'],
   authLevel: 'anonymous',
   route: 'tracks/{id}/gpx',
-  handler: protegida('ver_pestana_mapa', async (p, _c, u) => {
+  handler: protegida('ver_recorridos_guardados', async (p, _c, u) => {
     const id = p.params['id']?.toLowerCase();
     if (!esUuid(id)) return fallo(400, 'peticion_no_valida');
     const datos = await gpxDeTrack(u, id);
@@ -80,7 +80,7 @@ app.http('posicionesListar', {
   methods: ['GET'],
   authLevel: 'anonymous',
   route: 'posiciones',
-  handler: protegida('ver_pestana_mapa', async (_p, _c, u) => {
+  handler: protegida('ver_posiciones_otros', async (_p, _c, u) => {
     const lista = await listarPosiciones(u);
     return lista ? { status: 200, headers: SIN_CACHE, jsonBody: { posiciones: lista } } : fallo(403, 'prohibido');
   }),

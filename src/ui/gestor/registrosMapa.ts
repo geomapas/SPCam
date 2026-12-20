@@ -1,3 +1,4 @@
+import { puede } from '@/domain/permisos';
 import L from 'leaflet';
 import { detalleRegistro, lecturaDisponible, listarRegistros, type DetalleNube, type OpcionesFiltro, type ResumenRegistro } from '@/data/api/lecturaApi';
 import { describirRespuestas, etiquetaRegistro } from '@/domain/formularios/detalle';
@@ -178,7 +179,7 @@ export function montarRegistrosMapa(opts: {
       const d = await detalleRegistro(id);
       if (mia !== numeroPeticion || !seleccion) return;
       seleccion.detalle = d;
-      seleccion.vista = crearFichaDetalle(d, { alVolver: volver, alVerArea: resaltarArea, alEditar: () => window.dispatchEvent(new CustomEvent('spcam:editar-registro', { detail: id })), alHistorial: () => void abrirHistorial(id, { alCambiar: () => window.dispatchEvent(new CustomEvent('spcam:registros-cambiados')) }) });
+      seleccion.vista = crearFichaDetalle(d, { alVolver: volver, alVerArea: resaltarArea, alEditar: puede('editar_fichas_ajenas') ? () => window.dispatchEvent(new CustomEvent('spcam:editar-registro', { detail: id })) : undefined, alHistorial: puede('ver_historial_ficha') ? () => void abrirHistorial(id, { alCambiar: () => window.dispatchEvent(new CustomEvent('spcam:registros-cambiados')) }) : undefined });
       pintarAreas(d);
       if (d.registro.lat !== null && !areas.getLayers().some((l) => l instanceof L.Polygon)) centrar(d.registro);
     } catch (e) {

@@ -1,3 +1,4 @@
+import { puede } from '@/domain/permisos';
 import { apiLlamar } from './cliente';
 
 /**
@@ -65,6 +66,7 @@ export function suscribirAlertas(fn: () => void): () => void {
 }
 
 export async function refrescarAlertas(): Promise<void> {
+  if (!puede('ver_alertas')) return; // sin permiso no se pregunta al servidor
   try {
     const r = await apiLlamar<{ alertas: AlertaNube[] }>('GET', '/alertas', undefined, 20_000);
     lista = r.alertas;

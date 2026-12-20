@@ -15,6 +15,9 @@ interface FilaUsuario {
   es_superusuario: boolean;
 }
 
+/** ¿Tiene este permiso concedido? (el servidor lo comprueba siempre; ocultar botones no basta). */
+export const tiene = (u: UsuarioActual, permiso: string): boolean => u.permisos.includes(permiso);
+
 /** Busca al usuario activo cuyo correo coincide con alguno de los que lleva el token, con sus permisos concedidos. */
 export async function buscarUsuario(candidatos: string[]): Promise<UsuarioActual | null> {
   const parametros: Record<string, string> = {};
@@ -34,11 +37,15 @@ export async function buscarUsuario(candidatos: string[]): Promise<UsuarioActual
     `SELECT permiso_codigo FROM dbo.rol_permisos WHERE rol_codigo = @rol AND concedido = 1 ORDER BY permiso_codigo`,
     { rol: u.rol_codigo },
   );
+  // El superusuario siempre tiene TODOS los permisos (se asigna por SQL, no desde la web).
+  const todos = u.es_superusuario
+    ? await consultar<{ permiso_codigo: string }>(`SELECT permiso_codigo FROM dbo.permisos ORDER BY permiso_codigo`, {})
+    : permisos;
   return {
     email: u.email,
     nombre: u.nombre,
     rol: u.rol_codigo,
     esSuperusuario: Boolean(u.es_superusuario),
-    permisos: permisos.map((p) => p.permiso_codigo),
+    permisos: todos.map((p) => p.permiso_codigo),
   };
 }

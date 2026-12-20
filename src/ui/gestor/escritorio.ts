@@ -1,5 +1,6 @@
 import logoSPCam from '@/assets/logo-spcam.png';
-import { puede, type Permiso } from '@/domain/permisos';
+import { puede, puedeAlguno, type Permiso } from '@/domain/permisos';
+import { hayHerramientas } from '@/ui/shared/panelHerramientas';
 import { iconoAjustes, iconoBaseDatos, iconoCapas, iconoFicha, iconoGestion, iconoMapaPlegado, iconoUsuario, iconoUsuarios } from '@/ui/shared/iconos';
 import { montarCampana } from './campanaAlertas';
 import { crearModuloPaneles, type ModuloPaneles } from './botonesBarra';
@@ -15,13 +16,14 @@ interface DefPestana {
   id: Pestana;
   rotulo: string;
   icono: string;
-  permiso: Permiso;
+  /** Basta con tener uno de estos permisos */
+  permiso: Permiso[];
 }
 
 const PESTANAS: DefPestana[] = [
-  { id: 'datos', rotulo: 'Datos', icono: iconoBaseDatos(16), permiso: 'ver_pestana_datos' },
-  { id: 'mapa', rotulo: 'Mapa', icono: iconoMapaPlegado(16), permiso: 'ver_pestana_mapa' },
-  { id: 'gestion', rotulo: 'Gestión', icono: iconoGestion(16), permiso: 'ver_pestana_gestion' },
+  { id: 'datos', rotulo: 'Datos', icono: iconoBaseDatos(16), permiso: ['ver_pestana_datos'] },
+  { id: 'mapa', rotulo: 'Mapa', icono: iconoMapaPlegado(16), permiso: ['ver_pestana_mapa'] },
+  { id: 'gestion', rotulo: 'Gestión', icono: iconoGestion(16), permiso: ['ver_pestana_gestion'] },
 ];
 
 export interface Escritorio {
@@ -96,7 +98,7 @@ export function montarEscritorio(): Escritorio {
 
   // Módulos de la barra (solo visibles en la pestaña Mapa) y paneles laterales acoplados
   const herramientas = crearModuloHerramientas();
-  herramientas.elemento.hidden = !puede('usar_herramientas');
+  herramientas.elemento.hidden = !hayHerramientas();
   const paneles = crearModuloPaneles();
   const grupo = barra.querySelector<HTMLElement>('.g-grupo')!;
   const separador = grupo.querySelector<HTMLElement>('.g-sep')!;
@@ -118,7 +120,7 @@ export function montarEscritorio(): Escritorio {
     gestion: [vistaGestion],
   };
 
-  const disponibles = PESTANAS.filter((p) => puede(p.permiso));
+  const disponibles = PESTANAS.filter((p) => puedeAlguno(...p.permiso));
   const tabs = barra.querySelector<HTMLElement>('.g-tabs')!;
   const botones = new Map<Pestana, HTMLButtonElement>();
   const salidasDelMapa: Array<() => void> = [];
@@ -153,9 +155,11 @@ export function montarEscritorio(): Escritorio {
   }
 
   // Campana de alertas (a la izquierda del engranaje): tocar una lleva al control en el mapa y abre su ficha
-  montarCampana(barra.querySelector<HTMLElement>('#g-anclaje-alertas')!, (id) =>
-    window.dispatchEvent(new CustomEvent('spcam:abrir-registro', { detail: id })),
-  );
+  if (puede('ver_alertas')) {
+    montarCampana(barra.querySelector<HTMLElement>('#g-anclaje-alertas')!, (id) =>
+      window.dispatchEvent(new CustomEvent('spcam:abrir-registro', { detail: id })),
+    );
+  }
 
   const deHash = location.hash.slice(1) as Pestana;
   // Arranca en el mapa salvo que la dirección pida otra sección (o no haya permiso para el mapa)

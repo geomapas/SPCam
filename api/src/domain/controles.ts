@@ -1,6 +1,6 @@
 import { consultar, TextoLargo } from '../data/sql';
 import { esUuid } from './registros';
-import type { UsuarioActual } from './usuarios';
+import { tiene, type UsuarioActual } from './usuarios';
 
 /**
  * Controles = polígonos de control (DATOS.md §6). Un control es un CONJUNTO DE PUNTOS UNIDOS: no se mide su área. Se guarda una fila en
@@ -17,7 +17,9 @@ export const MAX_PUNTOS = 500;
 const MAX_VERTICES = 500;
 const SUPERFICIE_POR_DEFECTO_M2 = 20; // la fija el código de la app; solo se usa si un punto no guardó su superficie
 
-const esGestor = (u: UsuarioActual): boolean => u.esSuperusuario || u.rol === 'gestor';
+/** Ve y edita los controles de todos, o solo los suyos. */
+const esGestor = (u: UsuarioActual): boolean => tiene(u, 'editar_fichas_ajenas');
+const veTodos = (u: UsuarioActual): boolean => tiene(u, 'ver_fichas_de_todos');
 
 // ───────────────────────── Validación de la entrada ─────────────────────────
 export interface EntradaControl {
@@ -226,7 +228,7 @@ interface FilaControl {
 
 /** Controles vigentes visibles para el usuario, con sus puntos y el resumen (densidad por especie incluida). */
 export async function listarControles(u: UsuarioActual): Promise<ControlLeido[]> {
-  const todos = esGestor(u);
+  const todos = veTodos(u);
   const parametros = { todos, email: u.email };
   const controles = await consultar<FilaControl>(
     `SELECT c.id_control, c.nombre, c.geometria, c.creado_por, us.nombre AS creado_por_nombre, c.creado_en

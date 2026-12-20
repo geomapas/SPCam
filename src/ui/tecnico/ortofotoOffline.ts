@@ -1,3 +1,4 @@
+import { puede } from '@/domain/permisos';
 import L from 'leaflet';
 import { OFFLINE } from '@/config';
 import { borrarZona, espacioDisponible, hayOffline, listarZonas } from '@/data/mapaOffline/almacen';
@@ -48,7 +49,7 @@ export function montarOrtofotoOffline(opts: {
   /** Cierra las demás herramientas del mapa (medir, unir puntos, Google Maps) antes de empezar. */
   detenerOtras: () => void;
 }): OrtofotoOffline | null {
-  if (!hayOffline()) return null;
+  if (!hayOffline() || !puede('descargar_mapa_offline')) return null;
   const { app } = opts;
   const mapa = app.map;
 

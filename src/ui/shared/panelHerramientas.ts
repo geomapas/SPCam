@@ -1,3 +1,4 @@
+import { puede, puedeAlguno } from '@/domain/permisos';
 import { mostrarAviso } from './aviso';
 import { hayNavegacion } from './herramientaNavegar';
 import { iconoControl, iconoInfo, iconoMira, iconoNavegar, iconoRegla } from './iconos';
@@ -16,6 +17,17 @@ const TAM_ICONO = 24;
 /**
  * Herramientas del mapa en el móvil (de momento «Medir», «Unir puntos» y, solo en Android, «Google Maps»). Para activar una, se pasa su `alPulsar` desde fuera.
  */
+/** Medir, Unir puntos y Consulta tienen cada una su permiso; Google Maps e Ir a XYZ están abiertas. */
+export function herramientaPermitida(id: string): boolean {
+  if (id === 'medir') return puede('usar_herramienta_medir');
+  if (id === 'control') return puede('fusionar_controles');
+  if (id === 'consulta') return puede('usar_herramienta_consulta');
+  return true;
+}
+
+/** ¿Hay alguna herramienta con permiso? (si no, no se muestra el botón de Herramientas) */
+export const hayHerramientas = (): boolean => puedeAlguno('usar_herramienta_medir', 'usar_herramienta_consulta', 'fusionar_controles');
+
 export function montarPanelHerramientas(opts: {
   boton: HTMLButtonElement;
   alPulsar?: Partial<Record<Herramienta['id'], () => void>>;
@@ -32,7 +44,7 @@ export function montarPanelHerramientas(opts: {
     { id: 'xyz', texto: 'Ir a XYZ', icono: iconoMira(TAM_ICONO), color: 'var(--ambar-vivo)' },
   ];
   const pop = crearPopover({ boton: opts.boton, zona: opts.anclado ? 'anclado' : 'dock', anclado: opts.anclado, alinear: opts.anclado ? 'inicio' : 'centro', etiqueta: 'Herramientas', contenido: rejilla, ancho: 'ancho-herramientas' });
-  for (const h of def.filter((x) => VISIBLES.includes(x.id) && (x.id !== 'navegar' || hayNavegacion()))) {
+  for (const h of def.filter((x) => VISIBLES.includes(x.id) && (x.id !== 'navegar' || hayNavegacion()) && herramientaPermitida(x.id))) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'herramienta';

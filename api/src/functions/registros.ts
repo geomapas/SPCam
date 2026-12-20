@@ -63,7 +63,7 @@ app.http('registrosListar', {
   methods: ['GET'],
   authLevel: 'anonymous',
   route: 'registros',
-  handler: protegida('ver_pestana_mapa', async (p, _c, u) => {
+  handler: protegida(['ver_fichas_propias', 'ver_fichas_de_todos'], async (p, _c, u) => {
     // ?desde=<fecha ISO>: solo los registros de esa fecha en adelante (sin él, todos)
     const desde = desdeComoFechaSql(p.query.get('desde'));
     if (desde === undefined) return fallo(400, 'desde_no_valido');
@@ -76,7 +76,7 @@ app.http('registrosDetalle', {
   methods: ['GET'],
   authLevel: 'anonymous',
   route: 'registros/{id}',
-  handler: protegida('ver_pestana_mapa', async (p, _c, u) => {
+  handler: protegida('ver_detalle_ficha', async (p, _c, u) => {
     const id = p.params['id']?.toLowerCase();
     if (!esUuid(id)) return fallo(400, 'peticion_no_valida');
     const d = await detalleRegistro(u, id);
@@ -92,7 +92,7 @@ app.http('registrosFoto', {
   methods: ['GET'],
   authLevel: 'anonymous',
   route: 'registros/{id}/fotos/{idFoto}',
-  handler: protegida('ver_pestana_mapa', async (p, _c, u) => {
+  handler: protegida('ver_fotos', async (p, _c, u) => {
     const id = p.params['id']?.toLowerCase();
     const idFoto = p.params['idFoto']?.toLowerCase();
     if (!esUuid(id) || !esUuid(idFoto)) return fallo(400, 'peticion_no_valida');
@@ -104,13 +104,13 @@ app.http('registrosFoto', {
 
 /**
  * DELETE /api/registros/{id} — borra un registro (borrado lógico). Lo hace el gestor o el técnico que lo creó.
- * Exige «rellenar_formularios». Idempotente: borrar uno ya borrado responde 204; uno que no existe (o es de otro), 404.
+ * Exige «eliminar_fichas». Idempotente: borrar uno ya borrado responde 204; uno que no existe (o es de otro), 404.
  */
 app.http('registrosBorrar', {
   methods: ['DELETE'],
   authLevel: 'anonymous',
   route: 'registros/{id}',
-  handler: protegida('rellenar_formularios', async (p, c, u) => {
+  handler: protegida('eliminar_fichas', async (p, c, u) => {
     const id = p.params['id']?.toLowerCase();
     if (!esUuid(id)) return fallo(400, 'peticion_no_valida');
     const r = await borrarRegistro(id, u, (m) => c.warn(m));
@@ -134,7 +134,7 @@ app.http('registrosEstado', {
   methods: ['POST'],
   authLevel: 'anonymous',
   route: 'registros/estado',
-  handler: protegida('ver_pestana_datos', async (p, c, u) => {
+  handler: protegida(['validar_fichas', 'reabrir_fichas'], async (p, c, u) => {
     const cuerpo = await cuerpoJson(p, 400_000);
     const o = cuerpo && typeof cuerpo === 'object' ? (cuerpo as Record<string, unknown>) : null;
     const ids = o?.['ids'];
@@ -152,7 +152,7 @@ app.http('registrosHistorial', {
   methods: ['GET'],
   authLevel: 'anonymous',
   route: 'registros/{id}/historial',
-  handler: protegida('ver_pestana_mapa', async (p, _c, u) => {
+  handler: protegida('ver_historial_ficha', async (p, _c, u) => {
     const id = p.params['id']?.toLowerCase();
     if (!esUuid(id)) return fallo(400, 'peticion_no_valida');
     const r = await historialRegistro(id, u);
@@ -166,7 +166,7 @@ app.http('registrosRestaurar', {
   methods: ['POST'],
   authLevel: 'anonymous',
   route: 'registros/{id}/restaurar',
-  handler: protegida('rellenar_formularios', async (p, c, u) => {
+  handler: protegida('restaurar_fichas', async (p, c, u) => {
     const id = p.params['id']?.toLowerCase();
     const cuerpo = await cuerpoJson(p, 10_000);
     const n = cuerpo && typeof cuerpo === 'object' ? (cuerpo as Record<string, unknown>)['n'] : undefined;

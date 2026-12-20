@@ -101,7 +101,7 @@ function tooltip(lineas: string[]): HTMLElement {
 
 /** Las dos capas de seguimiento, listas para ofrecerlas en «Capas temáticas» (vacío si el usuario no tiene permiso para el mapa). */
 export function crearCapasSeguimiento(opts: { app: MapaApp }): CapaExtra[] {
-  if (!puede('ver_pestana_mapa')) return [];
+  if (!puede('ver_recorridos_guardados') && !puede('ver_posiciones_otros')) return [];
   const mapa = opts.app.map;
 
   // Cada capa dibuja sus filas en su propio contenedor; el panel de capas lo coloca en «Capas temáticas» y lo oculta si se quita de la lista
@@ -152,7 +152,7 @@ export function crearCapasSeguimiento(opts: { app: MapaApp }): CapaExtra[] {
     notaT.hidden = !v;
     derT.classList.toggle('seg-activa', v);
   });
-  derT.append(btnFiltros, btnRecargarT, btnDescargarT, swT);
+  derT.append(btnFiltros, btnRecargarT, ...(puede('exportar_recorridos') ? [btnDescargarT] : []), swT);
   filaT.append(izqT, derT);
   contT.append(filaT, barraT, notaT);
 
@@ -245,7 +245,7 @@ export function crearCapasSeguimiento(opts: { app: MapaApp }): CapaExtra[] {
   }
 
   // ───────────────────────── Eliminar un recorrido desde el mapa (solo web del gestor) ─────────────────────────
-  const puedeEliminar = puede('ver_pestana_gestion');
+  const puedeEliminar = puede('eliminar_recorridos');
 
   /** Al pulsar un recorrido: sus datos y «Eliminar recorrido», con confirmación en el mismo popup. */
   function abrirPopupTrack(t: TrackNube, pos: L.LatLng): void {
@@ -496,8 +496,8 @@ export function crearCapasSeguimiento(opts: { app: MapaApp }): CapaExtra[] {
     sw.checked = false;
     sw.dispatchEvent(new Event('change'));
   };
-  return [
-    { id: 'seguimiento.recorridos', nombre: 'Recorridos de técnicos', color: PALETA[0]!, fila: contT, apagar: () => apagar(swT.input) },
-    { id: 'seguimiento.posiciones', nombre: 'Posición de técnicos', color: verde, fila: contP, apagar: () => apagar(swP.input) },
-  ];
+  const capas: CapaExtra[] = [];
+  if (puede('ver_recorridos_guardados')) capas.push({ id: 'seguimiento.recorridos', nombre: 'Recorridos de técnicos', color: PALETA[0]!, fila: contT, apagar: () => apagar(swT.input) });
+  if (puede('ver_posiciones_otros')) capas.push({ id: 'seguimiento.posiciones', nombre: 'Posición de técnicos', color: verde, fila: contP, apagar: () => apagar(swP.input) });
+  return capas;
 }

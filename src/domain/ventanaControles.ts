@@ -1,3 +1,4 @@
+import { puede } from './permisos';
 /**
  * Cuántos controles (puntos de prospección) se pintan al abrir la app y si la capa «Controles / Prospecciones» está encendida.
  * Sirve para web y móvil. Por defecto, los de los últimos 7 días; 0 = todos. Se guarda en el dispositivo (localStorage: lectura
@@ -30,11 +31,14 @@ const avisar = (): void => void window.dispatchEvent(new CustomEvent(EVENTO_VENT
 /** Memoria por si el almacenamiento no deja escribir (vale hasta cerrar la app). */
 let enMemoria: { dias?: number; visible?: boolean } = {};
 
+/** Sin el permiso «ver_ventana_completa_fechas» la ventana no puede pasar de los días por defecto (el servidor también lo limita). */
+const limitada = (d: number): number => (puede('ver_ventana_completa_fechas') || (d > 0 && d <= DIAS_POR_DEFECTO) ? d : DIAS_POR_DEFECTO);
+
 export function ventanaDias(): number {
-  if (enMemoria.dias !== undefined) return enMemoria.dias;
+  if (enMemoria.dias !== undefined) return limitada(enMemoria.dias);
   const v = leer(CLAVE_DIAS);
   const n = v === null ? NaN : Number(v);
-  return Number.isInteger(n) && n >= 0 && n <= 3650 ? n : DIAS_POR_DEFECTO;
+  return limitada(Number.isInteger(n) && n >= 0 && n <= 3650 ? n : DIAS_POR_DEFECTO);
 }
 export function fijarVentanaDias(dias: number): void {
   if (!Number.isInteger(dias) || dias < 0 || dias > 3650) return;

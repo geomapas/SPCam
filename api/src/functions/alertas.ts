@@ -4,7 +4,6 @@ import {
   borrarRegla,
   descartarAlerta,
   descartarTodas,
-  esGestor,
   guardarDestinatario,
   guardarRegla,
   leerConfig,
@@ -33,7 +32,7 @@ app.http('alertasMias', {
   methods: ['GET', 'DELETE'],
   authLevel: 'anonymous',
   route: 'alertas',
-  handler: protegida(null, async (p, _c, u) => {
+  handler: protegida('ver_alertas', async (p, _c, u) => {
     if (p.method === 'DELETE') return { status: 200, headers: SIN_CACHE, jsonBody: { descartadas: await descartarTodas(u) } };
     return { status: 200, headers: SIN_CACHE, jsonBody: { alertas: await listarAlertas(u) } };
   }),
@@ -44,7 +43,7 @@ app.http('alertasDescartar', {
   methods: ['DELETE'],
   authLevel: 'anonymous',
   route: 'alertas/{id}',
-  handler: protegida(null, async (p, _c, u) => {
+  handler: protegida('ver_alertas', async (p, _c, u) => {
     const id = p.params['id']?.toLowerCase();
     if (!esUuid(id)) return fallo(400, 'peticion_no_valida');
     await descartarAlerta(u, id);
@@ -60,21 +59,20 @@ app.http('alertasUmbrales', {
   handler: protegida(null, async () => ({ status: 200, headers: SIN_CACHE, jsonBody: { umbrales: await listarUmbrales() } })),
 });
 
-/** GET /api/alertas-config — reglas, destinatarios posibles y campos numéricos de cada formulario (solo gestor). */
+/** GET /api/alertas-config — reglas, destinatarios posibles y campos numéricos de cada formulario (exige «gestionar_alertas»). */
 app.http('alertasConfig', {
   methods: ['GET'],
   authLevel: 'anonymous',
   route: 'alertas-config',
-  handler: protegida(null, async (_p, _c, u) => (esGestor(u) ? { status: 200, headers: SIN_CACHE, jsonBody: await leerConfig() } : fallo(403, 'prohibido'))),
+  handler: protegida('gestionar_alertas', async () => ({ status: 200, headers: SIN_CACHE, jsonBody: await leerConfig() })),
 });
 
-/** PUT /api/alertas-reglas — crea (sin id_regla) o actualiza una regla. DELETE /api/alertas-reglas?id=N la borra. Solo gestor. */
+/** PUT /api/alertas-reglas — crea (sin id_regla) o actualiza una regla. DELETE /api/alertas-reglas?id=N la borra. Exige «gestionar_alertas». */
 app.http('alertasReglas', {
   methods: ['PUT', 'DELETE'],
   authLevel: 'anonymous',
   route: 'alertas-reglas',
-  handler: protegida(null, async (p, _c, u) => {
-    if (!esGestor(u)) return fallo(403, 'prohibido');
+  handler: protegida('gestionar_alertas', async (p) => {
     if (p.method === 'DELETE') {
       const id = Number(p.query.get('id'));
       if (!Number.isInteger(id) || id < 1) return fallo(400, 'peticion_no_valida');
@@ -88,13 +86,12 @@ app.http('alertasReglas', {
   }),
 });
 
-/** PUT /api/alertas-destinatarios — { email, activo, por_correo, por_push }. Solo gestor. */
+/** PUT /api/alertas-destinatarios — { email, activo, por_correo, por_push }. Exige «gestionar_alertas». */
 app.http('alertasDestinatarios', {
   methods: ['PUT'],
   authLevel: 'anonymous',
   route: 'alertas-destinatarios',
-  handler: protegida(null, async (p, _c, u) => {
-    if (!esGestor(u)) return fallo(403, 'prohibido');
+  handler: protegida('gestionar_alertas', async (p) => {
     const e = leerEntradaDestinatario(await cuerpoJson(p));
     if (!e) return fallo(400, 'peticion_no_valida');
     const r = await guardarDestinatario(e);

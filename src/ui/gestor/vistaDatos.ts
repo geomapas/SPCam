@@ -1,3 +1,4 @@
+import { puede } from '@/domain/permisos';
 import { borrarRegistroNube, cambiarEstadoRegistros, detalleRegistro, lecturaDisponible, listarRegistros, type ResumenRegistro } from '@/data/api/lecturaApi';
 import { describirRespuestas, especiesObservadas, etiquetaRegistro, type FilaEspecie } from '@/domain/formularios/detalle';
 import { mostrarAviso } from '@/ui/shared/aviso';
@@ -406,7 +407,10 @@ export function montarVistaDatos(): HTMLElement {
       if (l.length === 0) mostrarAviso('No hay nada que exportar con estos filtros.');
       else exportarShp(l);
     });
-    acciones.append(contador, act, validar, exp, expShp);
+    acciones.append(contador, act);
+    if (puede('validar_fichas')) acciones.append(validar);
+    if (puede('exportar_datos_csv')) acciones.append(exp);
+    if (puede('exportar_datos_shp')) acciones.append(expShp);
     tarjeta.append(acciones);
 
     const envoltorio = el('div', 'datos-tabla-marco');
@@ -477,10 +481,12 @@ export function montarVistaDatos(): HTMLElement {
         const nombre = etiquetaRegistro(r);
         ac.append(
           botonIcono('Abrir en el mapa', iconoMira(16), () => window.dispatchEvent(new CustomEvent('spcam:abrir-registro', { detail: r.id }))),
-          botonIcono('Editar', iconoLapiz(16), () => window.dispatchEvent(new CustomEvent('spcam:editar-registro', { detail: r.id }))),
+          puede('editar_fichas_ajenas') ? botonIcono('Editar', iconoLapiz(16), () => window.dispatchEvent(new CustomEvent('spcam:editar-registro', { detail: r.id }))) : el('span'),
           r.estado === 'COMPLETO'
-            ? botonIcono('Validar', iconoCheck(16), () => validarLista([r]))
-            : r.estado === 'VALIDADO'
+            ? puede('validar_fichas')
+              ? botonIcono('Validar', iconoCheck(16), () => validarLista([r]))
+              : el('span')
+            : r.estado === 'VALIDADO' && puede('reabrir_fichas')
               ? botonIcono('Reabrir (volver a Completa)', iconoSync(16), () =>
                   confirmar('¿Reabrir esta ficha?', `${nombre} volverá a estado Completa.`, 'Reabrir', 'acento', async () => {
                     await cambiarEstadoRegistros([r.id], 'COMPLETO');
@@ -488,7 +494,9 @@ export function montarVistaDatos(): HTMLElement {
                     await cambiado();
                   }))
               : el('span'),
-          botonIcono('Borrar', iconoPapelera(16), () =>
+          !puede('eliminar_fichas')
+            ? el('span')
+            : botonIcono('Borrar', iconoPapelera(16), () =>
             confirmar('¿Borrar este control?', `${nombre} dejará de verse en la web y en el mapa. No se puede deshacer desde aquí.`, 'Borrar', 'coral', async () => {
               await borrarRegistroNube(r.id);
               mostrarAviso('Control borrado.');
@@ -547,7 +555,7 @@ export function montarVistaDatos(): HTMLElement {
       a.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 5000);
     });
-    cab.append(exp);
+    if (puede('exportar_datos_csv')) cab.append(exp);
     caja.append(cab, el('p', 'nota', 'Un polígono es un conjunto de puntos unidos. Densidad de una especie = individuos de la especie / superficie de los puntos donde aparece; la suma de las densidades por especie puede superar la total.'));
 
     const marco = el('div', 'datos-tabla-marco');

@@ -159,7 +159,7 @@ export function montarMedicion(opts: {
   }
 
   function iniciar(m: ModoMedicion = 'area'): void {
-    if (!puede('usar_herramientas')) return;
+    if (!puede('usar_herramienta_medir')) return;
     if (!activa) {
       activa = true;
       puntos = [];

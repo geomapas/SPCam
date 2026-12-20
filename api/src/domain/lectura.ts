@@ -1,13 +1,24 @@
 import { leerBlob } from '../data/blobs';
 import { consultar } from '../data/sql';
 import { esUuid } from './registros';
-import type { UsuarioActual } from './usuarios';
+import { tiene, type UsuarioActual } from './usuarios';
 
 /**
  * Lectura de registros para la web del gestor. El gestor (y el superusuario) ven todos; cualquier otro usuario solo los suyos.
  * Un registro que el usuario no puede ver responde igual que uno que no existe (404), para no revelar que existe.
  */
-const esGestor = (u: UsuarioActual): boolean => u.esSuperusuario || u.rol === 'gestor';
+/** Qué registros ve: los de todos, o solo los suyos (si no tiene ninguno de los dos permisos, no ve ninguno). */
+const alcance = (u: UsuarioActual): { todos: boolean; email: string } => ({
+  todos: tiene(u, 'ver_fichas_de_todos'),
+  email: tiene(u, 'ver_fichas_propias') ? u.email : '\u0000',
+});
+
+/** Sin el permiso de ventana completa, nunca se devuelve nada anterior a los últimos 7 días. */
+export function limitarDesde(u: UsuarioActual, desde: string | null): string | null {
+  if (tiene(u, 'ver_ventana_completa_fechas')) return desde;
+  const limite = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, -1);
+  return desde && desde > limite ? desde : limite;
+}
 const MAX_LISTA = 5000;
 const iso = (d: Date | string | null): string | null => (d ? new Date(d).toISOString() : null);
 
@@ -79,7 +90,7 @@ async function filasPorRegistro(u: UsuarioActual, desde: string | null): Promise
       WHERE x.eliminado_en IS NULL AND r.eliminado_en IS NULL AND (@todos = 1 OR r.tecnico_email = @email)
         AND (@desde IS NULL OR r.fecha_hora >= CAST(@desde AS datetime2(3)))
         AND (x.pregunta IN (N'especie', N'estadio', N'densidad_fila_ind_m2') OR x.pregunta LIKE N'especies[_]%')`,
-    { todos: esGestor(u), email: u.email, desde },
+    { ...alcance(u), desde },
   );
   interface Parcial {
     clave?: string;
@@ -162,7 +173,8 @@ export function desdeComoFechaSql(v: string | null | undefined): string | null |
 }
 
 /** Registros visibles (sin los eliminados), los más recientes primero, hasta MAX_LISTA (y, si se indica, desde esa fecha). */
-export async function listarRegistros(u: UsuarioActual, desde: string | null = null): Promise<{ registros: ResumenRegistro[]; truncado: boolean; opciones: OpcionesFiltro }> {
+export async function listarRegistros(u: UsuarioActual, desdePedido: string | null = null): Promise<{ registros: ResumenRegistro[]; truncado: boolean; opciones: OpcionesFiltro }> {
+  const desde = limitarDesde(u, desdePedido);
   const [filasEspecies, opciones] = await Promise.all([filasPorRegistro(u, desde), opcionesDeFiltro()]);
   const filas = await consultar<FilaResumen>(
     `SELECT TOP (${MAX_LISTA + 1}) r.id_registro, r.id_formulario, r.version, r.nombre_punto, r.tecnico_email, r.fecha_hora,
@@ -178,7 +190,7 @@ export async function listarRegistros(u: UsuarioActual, desde: string | null = n
       WHERE r.eliminado_en IS NULL AND (@todos = 1 OR r.tecnico_email = @email)
         AND (@desde IS NULL OR r.fecha_hora >= CAST(@desde AS datetime2(3)))
       ORDER BY r.fecha_hora DESC`,
-    { todos: esGestor(u), email: u.email, desde },
+    { ...alcance(u), desde },
   );
   const truncado = filas.length > MAX_LISTA;
   return {
@@ -257,7 +269,7 @@ async function cabecera(u: UsuarioActual, id: string): Promise<FilaCabecera | nu
        LEFT JOIN dbo.usuarios un ON un.email = r.tecnico_email
        LEFT JOIN dbo.SPCMTVERSI v ON v.id_formulario = r.id_formulario AND v.version = r.version
       WHERE r.id_registro = @id AND r.eliminado_en IS NULL AND (@todos = 1 OR r.tecnico_email = @email)`,
-    { id, todos: esGestor(u), email: u.email },
+    { id, ...alcance(u) },
   );
   return filas[0] ?? null;
 }
@@ -315,7 +327,7 @@ export async function archivoDeFoto(u: UsuarioActual, idRegistro: string, idFoto
     // la ruta sale siempre de la base de datos (nunca del cliente) y la foto debe ser de ese registro
     // el gestor también ve las fotos quitadas después (las necesita el histórico)
     `SELECT ruta_almacenamiento FROM dbo.SPCMTFOTOS WHERE id_foto = @foto AND id_registro = @id AND (eliminado_en IS NULL OR @gestor = 1)`,
-    { foto: idFoto, id: idRegistro, gestor: esGestor(u) },
+    { foto: idFoto, id: idRegistro, gestor: tiene(u, 'ver_historial_ficha') },
   );
   const ruta = filas[0]?.ruta_almacenamiento;
   if (!ruta) return null;

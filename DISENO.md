@@ -211,3 +211,9 @@ Para que el mapa no se resienta cuando haya miles de puntos de todos los técnic
 - **Móvil**: sección `.alertas-seccion` al principio de la hoja de Fichas, solo si hay alertas (tinte coral suave); contador `.dock-cuenta` sobre el botón Fichas. Tocar una alerta lleva al punto (aro de 3 s); la X no borra la ficha.
 - **Campo en rojo**: un campo calculado que cumple una regla usa `.ficha-calc.en-alerta` (borde y texto coral) y `.ficha-alerta-aviso` debajo. Solo tokens (`--coral`, `--acento-sobre`).
 - **Gestión → Alertas**: filas de regla `.regla-fila` (nombre, formulario, campo, condición, umbral, activa) y tabla de destinatarios con casillas (`.casilla`), como «Formularios y técnicos».
+
+## Permisos por rol (Gestión → Permisos por rol)
+- Solo la ve el superusuario. Tabla `.datos-tabla` dentro de `.datos-tabla-marco`: una fila por función (nombre + descripción en `.nota`), una columna por rol (Técnico · Colaborador · Gestor) con casillas `.casilla` centradas.
+- Las funciones van agrupadas por sección (fila con botón `.btn-suave .btn-mini` que pliega/despliega). Buscador `.campo-texto` arriba. Los permisos «solo superusuario» muestran ese texto en vez de casilla.
+- Cada casilla se guarda al marcarla (se bloquea mientras guarda y se revierte con un aviso si falla). Solo tokens, sin animaciones.
+

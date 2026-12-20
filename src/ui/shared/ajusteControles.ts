@@ -1,3 +1,4 @@
+import { puede } from '@/domain/permisos';
 import { fijarControlesVisibles, controlesVisibles, EVENTO_VENTANA, fijarVentanaDias, OPCIONES_DIAS, textoDias, ventanaDias, DIAS_POR_DEFECTO } from '@/domain/ventanaControles';
 import type { CapaExtra } from './panelCapas';
 
@@ -18,7 +19,7 @@ export function crearFilaVentanaControles(): HTMLElement {
   fila.append(el('span', 'aj-titulo', 'Controles al abrir'));
   const selector = el('select', 'campo-texto');
   selector.setAttribute('aria-label', 'Controles que se pintan al abrir');
-  for (const d of OPCIONES_DIAS) {
+  for (const d of OPCIONES_DIAS.filter((x) => puede('ver_ventana_completa_fechas') || (x > 0 && x <= DIAS_POR_DEFECTO))) {
     const o = el('option', undefined, d === 0 ? textoDias(0) : `Últimos ${textoDias(d)}${d === DIAS_POR_DEFECTO ? ' (por defecto)' : ''}`);
     o.value = String(d);
     selector.append(o);

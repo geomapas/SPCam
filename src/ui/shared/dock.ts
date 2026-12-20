@@ -1,4 +1,5 @@
 import { puede } from '@/domain/permisos';
+import { hayHerramientas } from './panelHerramientas';
 import { iconoAjustes, iconoCapas, iconoFicha, iconoLlave, iconoMasNegrita } from './iconos';
 
 export interface Dock {
@@ -31,7 +32,7 @@ export function montarDock(): Dock {
   const botonHerramientas = nav.querySelector<HTMLButtonElement>('#dk-herramientas')!;
   const botonFichas = nav.querySelector<HTMLButtonElement>('#dk-fichas')!;
   botonControl.hidden = !puede('crear_controles');
-  botonHerramientas.hidden = !puede('usar_herramientas');
+  botonHerramientas.hidden = !hayHerramientas();
   botonFichas.hidden = !puede('rellenar_formularios');
   return {
     botonCapas: nav.querySelector<HTMLButtonElement>('#dk-capas')!,

@@ -1,3 +1,4 @@
+import { puede } from '@/domain/permisos';
 import { detalleRegistro, historialNube, restaurarNube, type DetalleNube } from '@/data/api/lecturaApi';
 import { detalleDesdeInstantanea, resumirCambios, TEXTO_ACCION, type EntradaHistorial } from '@/domain/formularios/historial';
 import { mostrarAviso } from '@/ui/shared/aviso';
@@ -67,7 +68,7 @@ export async function abrirHistorial(id: string, opts: { alCambiar(): void }): P
           contenido.append(vista.elemento);
         });
         botones.append(ver);
-        if (e.accion !== 'BORRADO') {
+        if (e.accion !== 'BORRADO' && puede('restaurar_fichas')) {
           const rest = el('button', 'btn btn-acento btn-mini', 'Restaurar esta versión');
           rest.type = 'button';
           rest.addEventListener('click', () => confirmarRestaurar(e));

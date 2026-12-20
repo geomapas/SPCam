@@ -2,14 +2,15 @@ import { leerBlob, subirBlob } from '../data/blobs';
 import { consultar } from '../data/sql';
 import { tabla } from '../data/tablas';
 import { esUuid } from './registros';
-import type { UsuarioActual } from './usuarios';
+import { tiene, type UsuarioActual } from './usuarios';
 
 /**
  * Seguimiento de técnicos: los tracks cerrados (GPX en Storage + metadatos en SQL) y la última posición de cada técnico
  * (Table Storage, una fila por técnico que se sobrescribe, para no mantener despierta la base de datos).
  * Un técnico solo toca lo suyo; el gestor lo ve todo.
  */
-const esGestor = (u: UsuarioActual): boolean => u.esSuperusuario || u.rol === 'gestor';
+/** Ve los recorridos de todos, o solo los suyos. */
+const verTodos = (u: UsuarioActual): boolean => tiene(u, 'ver_recorridos_de_otros');
 
 export const MAX_BYTES_TRACK = 12 * 1024 * 1024;
 const MAX_PUNTOS = 300_000;
@@ -106,7 +107,7 @@ export async function listarTracks(u: UsuarioActual): Promise<{ truncado: boolea
     `SELECT TOP (${MAX_LISTA + 1}) t.id_track, t.tecnico_email, un.nombre AS tecnico_nombre, t.nombre, t.inicio, t.fin, t.distancia_m, t.numero_puntos
        FROM dbo.tracks t LEFT JOIN dbo.usuarios un ON un.email = t.tecnico_email
       WHERE t.eliminado_en IS NULL AND (@todos = 1 OR t.tecnico_email = @email) ORDER BY t.inicio DESC`,
-    { todos: esGestor(u), email: u.email },
+    { todos: verTodos(u), email: u.email },
   );
   return {
     truncado: filas.length > MAX_LISTA,
@@ -128,7 +129,7 @@ export async function gpxDeTrack(u: UsuarioActual, id: string): Promise<Buffer |
   if (!esUuid(id)) return null;
   const f = await consultar<{ ruta_almacenamiento: string }>(
     `SELECT ruta_almacenamiento FROM dbo.tracks WHERE id_track = @id AND eliminado_en IS NULL AND (@todos = 1 OR tecnico_email = @email)`,
-    { id, todos: esGestor(u), email: u.email },
+    { id, todos: verTodos(u), email: u.email },
   );
   const ruta = f[0]?.ruta_almacenamiento;
   if (!ruta) return null;
@@ -150,7 +151,7 @@ export async function eliminarTrack(u: UsuarioActual, id: string): Promise<boole
     `UPDATE dbo.tracks SET eliminado_en = SYSUTCDATETIME()
      OUTPUT inserted.id_track
       WHERE id_track = @id AND eliminado_en IS NULL AND (@todos = 1 OR tecnico_email = @email)`,
-    { id, todos: esGestor(u), email: u.email },
+    { id, todos: verTodos(u), email: u.email },
   );
   return f.length > 0;
 }
@@ -200,7 +201,7 @@ export interface PosicionTecnico {
 
 /** Última posición de cada técnico (solo el gestor). */
 export async function listarPosiciones(u: UsuarioActual): Promise<PosicionTecnico[] | null> {
-  if (!esGestor(u)) return null;
+  if (!tiene(u, 'ver_posiciones_otros')) return null;
   const nombres = new Map((await consultar<{ email: string; nombre: string }>(`SELECT email, nombre FROM dbo.usuarios`, {})).map((x) => [x.email.toLowerCase(), x.nombre]));
   const salida: PosicionTecnico[] = [];
   for await (const e of (await tabla(NOMBRE_TABLA)).listEntities({ queryOptions: { filter: "PartitionKey eq 'pos'" } })) {

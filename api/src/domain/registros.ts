@@ -1,6 +1,6 @@
 import { consultar, TextoLargo } from '../data/sql';
 import { subirBlob } from '../data/blobs';
-import type { UsuarioActual } from './usuarios';
+import { tiene, type UsuarioActual } from './usuarios';
 
 /** Tope del cuerpo de una petición (JSON con las fotos en base64). */
 export const MAX_BYTES_REGISTRO = 40 * 1024 * 1024;
@@ -342,7 +342,7 @@ export function validarRegistro(
   if (lat === undefined || lon === undefined || alt === undefined || prec === undefined) return no('coordenadas');
   const estado = cuerpo['estado'];
   if (estado !== 'BORRADOR' && estado !== 'COMPLETO' && estado !== 'VALIDADO') return no('estado');
-  if (estado === 'VALIDADO' && !esGestor) return no('estado VALIDADO solo por un gestor');
+  if (estado === 'VALIDADO' && !esGestor) return no('estado VALIDADO sin permiso de validar');
 
   const r = validarRespuestas(cuerpo['respuestas'], indice);
   if (!r.ok) return r;
@@ -479,7 +479,8 @@ export type ResultadoGuardado =
   | { tipo: 'ok'; modificado: string; respuestas: number; fotos: number }
   | { tipo: 'invalido' | 'prohibido' | 'no_encontrada' };
 
-const esGestor = (u: UsuarioActual): boolean => u.esSuperusuario || u.rol === 'gestor';
+/** Puede tocar fichas de otros técnicos (y las ya validadas). */
+const esGestor = (u: UsuarioActual): boolean => tiene(u, 'editar_fichas_ajenas');
 
 function numeroError(e: unknown): number | undefined {
   const n = (e as { number?: unknown } | null)?.number;
@@ -571,7 +572,7 @@ export async function guardarRegistro(
     log(`Definición ilegible: ${cab.id_formulario} v${cab.version}`);
     throw new Error('definicion_ilegible');
   }
-  const val = validarRegistro(cuerpo, id, definicion, gestor, fotosEnNube);
+  const val = validarRegistro(cuerpo, id, definicion, tiene(usuario, 'validar_fichas'), fotosEnNube);
   if (!val.ok) {
     log(`Registro rechazado (${usuario.email}): ${val.motivo}`);
     return { tipo: 'invalido' };
@@ -672,8 +673,8 @@ export async function cambiarEstado(
   usuario: UsuarioActual,
   log: (mensaje: string) => void,
 ): Promise<{ tipo: 'ok'; actualizados: number } | { tipo: 'prohibido' }> {
-  if (!esGestor(usuario)) {
-    log(`Cambio de estado denegado: ${usuario.email} no es gestor`);
+  if (!tiene(usuario, estado === 'VALIDADO' ? 'validar_fichas' : 'reabrir_fichas')) {
+    log(`Cambio de estado denegado: ${usuario.email} sin permiso`);
     return { tipo: 'prohibido' };
   }
   const desde = estado === 'VALIDADO' ? 'COMPLETO' : 'VALIDADO';
@@ -754,7 +755,7 @@ export async function historialRegistro(
   id: string,
   usuario: UsuarioActual,
 ): Promise<{ tipo: 'prohibido' } | { tipo: 'ok'; entradas: EntradaHistorial[] }> {
-  if (!esGestor(usuario)) return { tipo: 'prohibido' };
+  if (!tiene(usuario, 'ver_historial_ficha')) return { tipo: 'prohibido' };
   const filas = await consultar<{
     id_historial: number | string;
     accion: string;
@@ -819,7 +820,7 @@ export function cuerpoDesdeInstantanea(i: Instantanea): Record<string, unknown> 
  * a su vez queda en el histórico como RESTAURADO, así que restaurar también se puede deshacer.
  */
 export async function restaurarVersion(id: string, n: number, usuario: UsuarioActual, log: (mensaje: string) => void): Promise<ResultadoGuardado> {
-  if (!esGestor(usuario)) return { tipo: 'prohibido' };
+  if (!tiene(usuario, 'restaurar_fichas')) return { tipo: 'prohibido' };
   const filas = await consultar<{ instantanea: string | null }>(
     `SELECT instantanea FROM dbo.SPCMTHISTO WHERE id_registro = @id AND id_historial = @n AND instantanea IS NOT NULL AND accion <> N'BORRADO'`,
     { id, n },

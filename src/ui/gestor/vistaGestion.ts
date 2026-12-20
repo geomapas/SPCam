@@ -1,8 +1,9 @@
 import { puede, type Permiso } from '@/domain/permisos';
 import { usuarioActual } from '@/domain/sesion';
-import { iconoCampana, iconoEditorFichas, iconoFicha, iconoUsuarios } from '@/ui/shared/iconos';
+import { iconoCampana, iconoCandado, iconoEditorFichas, iconoFicha, iconoUsuarios } from '@/ui/shared/iconos';
 import { montarAlertasGestion } from './alertasGestion';
 import { montarAsignacionesGestion } from './asignacionesGestion';
+import { montarPermisosGestion } from './permisosGestion';
 import { montarUsuariosGestion } from './usuariosGestion';
 import { estadoVacio } from './vacio';
 
@@ -28,6 +29,15 @@ const SECCIONES: Seccion[] = [
     soloSuperusuario: true,
   },
   {
+    id: 'permisos',
+    rotulo: 'Permisos por rol',
+    icono: iconoCandado(16),
+    permiso: 'gestionar_roles',
+    titulo: 'Permisos por rol',
+    texto: 'Aquí podrás elegir qué puede hacer cada rol.',
+    soloSuperusuario: true,
+  },
+  {
     id: 'asignacion',
     rotulo: 'Formularios y técnicos',
     icono: iconoFicha(16),
@@ -39,7 +49,7 @@ const SECCIONES: Seccion[] = [
     id: 'alertas',
     rotulo: 'Alertas',
     icono: iconoCampana(16),
-    permiso: 'asignar_formularios',
+    permiso: 'gestionar_alertas',
     titulo: 'Alertas',
     texto: 'Aquí podrás elegir qué condiciones lanzan una alerta y quién la recibe.',
   },
@@ -75,6 +85,7 @@ export function montarVistaGestion(): HTMLElement {
     cab.className = 'g-titulo';
     cab.textContent = s.titulo;
     contenido.append(cab);
+    if (s.id === 'permisos') return montarPermisosGestion(contenido);
     if (s.id === 'roles') return montarUsuariosGestion(contenido, usuarioActual().email);
     if (s.id === 'alertas') return montarAlertasGestion(contenido);
     if (s.id === 'asignacion') return montarAsignacionesGestion(contenido);

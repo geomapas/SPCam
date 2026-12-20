@@ -230,6 +230,10 @@ export function montarPanelFichas(opts: {
   }
 
   async function abrirFicha(r: RegistroLocal): Promise<void> {
+    if (r.estado === 'VALIDADO' && !puede('editar_fichas_ajenas')) {
+      mostrarAviso('Esta ficha ya está validada y no se puede modificar.');
+      return;
+    }
     const todos = await gestor.listarFormularios();
     const f = todos.find((x) => x.id_formulario === r.id_formulario && x.version === r.version);
     if (!f) {
@@ -426,7 +430,8 @@ export function montarPanelFichas(opts: {
       borrar.setAttribute('aria-label', 'Borrar la ficha');
       borrar.innerHTML = iconoPapelera(16);
       borrar.addEventListener('click', () => confirmarBorrar(r));
-      der.append(borrar);
+      // Una ficha validada por un gestor no se puede borrar (salvo quien puede tocar fichas ajenas)
+      if (puede('eliminar_fichas') && (r.estado !== 'VALIDADO' || puede('editar_fichas_ajenas'))) der.append(borrar);
       fila.append(abrir, der);
       lista.append(fila);
     }

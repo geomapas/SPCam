@@ -15,7 +15,7 @@ function error(status: number, codigo: string, extra: Record<string, string> = {
  * en cada petición). Si se indica un permiso, además exige que el rol del usuario lo tenga concedido.
  * Los errores al cliente son siempre genéricos; el detalle va al registro del servidor.
  */
-export function protegida(permiso: string | null, manejador: Manejador) {
+export function protegida(permiso: string | readonly string[] | null, manejador: Manejador) {
   return async (peticion: HttpRequest, contexto: InvocationContext): Promise<HttpResponseInit> => {
     try {
       const candidatos = await validarCabecera(peticion.headers.get('authorization'));
@@ -24,8 +24,9 @@ export function protegida(permiso: string | null, manejador: Manejador) {
         contexto.warn(`Acceso denegado: usuario no dado de alta o inactivo (correos del token: ${candidatos.join(', ')})`);
         return error(403, 'prohibido');
       }
-      if (permiso && !usuario.permisos.includes(permiso)) {
-        contexto.warn(`Acceso denegado: ${usuario.email} sin permiso ${permiso}`);
+      const pedidos = permiso === null ? [] : typeof permiso === 'string' ? [permiso] : permiso;
+      if (pedidos.length > 0 && !pedidos.some((x) => usuario.permisos.includes(x))) {
+        contexto.warn(`Acceso denegado: ${usuario.email} sin permiso ${pedidos.join(' / ')}`);
         return error(403, 'prohibido');
       }
       contexto.log(`Acceso: ${usuario.email} ${peticion.method} ${new URL(peticion.url).pathname}`);
