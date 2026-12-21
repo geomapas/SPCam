@@ -212,6 +212,11 @@ Para que el mapa no se resienta cuando haya miles de puntos de todos los técnic
 - **Campo en rojo**: un campo calculado que cumple una regla usa `.ficha-calc.en-alerta` (borde y texto coral) y `.ficha-alerta-aviso` debajo. Solo tokens (`--coral`, `--acento-sobre`).
 - **Gestión → Alertas**: filas de regla `.regla-fila` (nombre, formulario, campo, condición, umbral, activa) y tabla de destinatarios con casillas (`.casilla`), como «Formularios y técnicos».
 
+## Datos: resumen e informe (web)
+- Barra de acciones de la pestaña Datos: botón «Ver resumen / Ocultar resumen» (`.btn-suave .btn-mini`, con `aria-expanded`) y, solo con el permiso `descargar_informes`, «Informe Excel» e «Informe PDF».
+- El resumen (`.resumen-panel`) se recalcula con los mismos filtros que la tabla: fichas (`.resumen-chip`: número grande + rótulo `--suave`), tabla «Por técnico» y «Por formulario» (`.datos-tabla`, en rejilla de 2 columnas que pasa a 1 bajo 900 px) y «Controles por día» (barras finas `.resumen-dia` en `--acento`, sin animación). Solo tokens.
+- Excel (`informeXlsx.ts`, hecho a mano con `fflate`): hojas Resumen · Por técnico · Por formulario · Por día · Listado. PDF: se maqueta un documento aparte y se abre el cuadro de imprimir («Guardar como PDF»); su CSS es propio porque es un documento, no pantalla de la app.
+
 ## Permisos por rol (Gestión → Permisos por rol)
 - Solo la ve el superusuario. Tabla `.datos-tabla` dentro de `.datos-tabla-marco`: una fila por función (nombre + descripción en `.nota`), una columna por rol (Técnico · Colaborador · Gestor) con casillas `.casilla` centradas.
 - Las funciones van agrupadas por sección (fila con botón `.btn-suave .btn-mini` que pliega/despliega). Buscador `.campo-texto` arriba. Los permisos «solo superusuario» muestran ese texto en vez de casilla.

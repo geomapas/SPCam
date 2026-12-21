@@ -271,6 +271,12 @@ Hecho: 1. contenedores · 2. `infra/`, `db/` · 3. API esqueleto + `/api/yo` · 
 - **En la interfaz** se ocultan botones con `puede(...)`: herramientas desglosadas (Medir = `usar_herramienta_medir`, Consulta = `usar_herramienta_consulta`, **Unir puntos = `fusionar_controles`**), exportaciones CSV/SHP de Datos y de recorridos, validar/reabrir/borrar/editar en Datos, historial y restaurar, campana de alertas, ortofoto sin conexión (`descargar_mapa_offline`), ajuste «Controles al abrir».
 - **Cambios de permisos**: se aplican al volver a abrir la app o iniciar sesión (`/api/yo`). **Corregido (20-12):** al entrar con huella o con la sesión recordada, la app esperaba a montarse con la copia guardada (permisos viejos) y refrescaba después; ahora espera hasta 4 s a `/api/yo` antes de montar y también actualiza la copia de acceso (`actualizarUsuarioDeAcceso`). Un móvil sin conexión conserva los últimos que descargó.
 - **Decisiones**: Colaborador, sin decidir (ficha propia y app básica en el futuro); no hay más roles por ahora. El técnico puede borrar sus fichas guardadas, pero NO modificar ni borrar las validadas por un gestor (lo impone el servidor; en el móvil el botón de borrar se oculta y la ficha validada no se abre).
+### Resumen e informe en Datos (21-12-2026, solo web, `db/025_descargar_informes.sql`)
+- **Decisión del responsable:** en vez de una pestaña nueva, el resumen vive en la pestaña **Datos** y usa sus filtros (fechas, técnico, estado, especie…). Botón «Ver resumen» (totales, por técnico, por formulario, controles por día) y, con el permiso nuevo `descargar_informes` (solo Gestor), «Informe Excel» (hojas Resumen, Por técnico, Por formulario, Por día, Listado; `.xlsx` hecho con `fflate`) e «Informe PDF» (cuadro de imprimir → Guardar como PDF).
+- Cuentas en `src/domain/informe.ts`; presentación en `src/ui/gestor/informeDatos.ts`. Sin cambios en la API: solo hay que ejecutar `db/025` para dar de alta el permiso.
+- **Pendiente decidido:** renombrar la pestaña «Gestión» a «Admin» (solo nombre, pestaña y permisos) en un paso aparte. No hecho.
+- **No probado:** `db/025` contra Azure real ni la descarga en un navegador real fuera de la prueba con datos de ejemplo.
+
 - **No probado**: SQL de `db/023` y de `roles-permisos` contra Azure real; ningún rol real en APK/PWA; `db/024_quitar_ver_fotos.sql` contra Azure real.
 
 ## 11. Decisiones de datos (DATOS.md v2 las recoge; sustituye a la v1 de Firestore)

@@ -791,6 +791,20 @@ button.fila { width: 100%; text-align: left; }
 .datos-tabla tbody tr:last-child td { border-bottom: 0; }
 .datos-tabla th { position: sticky; top: 0; background: var(--tarjeta); font-size: 11px; font-weight: 600; color: var(--suave); }
 .datos-tabla .num { text-align: right; font-variant-numeric: tabular-nums; }
+/* Datos: bloque «Resumen» de lo filtrado */
+.resumen-panel { display: flex; flex-direction: column; gap: 12px; }
+.resumen-panel[hidden] { display: none; }
+.resumen-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.resumen-chip { display: flex; flex-direction: column; gap: 2px; min-width: 104px; padding: 10px 14px; background: var(--tarjeta); border: 1px solid var(--linea); border-radius: var(--r-xl); }
+.resumen-chip-valor { font-size: 22px; line-height: 28px; font-weight: 600; color: var(--texto); font-variant-numeric: tabular-nums; }
+.resumen-chip-rotulo { font-size: 12px; color: var(--suave); }
+.resumen-rejilla { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+.resumen-bloque { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.resumen-dias { display: flex; align-items: flex-end; gap: 2px; height: 64px; padding: 6px 8px 0; background: var(--tarjeta); border: 1px solid var(--linea); border-radius: var(--r-xl); }
+.resumen-dia { flex: 1 1 0; min-width: 2px; max-width: 28px; background: var(--acento); border-radius: 2px 2px 0 0; }
+.resumen-dias-pie { display: flex; justify-content: space-between; gap: 8px; }
+@media (max-width: 900px) { .resumen-rejilla { grid-template-columns: minmax(0, 1fr); } }
+
 .datos-orden { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
 .datos-fila-acciones { display: flex; gap: 2px; justify-content: flex-end; }
 @media (hover: hover) { .datos-tabla tbody tr:hover { background: var(--tarjeta); } .datos-orden:hover { color: var(--texto); } }

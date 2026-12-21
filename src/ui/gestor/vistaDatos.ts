@@ -13,6 +13,8 @@ import { desdeVentana, EVENTO_VENTANA } from '@/domain/ventanaControles';
 import { densidad, numero, resumenEnUnaLinea, tablaEspecies } from './resumenControl';
 import { estadoVacio } from './vacio';
 import type { OpcionesFiltro } from '@/data/api/lecturaApi';
+import { calcularInforme } from '@/domain/informe';
+import { abrirInformePdf, descargarInformeExcel, pintarResumen, textoFiltros } from './informeDatos';
 
 type Estado = ResumenRegistro['estado'];
 type Columna = 'punto' | 'fecha' | 'tecnico' | 'estado' | 'control' | 'observado' | 'fotos' | 'enviada';
@@ -76,12 +78,17 @@ const fechaExcel = (iso: string): string => new Date(iso).toLocaleString('es-ES'
 
 /** CSV para Excel en español: separador «;», decimales con coma y BOM para que reconozca las tildes. */
 export function aCsv(lista: ResumenRegistro[], nombreControl: (id: string) => string = () => ''): string {
+  return '﻿' + aFilasListado(lista, nombreControl).map((f) => f.map(celdaCsv).join(';')).join('\r\n');
+}
+
+/** Cabecera + una fila por control: las mismas columnas para el CSV y para la hoja «Listado» del informe en Excel. */
+export function aFilasListado(lista: ResumenRegistro[], nombreControl: (id: string) => string = () => ''): Array<Array<string | number | null>> {
   const cab = ['Punto', 'Fecha y hora', 'Técnico', 'Estado', 'Control', 'Grupos observados', 'Formulario', 'Versión', 'Latitud', 'Longitud', 'Fotos', 'Enviada', 'Id'];
   const filas = lista.map((r) => [
     etiquetaRegistro(r), fechaExcel(r.fecha_hora), r.tecnico_nombre, TEXTO_ESTADO[r.estado].texto, nombreControl(r.id), r.grupos.map(nombreGrupo).join(', '), r.id_formulario, r.version,
     r.lat, r.lon, r.fotos, r.enviado_en ? fechaExcel(r.enviado_en) : '', r.id,
   ]);
-  return '﻿' + [cab, ...filas].map((f) => f.map(celdaCsv).join(';')).join('\r\n');
+  return [cab, ...filas];
 }
 
 /** Los mismos datos que el CSV, como puntos (lon, lat) para el shapefile. Los campos tienen ≤ 10 letras (límite del DBF). Sin coordenadas no hay punto. */
@@ -148,6 +155,8 @@ export function montarVistaDatos(): HTMLElement {
   let cargado = false;
   let error: string | null = null;
   let texto = '';
+  /** ¿Está desplegado el bloque «Resumen»? (se recuerda mientras la web está abierta) */
+  let resumenAbierto = false;
   let filtros: FiltrosRegistros = crearFiltros();
   /** Desde qué día se descargó la tabla ('' = todo); null = aún nada. La web solo baja la ventana de fechas que se le pide. */
   let cargadoDesde: string | null = null;
@@ -407,17 +416,50 @@ export function montarVistaDatos(): HTMLElement {
       if (l.length === 0) mostrarAviso('No hay nada que exportar con estos filtros.');
       else exportarShp(l);
     });
-    acciones.append(contador, act);
+    // Resumen de lo filtrado + informe descargable (Excel y PDF)
+    const botonResumen = el('button', 'btn btn-suave btn-mini');
+    botonResumen.type = 'button';
+    botonResumen.setAttribute('aria-expanded', String(resumenAbierto));
+    const textoResumen = el('span', undefined, resumenAbierto ? 'Ocultar resumen' : 'Ver resumen');
+    botonResumen.append(textoResumen);
+    const panelResumen = el('div', 'resumen-panel');
+    panelResumen.hidden = !resumenAbierto;
+    botonResumen.addEventListener('click', () => {
+      resumenAbierto = !resumenAbierto;
+      botonResumen.setAttribute('aria-expanded', String(resumenAbierto));
+      textoResumen.textContent = resumenAbierto ? 'Ocultar resumen' : 'Ver resumen';
+      panelResumen.hidden = !resumenAbierto;
+      if (resumenAbierto) pintarResumen(panelResumen, calcularInforme(visibles()));
+    });
+    const informe = (formato: 'xlsx' | 'pdf'): void => {
+      const l = visibles();
+      if (l.length === 0) return mostrarAviso('No hay nada que incluir en el informe con estos filtros.');
+      const inf = calcularInforme(l);
+      const f = textoFiltros(filtros, texto, registros, opciones);
+      if (formato === 'xlsx') descargarInformeExcel(inf, f, aFilasListado(l, nombreControl));
+      else abrirInformePdf(inf, f);
+    };
+    const botonInforme = (rotulo: string, formato: 'xlsx' | 'pdf'): HTMLButtonElement => {
+      const b = el('button', 'btn btn-suave btn-mini');
+      b.type = 'button';
+      b.insertAdjacentHTML('beforeend', iconoDescargar(14));
+      b.append(el('span', undefined, rotulo));
+      b.addEventListener('click', () => informe(formato));
+      return b;
+    };
+    acciones.append(contador, act, botonResumen);
     if (puede('validar_fichas')) acciones.append(validar);
     if (puede('exportar_datos_csv')) acciones.append(exp);
     if (puede('exportar_datos_shp')) acciones.append(expShp);
-    tarjeta.append(acciones);
+    if (puede('descargar_informes')) acciones.append(botonInforme('Informe Excel', 'xlsx'), botonInforme('Informe PDF', 'pdf'));
+    tarjeta.append(acciones, panelResumen);
 
     const envoltorio = el('div', 'datos-tabla-marco');
     tarjeta.append(envoltorio);
 
     function pintarTabla(): void {
       const l = visibles();
+      if (resumenAbierto) pintarResumen(panelResumen, calcularInforme(l));
       const porValidar = l.filter((r) => r.estado === 'COMPLETO').length;
       contador.textContent = `${l.length} de ${registros.length} controles`;
       textoValidar.textContent = `Validar los ${porValidar} filtrados`;
