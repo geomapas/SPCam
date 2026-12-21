@@ -9,8 +9,6 @@ export interface FotoTomada {
   lienzo?: HTMLCanvasElement;
   /** Rumbo de la cámara en el momento del disparo; null si no se pudo medir (cámara del sistema, sin sensor). */
   azimut: number | null;
-  /** Milisegundos que tardó el disparo (diagnóstico temporal). */
-  disparoMs?: number;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto?: string): HTMLElementTagNameMap[K] {
@@ -25,6 +23,23 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto
  * Así se conoce el rumbo exacto del momento del disparo (con la cámara del sistema no hay forma de saberlo).
  * Si la cámara no está disponible o no hay permiso, ofrece la cámara del sistema (sin rumbo). Devuelve null si se cancela.
  */
+const CLAVE_CAMARA = 'spcam.camara.id';
+function leerCamaraGuardada(): string | null {
+  try {
+    return localStorage.getItem(CLAVE_CAMARA);
+  } catch {
+    return null;
+  }
+}
+function guardarCamara(id: string | null): void {
+  try {
+    if (id) localStorage.setItem(CLAVE_CAMARA, id);
+    else localStorage.removeItem(CLAVE_CAMARA);
+  } catch {
+    /* sin almacenamiento: se elige la cámara en cada apertura */
+  }
+}
+
 export function abrirCamara(): Promise<FotoTomada | null> {
   return new Promise((resolver) => {
     const brujula = iniciarBrujula();
@@ -39,6 +54,8 @@ export function abrirCamara(): Promise<FotoTomada | null> {
     video.setAttribute('playsinline', '');
     video.muted = true;
     video.autoplay = true;
+    video.controls = false;
+    video.disablePictureInPicture = true;
     const cab = el('div', 'camara-cab');
     const cerrarBtn = el('button', 'camara-cerrar');
     cerrarBtn.type = 'button';
@@ -103,8 +120,19 @@ export function abrirCamara(): Promise<FotoTomada | null> {
         // Misma configuración que la herramienta de fotos de GEOfotos, que va rápida: 2560×1440 (16:9) y la cámara trasera PRINCIPAL
         // (con varias traseras, el navegador puede escoger el gran angular o un modo 4:3 de más píxeles, más lento).
         const RES = { width: { ideal: 2560 }, height: { ideal: 1440 } };
-        flujo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, ...RES }, audio: false });
-        try {
+        // Si ya se eligió cámara otra vez, se abre directamente (sin volver a listar cámaras ni abrir dos veces: es lo que alarga el arranque).
+        const guardada = leerCamaraGuardada();
+        let directa = false;
+        if (guardada) {
+          try {
+            flujo = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: guardada }, ...RES }, audio: false });
+            directa = true;
+          } catch {
+            guardarCamara(null);
+          }
+        }
+        if (!flujo) flujo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, ...RES }, audio: false });
+        if (!directa) try {
           const dispositivos = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
           const traseras = dispositivos.filter((d) => /back|trasera|rear|environment/i.test(d.label));
           const actual = flujo.getVideoTracks()[0]?.getSettings().deviceId;
@@ -119,6 +147,7 @@ export function abrirCamara(): Promise<FotoTomada | null> {
         } catch {
           /* sin elegir cámara: se queda la que dio el sistema */
         }
+        guardarCamara(flujo.getVideoTracks()[0]?.getSettings().deviceId ?? null);
       } catch {
         return alternativa('No se pudo abrir la cámara. Comprueba que has dado permiso de cámara a la app.');
       }
@@ -126,8 +155,17 @@ export function abrirCamara(): Promise<FotoTomada | null> {
         flujo.getTracks().forEach((t) => t.stop());
         return;
       }
+      // El visor se muestra solo cuando llega el primer fotograma: antes se veía medio segundo el icono de «play» gigante del WebView.
+      const primerFotograma = new Promise<void>((ok) => {
+        const listo = () => ok();
+        video.addEventListener('playing', listo, { once: true });
+        if ('requestVideoFrameCallback' in video) (video as HTMLVideoElement & { requestVideoFrameCallback: (f: () => void) => void }).requestVideoFrameCallback(listo);
+        window.setTimeout(listo, 2500);
+      });
       video.srcObject = flujo;
       await video.play().catch(() => undefined);
+      await primerFotograma;
+      video.classList.add('lista');
       disparador.disabled = false;
     }
 
@@ -135,9 +173,8 @@ export function abrirCamara(): Promise<FotoTomada | null> {
       if (!flujo) return;
       const azimut = brujula.rumbo(); // se lee en el instante del disparo
       disparador.disabled = true;
-      const ini = performance.now();
       void capturar(video).then(
-        (lienzo) => terminar({ imagen: null, lienzo, azimut, disparoMs: performance.now() - ini }),
+        (lienzo) => terminar({ imagen: null, lienzo, azimut }),
         () => {
           disparador.disabled = false;
           alternativa('No se pudo hacer la foto con la cámara de la app.');

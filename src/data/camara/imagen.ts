@@ -24,19 +24,13 @@ async function lienzoAJpeg(c: HTMLCanvasElement, calidad: number): Promise<Blob 
   }
 }
 
-/** Tiempos de la última foto (diagnóstico temporal): dibujar el sello y codificar. */
-export const tiemposUltimaFoto = { selloMs: 0, codificarMs: 0, codificaciones: 0, ancho: 0, alto: 0 };
-
 export async function procesarLienzo(lienzo: HTMLCanvasElement, sello?: { datos: DatosSello; minimapa: ImageBitmap | null }): Promise<Blob> {
   const ctx = lienzo.getContext('2d');
   if (!ctx) throw new Error('No se pudo preparar la imagen.');
-  const t0 = performance.now();
   if (sello && FOTOS.sello.activo) dibujarSello(ctx, lienzo.width, lienzo.height, sello.datos, sello.minimapa);
-  const t1 = performance.now();
   const codificar = lienzoAJpeg;
   // Como mucho DOS codificaciones: una a 0,78 y, si pasa del tamaño objetivo, una segunda con el tamaño reducido en proporción (antes
   // se repetía hasta 8 veces, y cada una cuesta segundos en el móvil).
-  let n = 1;
   let blob = await codificar(lienzo, 0.78);
   if (!blob) throw new Error('No se pudo preparar la imagen.');
   if (blob.size > FOTOS.maxBytes) {
@@ -47,13 +41,7 @@ export async function procesarLienzo(lienzo: HTMLCanvasElement, sello?: { datos:
     menor.getContext('2d')?.drawImage(lienzo, 0, 0, menor.width, menor.height);
     const b2 = await codificar(menor, 0.78);
     if (b2) blob = b2;
-    n = 2;
   }
-  tiemposUltimaFoto.selloMs = t1 - t0;
-  tiemposUltimaFoto.codificarMs = performance.now() - t1;
-  tiemposUltimaFoto.codificaciones = n;
-  tiemposUltimaFoto.ancho = lienzo.width;
-  tiemposUltimaFoto.alto = lienzo.height;
   return blob;
 }
 
