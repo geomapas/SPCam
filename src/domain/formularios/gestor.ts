@@ -1,7 +1,7 @@
 import { FOTOS } from '@/config';
 import { construirEnvio, type CuerpoRegistro, type FotoParaEnviar } from './envio';
 import { crearRegistroVacio, indexar, nuevoUid, recalcular, type Indice } from './motor';
-import type { DefinicionFormulario, FormularioLocal, FormularioNube, FotoLocal, RegistroLocal } from './tipos';
+import type { DefinicionFormulario, EstadoRegistro, FormularioLocal, FormularioNube, FotoLocal, RegistroLocal } from './tipos';
 
 /** Lo que el gestor necesita del dispositivo (implementado en data/local/formularios.ts). */
 export interface AlmacenFormularios {
@@ -42,6 +42,8 @@ export interface DestinoRegistros {
   enviar(id: string, cuerpo: CuerpoRegistro): Promise<void>;
   /** Borra la ficha en la nube (borrado lógico; si ya no existe, también vale). Lanza ErrorEnvio si no se pudo. */
   borrar(id: string): Promise<void>;
+  /** Estado en la nube de las fichas propias recientes (para saber si un gestor las ha validado o reabierto). Opcional. */
+  estados?(): Promise<Map<string, EstadoRegistro>>;
 }
 
 export interface ResultadoEnvio {
@@ -221,6 +223,29 @@ export class GestorFormularios {
   /** Fichas borradas en el dispositivo que aún no se han borrado en la nube. */
   async pendientesDeBorrado(): Promise<string[]> {
     return this.almacen.listarBorrados();
+  }
+
+  /**
+   * Pone al día en el dispositivo lo que un gestor ha hecho en la nube: una ficha VALIDADA ya no se puede modificar aquí (se queda
+   * como validada y se descarta lo que estuviera pendiente de enviar), y si el gestor la reabre vuelve a ser COMPLETA.
+   * Una ficha que el técnico está editando ahora (BORRADOR) no se toca. Devuelve cuántas fichas pasaron a validadas.
+   */
+  async sincronizarEstados(): Promise<number> {
+    if (!this.destino.disponible || !this.destino.estados) return 0;
+    const nube = await this.destino.estados();
+    let validadas = 0;
+    for (const r of await this.almacen.listarRegistros()) {
+      const e = nube.get(r.id);
+      if (!e || e === r.estado || r.estado === 'BORRADOR') continue;
+      if (e === 'VALIDADO') {
+        await this.almacen.guardarRegistro({ ...r, estado: 'VALIDADO', pendienteNube: false, error_envio: null });
+        validadas++;
+      } else if (e === 'COMPLETO' && r.estado === 'VALIDADO') {
+        await this.almacen.guardarRegistro({ ...r, estado: 'COMPLETO', pendienteNube: false, error_envio: null });
+      }
+    }
+    if (validadas > 0) this.avisar();
+    return validadas;
   }
 
   /** Fichas completas con cambios sin enviar. */

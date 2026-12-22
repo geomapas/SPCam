@@ -204,6 +204,16 @@ export function montarPanelFichas(opts: {
   async function enviar(modo: 'auto' | 'tras-completar' | 'manual'): Promise<void> {
     if (enviando || !puede('rellenar_formularios') || !gestor.nubeDisponible) return;
     if (modo === 'auto' && Date.now() - ultimoEnvio < FORMULARIOS.envioMinEntreVueltasMs) return;
+    // Primero, lo que haya hecho un gestor (validar o reabrir fichas): una ficha validada ya no se puede modificar desde aquí
+    try {
+      const validadas = await gestor.sincronizarEstados();
+      if (validadas > 0) {
+        mostrarAviso(validadas === 1 ? 'Un gestor ha validado una de tus fichas: ya no se puede modificar.' : `Un gestor ha validado ${validadas} de tus fichas: ya no se pueden modificar.`);
+        await refrescar();
+      }
+    } catch {
+      /* sin conexión o sin permiso para consultar: se vuelve a intentar en la próxima vuelta */
+    }
     try {
       if ((await gestor.pendientesDeEnvio()).length === 0 && (await gestor.pendientesDeBorrado()).length === 0) {
         if (modo === 'manual') mostrarAviso('No hay fichas pendientes de enviar.');
