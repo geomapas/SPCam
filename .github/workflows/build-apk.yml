@@ -40,6 +40,19 @@ jobs:
           node scripts/android-setup.mjs
           npx cap sync android
 
+      - name: Firmar siempre con la misma clave
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$DEBUG_KEYSTORE_B64" ]; then
+            echo "::error::Falta el secreto DEBUG_KEYSTORE_B64 (Settings > Secrets and variables > Actions). Sin él cada APK saldría con una firma distinta y no se podría actualizar encima del anterior."
+            exit 1
+          fi
+          mkdir -p ~/.android
+          echo "$DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+          echo "Huella de la clave de firma (debe ser la misma en todas las compilaciones):"
+          keytool -list -keystore ~/.android/debug.keystore -storepass android | grep -i "SHA-256" || keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep -i "SHA256"
+
       - name: Compilar APK (debug)
         working-directory: android
         run: |
