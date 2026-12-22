@@ -1,12 +1,11 @@
 import type { OpcionesFiltro, ResumenRegistro } from '@/data/api/lecturaApi';
-import { crearXlsx, type HojaXlsx } from '@/data/files/informeXlsx';
 import { criteriosActivos } from '@/domain/formularios/filtroEspecies';
 import { diaCorto, diaLocal, type Informe } from '@/domain/informe';
 import { ESTADOS_WEB, type FiltrosRegistros } from './filtrosRegistros';
 
 /**
- * Resumen de la pestaña Datos: las cuentas de lo que se ve con los filtros puestos (estados, técnicos, formularios, días),
- * y el informe descargable en Excel y PDF. Aquí solo hay presentación; las cuentas están en domain/informe.ts.
+ * Informe en PDF de la pestaña Datos: las cuentas de lo que se ve con los filtros puestos (estados, técnicos, formularios, días).
+ * Aquí solo hay presentación; las cuentas están en domain/informe.ts.
  */
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto?: string): HTMLElementTagNameMap[K] {
@@ -40,138 +39,99 @@ export function textoFiltros(f: FiltrosRegistros, busqueda: string, registros: R
 const num = (n: number): string => n.toLocaleString('es-ES');
 const hoy = (): string => diaLocal(new Date().toISOString());
 const rango = (inf: Informe): string => (inf.total === 0 ? '—' : inf.primero === inf.ultimo ? diaCorto(inf.primero) : `${diaCorto(inf.primero)} – ${diaCorto(inf.ultimo)}`);
-
-// ───────────────────────── Bloque «Resumen» en pantalla ─────────────────────────
-
-function tabla(cabeceras: Array<{ t: string; num?: boolean }>, filas: string[][]): HTMLElement {
-  const marco = el('div', 'datos-tabla-marco');
-  const t = el('table', 'datos-tabla');
-  const cab = el('tr');
-  cabeceras.forEach((c) => {
-    const th = el('th', c.num ? 'num' : undefined, c.t);
-    th.scope = 'col';
-    cab.append(th);
-  });
-  const cabecera = el('thead');
-  cabecera.append(cab);
-  t.append(cabecera);
-  const cuerpo = el('tbody');
-  for (const f of filas) {
-    const tr = el('tr');
-    f.forEach((v, i) => tr.append(el('td', cabeceras[i]?.num ? 'num' : undefined, v)));
-    cuerpo.append(tr);
-  }
-  t.append(cuerpo);
-  marco.append(t);
-  return marco;
-}
-
-function chip(valor: number, rotulo: string): HTMLElement {
-  const c = el('div', 'resumen-chip');
-  c.append(el('span', 'resumen-chip-valor', num(valor)), el('span', 'resumen-chip-rotulo', rotulo));
-  return c;
-}
-
-/** Pinta el resumen dentro de `cont` (lo vacía antes). */
-export function pintarResumen(cont: HTMLElement, inf: Informe): void {
-  cont.replaceChildren();
-  if (inf.total === 0) {
-    cont.append(el('p', 'nota', 'Sin controles con estos filtros.'));
-    return;
-  }
-  const chips = el('div', 'resumen-chips');
-  chips.append(chip(inf.total, 'Controles'), chip(inf.completo, 'Completas'), chip(inf.validado, 'Validadas'));
-  if (inf.borrador > 0) chips.append(chip(inf.borrador, 'Borradores'));
-  chips.append(chip(inf.fotos, 'Fotos'), chip(inf.tecnicos.length, inf.tecnicos.length === 1 ? 'Técnico' : 'Técnicos'));
-  cont.append(chips, el('p', 'nota', `Periodo con controles: ${rango(inf)}`));
-
-  const rejilla = el('div', 'resumen-rejilla');
-  const bloqueTec = el('div', 'resumen-bloque');
-  bloqueTec.append(
-    el('h3', 'g-subtitulo', 'Por técnico'),
-    tabla(
-      [{ t: 'Técnico' }, { t: 'Controles', num: true }, { t: 'Completas', num: true }, { t: 'Validadas', num: true }, { t: 'Días', num: true }, { t: 'Último' }],
-      inf.tecnicos.map((t) => [t.tecnico, num(t.total), num(t.completo), num(t.validado), num(t.dias), diaCorto(t.ultimo)]),
-    ),
-  );
-  const bloqueForm = el('div', 'resumen-bloque');
-  bloqueForm.append(
-    el('h3', 'g-subtitulo', 'Por formulario'),
-    tabla([{ t: 'Formulario' }, { t: 'Controles', num: true }, { t: 'Validadas', num: true }], inf.formularios.map((f) => [f.formulario, num(f.total), num(f.validado)])),
-  );
-  rejilla.append(bloqueTec, bloqueForm);
-  cont.append(rejilla);
-
-  // Controles por día: barras finas, una por día con controles
-  if (inf.dias.length > 1) {
-    const max = Math.max(...inf.dias.map((d) => d.total));
-    const bloqueDias = el('div', 'resumen-bloque');
-    const barras = el('div', 'resumen-dias');
-    barras.setAttribute('role', 'img');
-    barras.setAttribute('aria-label', `Controles por día, de ${diaCorto(inf.primero)} a ${diaCorto(inf.ultimo)}`);
-    for (const d of inf.dias) {
-      const b = el('span', 'resumen-dia');
-      b.style.height = `${Math.max(4, Math.round((d.total / max) * 100))}%`;
-      b.title = `${diaCorto(d.dia)}: ${d.total}`;
-      barras.append(b);
-    }
-    const pie = el('div', 'resumen-dias-pie nota');
-    pie.append(el('span', undefined, diaCorto(inf.primero)), el('span', undefined, `máx. ${num(max)} en un día`), el('span', undefined, diaCorto(inf.ultimo)));
-    bloqueDias.append(el('h3', 'g-subtitulo', 'Controles por día'), barras, pie);
-    cont.append(bloqueDias);
-  }
-}
-
-// ───────────────────────── Descargas ─────────────────────────
-
-function descargar(bytes: BlobPart, mime: string, nombre: string): void {
-  const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
-  const a = el('a');
-  a.href = url;
-  a.download = nombre;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 5000);
-}
-
-/** Excel con varias hojas: Resumen, Por técnico, Por formulario, Por día y el Listado completo de lo filtrado. */
-export function descargarInformeExcel(inf: Informe, filtros: string[], listado: Array<Array<string | number | null>>): void {
-  const hojas: HojaXlsx[] = [
-    {
-      nombre: 'Resumen',
-      anchos: [24, 60],
-      filas: [
-        ['Informe de controles', ''],
-        ['Generado', new Date().toLocaleString('es-ES')],
-        ['Periodo con controles', rango(inf)],
-        ...filtros.map((f, i): [string, string] => [i === 0 ? 'Filtros' : '', f]),
-        ['Controles', inf.total],
-        ['Completas', inf.completo],
-        ['Validadas', inf.validado],
-        ...(inf.borrador ? ([['Borradores', inf.borrador]] as Array<[string, number]>) : []),
-        ['Fotos', inf.fotos],
-        ['Técnicos', inf.tecnicos.length],
-      ],
-    },
-    {
-      nombre: 'Por técnico',
-      anchos: [30, 11, 11, 11, 8, 20, 14],
-      filas: [['Técnico', 'Controles', 'Completas', 'Validadas', 'Fotos', 'Días con controles', 'Último día'], ...inf.tecnicos.map((t) => [t.tecnico, t.total, t.completo, t.validado, t.fotos, t.dias, diaCorto(t.ultimo)])],
-    },
-    { nombre: 'Por formulario', anchos: [34, 11, 11], filas: [['Formulario', 'Controles', 'Validadas'], ...inf.formularios.map((f) => [f.formulario, f.total, f.validado])] },
-    { nombre: 'Por día', anchos: [14, 11], filas: [['Día', 'Controles'], ...inf.dias.map((d) => [diaCorto(d.dia), d.total])] },
-    { nombre: 'Listado', anchos: [26, 20, 26, 12, 22, 30, 28, 9, 11, 11, 7, 20, 38], filas: listado },
-  ];
-  descargar(crearXlsx(hojas) as BlobPart, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', `informe controles ${hoy()}.xlsx`);
-}
-
 const h = (t: string): string => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const pct = (parte: number, total: number): number => (total > 0 ? (parte / total) * 100 : 0);
 
-function tablaHtml(cab: Array<{ t: string; num?: boolean }>, filas: string[][]): string {
-  return `<table><thead><tr>${cab.map((c) => `<th${c.num ? ' class="n"' : ''}>${h(c.t)}</th>`).join('')}</tr></thead><tbody>${filas
-    .map((f) => `<tr>${f.map((v, i) => `<td${cab[i]?.num ? ' class="n"' : ''}>${h(v)}</td>`).join('')}</tr>`)
-    .join('')}</tbody></table>`;
+/** Barra apilada: validadas (verde) y completas pendientes de validar (ámbar), con el ancho relativo a `max`. */
+function barraEstados(completo: number, validado: number, max: number): string {
+  const ancho = pct(completo + validado, max);
+  return `<div class="pista"><div class="barra" style="width:${ancho.toFixed(1)}%"><i class="val" style="flex:${validado}"></i><i class="com" style="flex:${completo}"></i></div></div>`;
+}
+
+/** Colores del informe (documento aparte de la pantalla: aquí no hay temas claro/oscuro). */
+const CSS_INFORME = `
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  :root { --verde: #059669; --verde-osc: #047857; --verde-cl: #d1fae5; --ambar: #f59e0b; --ambar-cl: #fef3c7; --tinta: #18181b; --suave: #71717a; --linea: #e4e4e7; --fondo: #f4f4f5; }
+  body { margin: 0; font: 12px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--tinta); }
+  /* Los márgenes van en una tabla con cabecera y pie vacíos: se repiten en cada hoja, sea cual sea la configuración de impresión */
+  table.hoja { width: 100%; border-collapse: collapse; }
+  .esp { height: 15mm; }
+  td.cont { padding: 0 15mm; }
+  section { margin-bottom: 18px; }
+  .portada { background: var(--verde); color: #fff; border-radius: 16px; padding: 22px 26px; }
+  .portada small { display: block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
+  .portada h1 { margin: 4px 0 2px; font-size: 26px; line-height: 1.15; }
+  .portada p { margin: 0; opacity: .92; }
+  .filtros { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .filtros span { background: var(--fondo); border: 1px solid var(--linea); border-radius: 999px; padding: 3px 11px; font-size: 11px; color: #3f3f46; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; }
+  .kpi { background: var(--fondo); border-radius: 12px; padding: 12px 14px; border-top: 4px solid var(--verde); }
+  .kpi.am { border-top-color: var(--ambar); }
+  .kpi.gr { border-top-color: #a1a1aa; }
+  .kpi b { display: block; font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .kpi span { color: var(--suave); font-size: 11px; }
+  h2 { font-size: 14px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; break-after: avoid; }
+  h2::before { content: ""; width: 4px; height: 15px; border-radius: 2px; background: var(--verde); }
+  .leyenda { display: flex; gap: 14px; color: var(--suave); font-size: 11px; margin-bottom: 8px; }
+  .leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  i.val { background: var(--verde); } i.com { background: var(--ambar); }
+  .pista { background: var(--fondo); border-radius: 6px; height: 12px; overflow: hidden; }
+  .pista.alta { height: 22px; border-radius: 8px; }
+  .barra { display: flex; height: 100%; min-width: 0; }
+  .barra i { display: block; height: 100%; }
+  .fila { display: grid; grid-template-columns: 34% 1fr 18%; align-items: center; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--linea); break-inside: avoid; }
+  .fila:last-child { border-bottom: 0; }
+  .fila .nombre { font-weight: 600; overflow-wrap: anywhere; }
+  .fila .nombre small { display: block; font-weight: 400; color: var(--suave); font-size: 10.5px; }
+  .fila .cifras { text-align: right; font-variant-numeric: tabular-nums; }
+  .fila .cifras b { font-size: 14px; }
+  .fila .cifras small { display: block; color: var(--suave); font-size: 10.5px; }
+  .dias { display: flex; align-items: flex-end; gap: 4px; height: 130px; padding-top: 6px; border-bottom: 1px solid var(--linea); }
+  .dia { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+  .dia em { font-style: normal; font-size: 9.5px; color: var(--suave); font-variant-numeric: tabular-nums; }
+  .dia i { display: block; width: 100%; max-width: 34px; background: var(--verde); border-radius: 4px 4px 0 0; min-height: 2px; }
+  .etq { display: flex; gap: 4px; margin-top: 4px; }
+  .etq span { flex: 1 1 0; min-width: 0; text-align: center; font-size: 9px; color: var(--suave); white-space: nowrap; overflow: visible; }
+  .pie { color: var(--suave); font-size: 10.5px; text-align: center; padding-top: 6px; }
+`;
+
+/** Documento del informe (HTML aparte, listo para imprimir). Visual: portada, cifras grandes, barras por técnico y formulario y gráfico por días. */
+function htmlInforme(inf: Informe, filtros: string[]): string {
+  const titulo = `Informe de controles ${hoy()}`;
+  const kpis: Array<[number, string, string]> = [[inf.total, 'Controles', ''], [inf.validado, 'Validadas', ''], [inf.completo, 'Pendientes de validar', 'am'], [inf.fotos, 'Fotos', 'gr'], [inf.tecnicos.length, inf.tecnicos.length === 1 ? 'Técnico' : 'Técnicos', 'gr']];
+  if (inf.borrador) kpis.splice(3, 0, [inf.borrador, 'Borradores', 'gr']);
+  const maxTec = Math.max(1, ...inf.tecnicos.map((t) => t.total));
+  const maxForm = Math.max(1, ...inf.formularios.map((f) => f.total));
+  const maxDia = Math.max(1, ...inf.dias.map((d) => d.total));
+  const cadaN = Math.ceil(inf.dias.length / 14); // con muchos días solo se rotulan algunos
+  const conValores = inf.dias.length <= 31;
+  const leyenda = '<div class="leyenda"><span><i class="val"></i>Validadas</span><span><i class="com"></i>Pendientes de validar</span></div>';
+
+  const secciones = [
+    `<section><div class="portada"><small>SPCam · Control de campo</small><h1>Informe de controles</h1><p>${h(inf.total === 0 ? 'Sin controles' : `Periodo con controles: ${rango(inf)}`)} · generado el ${h(new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }))}</p></div><div class="filtros">${filtros.map((f) => `<span>${h(f)}</span>`).join('')}</div></section>`,
+    `<section><div class="kpis">${kpis.map(([v, t, c]) => `<div class="kpi ${c}"><b>${num(v)}</b><span>${h(t)}</span></div>`).join('')}</div></section>`,
+    `<section><h2>Estado de los controles</h2>${leyenda}<div class="pista alta">${barraEstados(inf.completo, inf.validado, inf.total)}</div><p class="pie" style="text-align:left">${num(inf.validado)} validadas (${Math.round(pct(inf.validado, inf.total))} %) · ${num(inf.completo)} pendientes de validar (${Math.round(pct(inf.completo, inf.total))} %)</p></section>`,
+    `<section><h2>Por técnico</h2>${leyenda}${inf.tecnicos
+      .map(
+        (t) =>
+          `<div class="fila"><div class="nombre">${h(t.tecnico)}<small>${num(t.dias)} ${t.dias === 1 ? 'día' : 'días'} · último ${h(diaCorto(t.ultimo))}</small></div>${barraEstados(t.completo, t.validado, maxTec)}<div class="cifras"><b>${num(t.total)}</b><small>${num(t.validado)} validadas · ${num(t.fotos)} fotos</small></div></div>`,
+      )
+      .join('')}</section>`,
+    `<section><h2>Por formulario</h2>${inf.formularios
+      .map((f) => `<div class="fila"><div class="nombre">${h(f.formulario)}</div>${barraEstados(f.total - f.validado, f.validado, maxForm)}<div class="cifras"><b>${num(f.total)}</b><small>${num(f.validado)} validadas</small></div></div>`)
+      .join('')}</section>`,
+    inf.dias.length > 0
+      ? `<section><h2>Controles por día</h2><div class="dias">${inf.dias
+          .map((d) => `<div class="dia">${conValores ? `<em>${d.total}</em>` : ''}<i style="height:${Math.max(3, Math.round(pct(d.total, maxDia) * 0.9))}%"></i></div>`)
+          .join('')}</div><div class="etq">${inf.dias.map((d, i) => `<span>${i % cadaN === 0 ? h(diaCorto(d.dia).slice(0, 5)) : ''}</span>`).join('')}</div></section>`
+      : '',
+    `<p class="pie">Informe generado con SPCam el ${h(new Date().toLocaleString('es-ES'))}</p>`,
+  ];
+  const fila = (c: string): string => `<tr><td class="cont">${c}</td></tr>`;
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${h(titulo)}</title><style>${CSS_INFORME}</style></head><body>
+    <table class="hoja"><thead><tr><td><div class="esp"></div></td></tr></thead><tbody>${secciones.map(fila).join('')}</tbody><tfoot><tr><td><div class="esp"></div></td></tr></tfoot></table>
+  </body></html>`;
 }
 
 /**
@@ -179,48 +139,13 @@ function tablaHtml(cab: Array<{ t: string; num?: boolean }>, filas: string[][]):
  * Se hace en un iframe oculto: no depende de ventanas emergentes y no toca la pantalla de la app.
  */
 export function abrirInformePdf(inf: Informe, filtros: string[]): void {
-  const titulo = `Informe de controles ${hoy()}`;
-  const estados = [['Controles', inf.total], ['Completas', inf.completo], ['Validadas', inf.validado], ...(inf.borrador ? [['Borradores', inf.borrador]] : []), ['Fotos', inf.fotos], ['Técnicos', inf.tecnicos.length]] as Array<[string, number]>;
-  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${h(titulo)}</title><style>
-    @page { size: A4; margin: 16mm 14mm; }
-    * { box-sizing: border-box; }
-    body { font: 12px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1c2b24; margin: 0; }
-    h1 { font-size: 20px; margin: 0 0 4px; }
-    h2 { font-size: 13px; margin: 20px 0 6px; break-after: avoid; }
-    p { margin: 0; color: #5b6b63; }
-    ul { margin: 6px 0 0; padding-left: 18px; color: #3d4d45; }
-    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-    .chip { border: 1px solid #d5ded9; border-radius: 10px; padding: 8px 14px; min-width: 96px; }
-    .chip b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
-    .chip span { color: #5b6b63; font-size: 11px; }
-    table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
-    th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #e3e9e5; }
-    th { font-size: 10.5px; color: #5b6b63; border-bottom: 1px solid #b8c5be; }
-    .n { text-align: right; font-variant-numeric: tabular-nums; }
-    tr { break-inside: avoid; }
-  </style></head><body>
-    <h1>${h(titulo)}</h1>
-    <p>Generado el ${h(new Date().toLocaleString('es-ES'))} · Periodo con controles: ${h(rango(inf))}</p>
-    <ul>${filtros.map((f) => `<li>${h(f)}</li>`).join('')}</ul>
-    <div class="chips">${estados.map(([t, v]) => `<div class="chip"><b>${num(v)}</b><span>${h(t)}</span></div>`).join('')}</div>
-    <h2>Por técnico</h2>
-    ${tablaHtml(
-      [{ t: 'Técnico' }, { t: 'Controles', num: true }, { t: 'Completas', num: true }, { t: 'Validadas', num: true }, { t: 'Fotos', num: true }, { t: 'Días', num: true }, { t: 'Último día' }],
-      inf.tecnicos.map((t) => [t.tecnico, num(t.total), num(t.completo), num(t.validado), num(t.fotos), num(t.dias), diaCorto(t.ultimo)]),
-    )}
-    <h2>Por formulario</h2>
-    ${tablaHtml([{ t: 'Formulario' }, { t: 'Controles', num: true }, { t: 'Validadas', num: true }], inf.formularios.map((f) => [f.formulario, num(f.total), num(f.validado)]))}
-    <h2>Controles por día</h2>
-    ${tablaHtml([{ t: 'Día' }, { t: 'Controles', num: true }], inf.dias.map((d) => [diaCorto(d.dia), num(d.total)]))}
-  </body></html>`;
-
   const marco = el('iframe');
   marco.setAttribute('aria-hidden', 'true');
   marco.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
   document.body.append(marco);
   const win = marco.contentWindow!;
   win.document.open();
-  win.document.write(html);
+  win.document.write(htmlInforme(inf, filtros));
   win.document.close();
   const quitar = (): void => marco.remove();
   win.addEventListener('afterprint', quitar);
@@ -231,3 +156,6 @@ export function abrirInformePdf(inf: Informe, filtros: string[]): void {
     win.print();
   }, 250);
 }
+
+/** Solo para pruebas: el documento del informe como texto. */
+export const __htmlInformeParaPruebas = htmlInforme;

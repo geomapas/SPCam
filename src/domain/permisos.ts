@@ -104,7 +104,7 @@ export const CATALOGO_PERMISOS: readonly InfoPermiso[] = [
   {codigo: "ver_pestana_gestion", seccion: "PESTAÑAS DE LA WEB", nombre: "Pestaña Gestión", descripcion: "Acceso al área de gestión.", soloSuperusuario: true},
   {codigo: "exportar_datos_csv", seccion: "PESTAÑAS DE LA WEB", nombre: "Exportar controles a CSV", descripcion: "Botones 'Exportar CSV' y 'Exportar controles CSV'.", soloSuperusuario: false},
   {codigo: "exportar_datos_shp", seccion: "PESTAÑAS DE LA WEB", nombre: "Exportar controles a SHP", descripcion: "Botón 'Exportar SHP' de la pestaña Datos.", soloSuperusuario: false},
-  {codigo: "descargar_informes", seccion: "PESTAÑAS DE LA WEB", nombre: "Descargar informes (Excel y PDF)", descripcion: "Botones 'Informe Excel' e 'Informe PDF' de la pestaña Datos: resumen por técnico, formulario y día de lo filtrado.", soloSuperusuario: false},
+  {codigo: "descargar_informes", seccion: "PESTAÑAS DE LA WEB", nombre: "Descargar informe (PDF)", descripcion: "Botón 'Informe PDF' de la pestaña Datos: resumen visual por técnico, formulario y día de lo filtrado.", soloSuperusuario: false},
   {codigo: "gestionar_roles", seccion: "GESTIÓN", nombre: "Roles, permisos y usuarios", descripcion: "Esta pantalla y el alta/edición de usuarios. Solo superusuario.", soloSuperusuario: true},
   {codigo: "asignar_formularios", seccion: "GESTIÓN", nombre: "Asignar formularios a usuarios", descripcion: "Quién puede rellenar qué formulario.", soloSuperusuario: true},
   {codigo: "editar_formularios", seccion: "GESTIÓN", nombre: "Editar formularios", descripcion: "Cambiar preguntas y bloques.", soloSuperusuario: true},
