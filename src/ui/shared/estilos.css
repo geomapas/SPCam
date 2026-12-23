@@ -653,6 +653,7 @@ body:not(.vista-mapa) .g-modulo { display: none; }
 .casilla-fila .casilla { width: 20px; height: 20px; flex-shrink: 0; }
 .ficha-fila { display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: var(--r-2xl); background: var(--tarjeta); border: 1px solid var(--linea); }
 .ficha-fila .campo-texto, .ficha-fila .selector-btn, .ficha-fila .opcion-cap { background: var(--hoja); }
+.ficha-fila .opcion-cap[aria-pressed="true"] { background: var(--acento); color: var(--acento-sobre); border-color: var(--acento); }
 .ficha-fila-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ficha-fila-titulo { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ficha-fila-cab .btn-icono { width: var(--tap); height: var(--tap); }
