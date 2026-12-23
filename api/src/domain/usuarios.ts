@@ -5,6 +5,8 @@ export interface UsuarioActual {
   nombre: string;
   rol: string;
   esSuperusuario: boolean;
+  /** Código de 3 caracteres para el nombre del punto; null = sin asignar. */
+  codigo: string | null;
   permisos: string[];
 }
 
@@ -13,6 +15,7 @@ interface FilaUsuario {
   nombre: string;
   rol_codigo: string;
   es_superusuario: boolean;
+  codigo: string | null;
 }
 
 /** ¿Tiene este permiso concedido? (el servidor lo comprueba siempre; ocultar botones no basta). */
@@ -25,7 +28,7 @@ export async function buscarUsuario(candidatos: string[]): Promise<UsuarioActual
   const lista = candidatos.map((_, i) => `@c${i}`).join(', ');
 
   const filas = await consultar<FilaUsuario>(
-    `SELECT TOP 1 email, nombre, rol_codigo, es_superusuario
+    `SELECT TOP 1 email, nombre, rol_codigo, es_superusuario, codigo
        FROM dbo.usuarios
       WHERE activo = 1 AND eliminado_en IS NULL AND email IN (${lista})`,
     parametros,
@@ -46,6 +49,7 @@ export async function buscarUsuario(candidatos: string[]): Promise<UsuarioActual
     nombre: u.nombre,
     rol: u.rol_codigo,
     esSuperusuario: Boolean(u.es_superusuario),
+    codigo: u.codigo,
     permisos: todos.map((p) => p.permiso_codigo),
   };
 }

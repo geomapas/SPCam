@@ -20,6 +20,13 @@ export const ENTIDADES = ['JCCM', 'GEACAM', 'EXTERNO'] as const;
 export type Entidad = (typeof ENTIDADES)[number];
 const entidadValida = (e: unknown): e is Entidad => typeof e === 'string' && (ENTIDADES as readonly string[]).includes(e);
 
+/** Código de usuario: 3 caracteres A-Z o 0-9 (se acepta en minúsculas y se guarda en mayúsculas). */
+const normalizarCodigo = (c: string): string => c.trim().toUpperCase();
+const codigoValido = (c: unknown): c is string => typeof c === 'string' && /^[A-Z0-9]{3}$/.test(normalizarCodigo(c));
+async function codigoEnUso(codigo: string, salvoEmail: string): Promise<boolean> {
+  return (await consultar(`SELECT 1 AS x FROM dbo.usuarios WHERE codigo = @codigo AND email <> @email AND eliminado_en IS NULL`, { codigo, email: salvoEmail })).length > 0;
+}
+
 export interface Tokens {
   access_token: string;
   refresh_token: string;
@@ -92,6 +99,8 @@ export interface UsuarioGestion {
   rol: string;
   /** Dato informativo (JCCM, GEACAM, EXTERNO); null = sin indicar. */
   entidad: string | null;
+  /** Código de 3 caracteres para el nombre del punto; null = sin asignar. */
+  codigo: string | null;
   es_superusuario: boolean;
   activo: boolean;
   tiene_password: boolean;
@@ -104,12 +113,13 @@ export async function listarUsuarios(): Promise<UsuarioGestion[]> {
     nombre: string;
     rol_codigo: string;
     entidad: string | null;
+    codigo: string | null;
     es_superusuario: boolean;
     activo: boolean;
     tiene_password: number;
     creado_en: Date;
   }>(
-    `SELECT email, nombre, rol_codigo, entidad, es_superusuario, activo, CASE WHEN password_hash IS NULL THEN 0 ELSE 1 END AS tiene_password, creado_en
+    `SELECT email, nombre, rol_codigo, entidad, codigo, es_superusuario, activo, CASE WHEN password_hash IS NULL THEN 0 ELSE 1 END AS tiene_password, creado_en
        FROM dbo.usuarios WHERE eliminado_en IS NULL ORDER BY es_superusuario DESC, nombre`,
     {},
   );
@@ -118,6 +128,7 @@ export async function listarUsuarios(): Promise<UsuarioGestion[]> {
     nombre: x.nombre,
     rol: x.rol_codigo,
     entidad: x.entidad,
+    codigo: x.codigo,
     es_superusuario: Boolean(x.es_superusuario),
     activo: Boolean(x.activo),
     tiene_password: Boolean(x.tiene_password),
@@ -132,14 +143,17 @@ export async function crearUsuario(cuerpo: unknown): Promise<'ok' | 'invalido' |
   const o = cuerpo && typeof cuerpo === 'object' ? (cuerpo as Record<string, unknown>) : {};
   if (!correoValido(o['email']) || !nombreValido(o['nombre']) || !rolValido(o['rol']) || !claveValida(o['password'])) return 'invalido';
   if (o['entidad'] !== undefined && o['entidad'] !== null && !entidadValida(o['entidad'])) return 'invalido';
+  if (o['codigo'] !== undefined && o['codigo'] !== null && !codigoValido(o['codigo'])) return 'invalido';
   const superU = o['es_superusuario'] === true;
   if (o['es_superusuario'] !== undefined && typeof o['es_superusuario'] !== 'boolean') return 'invalido';
   if (superU && o['rol'] !== 'gestor') return 'invalido'; // «gestor superusuario» = rol gestor + superusuario
   const email = normalizarCorreo(o['email']);
   if ((await consultar(`SELECT 1 AS x FROM dbo.usuarios WHERE email = @email`, { email })).length > 0) return 'existe';
+  const codigo = typeof o['codigo'] === 'string' ? normalizarCodigo(o['codigo']) : null;
+  if (codigo && (await codigoEnUso(codigo, email))) return 'existe';
   await consultar(
-    `INSERT INTO dbo.usuarios (email, nombre, rol_codigo, entidad, es_superusuario, activo, password_hash) VALUES (@email, @nombre, @rol, @entidad, @super, 1, @huella)`,
-    { email, nombre: o['nombre'].trim(), rol: o['rol'], entidad: (o['entidad'] as string | null | undefined) ?? null, super: superU, huella: await huellaDe(o['password']) },
+    `INSERT INTO dbo.usuarios (email, nombre, rol_codigo, entidad, codigo, es_superusuario, activo, password_hash) VALUES (@email, @nombre, @rol, @entidad, @codigo, @super, 1, @huella)`,
+    { email, nombre: o['nombre'].trim(), rol: o['rol'], entidad: (o['entidad'] as string | null | undefined) ?? null, codigo, super: superU, huella: await huellaDe(o['password']) },
   );
   return 'ok';
 }
@@ -149,7 +163,7 @@ export async function crearUsuario(cuerpo: unknown): Promise<'ok' | 'invalido' |
  * pero NUNCA con su propia cuenta en rol, superusuario o activo (así siempre queda al menos un superusuario: el que actúa).
  * «Superusuario» exige rol gestor. Cambiar la contraseña o desactivar cierra sus sesiones.
  */
-export async function actualizarUsuario(actor: UsuarioActual, correo: string, cuerpo: unknown): Promise<'ok' | 'invalido' | 'no_encontrado' | 'prohibido'> {
+export async function actualizarUsuario(actor: UsuarioActual, correo: string, cuerpo: unknown): Promise<'ok' | 'invalido' | 'no_encontrado' | 'prohibido' | 'existe'> {
   const o = cuerpo && typeof cuerpo === 'object' ? (cuerpo as Record<string, unknown>) : null;
   if (!o) return 'invalido';
   const email = normalizarCorreo(correo);
@@ -174,6 +188,13 @@ export async function actualizarUsuario(actor: UsuarioActual, correo: string, cu
     if (o['entidad'] !== null && !entidadValida(o['entidad'])) return 'invalido';
     sets.push('entidad = @entidad');
     p['entidad'] = o['entidad'];
+  }
+  if (o['codigo'] !== undefined) {
+    if (o['codigo'] !== null && !codigoValido(o['codigo'])) return 'invalido';
+    const codigo = o['codigo'] === null ? null : normalizarCodigo(o['codigo'] as string);
+    if (codigo && (await codigoEnUso(codigo, email))) return 'existe';
+    sets.push('codigo = @codigo');
+    p['codigo'] = codigo;
   }
   let rolFinal = objetivo.rol_codigo;
   if (o['rol'] !== undefined) {

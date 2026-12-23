@@ -14,6 +14,7 @@ app.http('yo', {
       nombre: usuario.nombre,
       rol: usuario.rol,
       es_superusuario: usuario.esSuperusuario,
+      codigo: usuario.codigo,
       permisos: usuario.permisos,
     },
   })),

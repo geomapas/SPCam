@@ -19,6 +19,8 @@ export interface Usuario {
   rol: Perfil;
   esSuperusuario: boolean;
   permisos: string[];
+  /** Código de 3 caracteres para el nombre del punto; null/ausente = sin asignar. */
+  codigo?: string | null;
 }
 
 const CLAVE = 'sesion.usuario';
@@ -42,6 +44,7 @@ interface RespuestaYo {
   rol: Perfil;
   es_superusuario: boolean;
   permisos: string[];
+  codigo?: string | null;
 }
 
 /** Con login configurado, mientras no haya sesión no se permite nada. */
@@ -90,6 +93,7 @@ export async function refrescarUsuario(): Promise<ResultadoPerfil> {
       rol: yo.rol,
       esSuperusuario: yo.es_superusuario,
       permisos: yo.permisos,
+      codigo: yo.codigo ?? null,
     };
     await db.preferencias.put({ clave: CLAVE, valor: u });
     await actualizarUsuarioDeAcceso(u);
