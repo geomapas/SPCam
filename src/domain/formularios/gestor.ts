@@ -248,6 +248,20 @@ export class GestorFormularios {
     return validadas;
   }
 
+  /**
+   * Guarda en el dispositivo una ficha que estaba solo en la nube (con su formulario y sus fotos) para poder abrirla y editarla
+   * como cualquier otra. Queda como ya enviada. No toca qué formularios están asignados.
+   */
+  async importarDeNube(formulario: FormularioLocal, registro: RegistroLocal, fotos: FotoLocal[]): Promise<void> {
+    const forms = await this.almacen.listarFormularios();
+    if (!forms.some((f) => f.clave === formulario.clave)) {
+      await this.almacen.guardarDescarga([formulario], [...new Set(forms.filter((f) => f.asignado).map((f) => f.id_formulario))]);
+    }
+    for (const f of fotos) await this.almacen.guardarFoto({ ...f, en_nube: true });
+    await this.almacen.guardarRegistro({ ...registro, pendienteNube: false, enviado_en: registro.modificado, error_envio: null });
+    this.avisar();
+  }
+
   /** Fichas completas con cambios sin enviar. */
   async pendientesDeEnvio(): Promise<RegistroLocal[]> {
     return (await this.almacen.listarRegistros()).filter((r) => r.estado === 'COMPLETO' && r.pendienteNube);
@@ -301,7 +315,7 @@ export class GestorFormularios {
       const instantanea = r.modificado;
       try {
         const fotos: FotoParaEnviar[] = [];
-        for (const foto of await this.almacen.listarFotos(r.id)) fotos.push({ foto, datos_base64: await this.almacen.base64DeFoto(foto) });
+        for (const foto of await this.almacen.listarFotos(r.id)) fotos.push({ foto, datos_base64: foto.en_nube ? undefined : await this.almacen.base64DeFoto(foto) });
         await this.destino.enviar(r.id, await construirEnvio(indexar(f.definicion as DefinicionFormulario), r, fotos));
       } catch (e) {
         const mensaje = e instanceof ErrorEnvio ? e.message : 'No se pudo enviar la ficha.';

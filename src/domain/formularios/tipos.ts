@@ -113,6 +113,8 @@ export interface FotoLocal {
   /** Rumbo (0–360°, 0 = norte) hacia el que apuntaba la cámara; null si no se pudo medir. */
   azimut?: number | null;
   blob: Blob;
+  /** true = la foto ya está en la nube (la ficha se abrió desde allí): al reenviar viaja sin el archivo. */
+  en_nube?: boolean;
 }
 
 /** Formulario descargado de la nube y guardado en el dispositivo (una versión). */

@@ -5,7 +5,8 @@ import type { FotoLocal, PreguntaDef, RegistroLocal, Valor } from './tipos';
 /** Foto lista para enviar: la foto local con su contenido en base64. */
 export interface FotoParaEnviar {
   foto: FotoLocal;
-  datos_base64: string;
+  /** Sin contenido si la foto ya está en la nube. */
+  datos_base64?: string;
 }
 
 /** Cuerpo de PUT /api/registros/{id} (contrato en api/README.md). Las áreas (GEOMETRIA) viajan como respuestas, con el GeoJSON del polígono como texto. */
@@ -30,7 +31,8 @@ export interface CuerpoRegistro {
     lat: number | null;
     lon: number | null;
     orientacion_grados: number | null;
-    datos_base64: string;
+    /** Ausente en las fotos que ya están en la nube. */
+    datos_base64?: string;
   }>;
 }
 

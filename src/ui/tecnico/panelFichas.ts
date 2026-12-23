@@ -1,10 +1,14 @@
 import L from 'leaflet';
 import { FORMULARIOS } from '@/config';
-import { detalleRegistro } from '@/data/api/lecturaApi';
+import { archivoFoto, borrarRegistroNube, detalleRegistro, listarRegistros, type ResumenRegistro } from '@/data/api/lecturaApi';
 import { crearFichaDetalle, type VistaDetalle } from '@/ui/gestor/fichaDetalle';
 import { alertasPendientes, descartarAlerta, suscribirAlertas } from '@/data/api/alertasApi';
 import { crearGestorFormularios, idControl, type FormularioLocal, type GestorFormularios, type RegistroLocal } from '@/domain/formularios';
-import { puede } from '@/domain/permisos';
+import { registroDesdeNube } from '@/domain/formularios/desdeNube';
+import { indexar } from '@/domain/formularios/motor';
+import type { FotoLocal } from '@/domain/formularios/tipos';
+import { puede, puedeAlguno } from '@/domain/permisos';
+import { usuarioActual } from '@/domain/sesion';
 import { EVENTO_VENTANA, fichaVisibleEnMapa, fijarControlesVisibles } from '@/domain/ventanaControles';
 import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoCerrar, iconoFiltros, iconoMas, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
@@ -55,8 +59,21 @@ export function montarPanelFichas(opts: {
   let estadoDescarga = '';
   let formularios: FormularioLocal[] = [];
   let registros: RegistroLocal[] = [];
+  /**
+   * Lista única para el técnico: las fichas del dispositivo y, mezcladas sin distinción, las suyas que solo están en la nube
+   * (hechas con otro móvil o antes de reinstalar). Estas últimas se abren como cualquier otra: al tocarlas se traen sus datos y fotos.
+   */
+  type FichaVista = RegistroLocal & { soloNube?: true };
+  let fichas: FichaVista[] = [];
+  let enNube: ResumenRegistro[] = [];
+  let ultimaNube = 0;
+  let consultandoNube = false;
+  let abriendoNube = false;
 
-  const panel = crearPanelDeslizable({ boton: opts.botonFichas, titulo: 'Fichas', alAbrir: () => void refrescar() });
+  const panel = crearPanelDeslizable({ boton: opts.botonFichas, titulo: 'Fichas', alAbrir: () => {
+      void refrescar();
+      void traerNube();
+    } });
   const raiz = el('div', 'fichas-lista');
   const filtro = { desde: '', hasta: '' };
   const cajaFiltro = el('div', 'desliz-filtro');
@@ -108,9 +125,9 @@ export function montarPanelFichas(opts: {
   const pines = L.layerGroup().addTo(mapa);
   function pintarPines(): void {
     pines.clearLayers();
-    for (const r of registros) {
+    for (const r of fichas) {
       if (r.lat === null || r.lon === null || !fichaVisibleEnMapa(r)) continue; // capa apagada o fuera de la ventana de fechas
-      const color = r.estado === 'COMPLETO' ? 'var(--acento)' : 'var(--ambar)';
+      const color = r.estado === 'BORRADOR' ? 'var(--ambar)' : 'var(--acento)';
       L.marker([r.lat, r.lon], { icon: iconoPin(color), title: idControl(r), keyboard: false })
         .on('click', () => void abrirFicha(r))
         .addTo(pines);
@@ -141,7 +158,7 @@ export function montarPanelFichas(opts: {
     }, 3000);
   }
   /** Tocar una ficha de la lista: lleva al punto (no la abre). Sin posición GPS no hay chincheta, así que esa sí se abre. */
-  function llevarA(r: RegistroLocal): void {
+  function llevarA(r: FichaVista): void {
     if (r.lat === null || r.lon === null) return void abrirFicha(r);
     panel.plegar(); // si estaba ampliada, vuelve a media pantalla para que el punto se vea
     irA(r);
@@ -167,9 +184,86 @@ export function montarPanelFichas(opts: {
   void refrescar();
 
   async function refrescar(): Promise<void> {
-    [formularios, registros] = await Promise.all([gestor.formulariosDisponibles(), gestor.listarRegistros()]);
+    const [f, r, borrando] = await Promise.all([gestor.formulariosDisponibles(), gestor.listarRegistros(), gestor.pendientesDeBorrado()]);
+    formularios = f;
+    registros = r;
+    const locales = new Set(r.map((x) => x.id));
+    const yo = usuarioActual().email.toLowerCase();
+    const soloNube = enNube
+      .filter((x) => !locales.has(x.id) && !borrando.includes(x.id) && x.tecnico_email.toLowerCase() === yo)
+      .map((x): FichaVista => {
+        const fecha = Date.parse(x.fecha_hora);
+        return {
+          id: x.id, id_formulario: x.id_formulario, version: x.version, nombre_punto: x.nombre_punto, fecha_hora: fecha, lat: x.lat, lon: x.lon,
+          altitud_m: null, precision_m: null, estado: x.estado, valores: {}, filas: {}, creado: fecha, modificado: x.enviado_en ? Date.parse(x.enviado_en) : fecha,
+          pendienteNube: false, enviado_en: x.enviado_en ? Date.parse(x.enviado_en) : fecha, soloNube: true,
+        } as FichaVista;
+      });
+    fichas = [...r, ...soloNube].sort((a, b) => b.modificado - a.modificado);
     pintarPines();
     pintar();
+  }
+
+  /** Pone al día la lista de fichas propias recientes de la nube (sin avisos: sin conexión se usa lo último que se supo). */
+  async function traerNube(): Promise<void> {
+    if (consultandoNube || !gestor.nubeDisponible || !puedeAlguno('ver_fichas_propias', 'ver_fichas_de_todos')) return;
+    if (Date.now() - ultimaNube < 20_000) return;
+    consultandoNube = true;
+    try {
+      enNube = (await listarRegistros()).registros;
+      ultimaNube = Date.now();
+      await refrescar();
+    } catch {
+      /* sin conexión o sin permiso: se sigue con lo que hay */
+    } finally {
+      consultandoNube = false;
+    }
+  }
+
+  /** Abre una ficha que solo está en la nube: trae sus datos y fotos, la guarda en el dispositivo y la abre como cualquier otra. */
+  async function abrirFichaNube(v: FichaVista): Promise<void> {
+    if (abriendoNube) return;
+    abriendoNube = true;
+    try {
+      const ya = await gestor.leerRegistro(v.id);
+      if (ya) return void (await abrirFicha(ya));
+      mostrarAviso('Abriendo la ficha…');
+      const d = await detalleRegistro(v.id);
+      if (!d.definicion) throw new Error('La versión del formulario de esta ficha ya no está disponible.');
+      const registro = registroDesdeNube({ ...d.registro, id: v.id }, d.respuestas, d.definicion);
+      const ind = indexar(d.definicion);
+      const fotos: FotoLocal[] = [];
+      const lista = d.fotos.filter((f) => f.pregunta);
+      for (let i = 0; i < lista.length; i += 3) {
+        await Promise.all(
+          lista.slice(i, i + 3).map(async (f) => {
+            const blob = await archivoFoto(v.id, f.id);
+            const bloque = ind.preguntas.get(f.pregunta as string)?.bloque;
+            const filaUid = f.fila !== null && bloque ? (registro.filas[bloque.codigo]?.[f.fila - 1]?.uid ?? null) : null;
+            fotos.push({ id: f.id, registro: v.id, pregunta: f.pregunta as string, filaUid, fecha_hora: f.fecha_hora ? Date.parse(f.fecha_hora) : Date.now(), lat: f.lat, lon: f.lon, azimut: f.orientacion_grados, blob });
+          }),
+        );
+      }
+      fotos.sort((a, b) => a.fecha_hora - b.fecha_hora);
+      const formulario: FormularioLocal = {
+        clave: `${d.definicion.id_formulario}@${d.definicion.version}`,
+        id_formulario: d.definicion.id_formulario,
+        version: d.definicion.version,
+        nombre: d.definicion.nombre,
+        descripcion: null,
+        publicada_en: null,
+        definicion: d.definicion,
+        descargado_en: Date.now(),
+        asignado: false,
+      };
+      await gestor.importarDeNube(formulario, registro, fotos);
+      const local = await gestor.leerRegistro(v.id);
+      if (local) await abrirFicha(local);
+    } catch (e) {
+      mostrarAviso(e instanceof Error ? e.message : 'No se pudo abrir la ficha. Revisa la conexión.', 'error');
+    } finally {
+      abriendoNube = false;
+    }
   }
 
   async function descargar(manual: boolean): Promise<void> {
@@ -239,7 +333,8 @@ export function montarPanelFichas(opts: {
     }
   }
 
-  async function abrirFicha(r: RegistroLocal): Promise<void> {
+  async function abrirFicha(r: FichaVista): Promise<void> {
+    if (r.soloNube) return abrirFichaNube(r);
     if (r.estado === 'VALIDADO' && !puede('editar_fichas_ajenas')) {
       mostrarAviso('Esta ficha ya está validada y no se puede modificar.');
       return;
@@ -262,12 +357,14 @@ export function montarPanelFichas(opts: {
     editor.abrir(r, f);
   }
 
-  function confirmarBorrar(r: RegistroLocal): void {
+  function confirmarBorrar(r: FichaVista): void {
     const v = abrirModal({
       etiqueta: 'Ficha de muestreo',
       titulo: '¿Borrar esta ficha?',
-      contenido: el('p', 'nota', r.estado === 'COMPLETO' || r.enviado_en
-          ? 'Se borrará del dispositivo y de la nube (dejará de verse en la web). No se puede deshacer.'
+      contenido: el('p', 'nota', r.estado !== 'BORRADOR' || r.enviado_en
+          ? r.soloNube
+            ? 'Se borrará de la nube (dejará de verse en la web). No se puede deshacer.'
+            : 'Se borrará del dispositivo y de la nube (dejará de verse en la web). No se puede deshacer.'
           : 'Se borrará del dispositivo. No se puede deshacer.'),
       botones: [
         { texto: 'Cancelar' },
@@ -275,7 +372,9 @@ export function montarPanelFichas(opts: {
           texto: 'Borrar',
           clase: 'coral',
           alPulsar: async () => {
-            await gestor.borrarRegistro(r.id);
+            if (r.soloNube) await borrarRegistroNube(r.id);
+            else await gestor.borrarRegistro(r.id);
+            enNube = enNube.filter((x) => x.id !== r.id); // que no reaparezca hasta la próxima consulta
             v.cerrar();
             await refrescar();
           },
@@ -286,6 +385,7 @@ export function montarPanelFichas(opts: {
 
   /** Clase y texto del chip de estado de una ficha. */
   function chipDe(r: RegistroLocal): [string, string] {
+    if (r.estado === 'VALIDADO') return ['validada', 'Validada'];
     if (r.estado !== 'COMPLETO') return ['borrador', 'Borrador'];
     if (!r.pendienteNube) return ['enviada', 'Enviada'];
     if (r.error_envio) return ['rechazada', 'No aceptada'];
@@ -408,16 +508,16 @@ export function montarPanelFichas(opts: {
       barra.append(bEnviar);
       raiz.append(barra);
     }
-    if (registros.length === 0) {
+    if (fichas.length === 0) {
       raiz.append(el('p', 'vacio', 'Aún no hay fichas. Crea una con «+ Control».'));
       return;
     }
-    const visibles = registros.filter(cumpleFecha);
+    const visibles = fichas.filter(cumpleFecha);
     if (visibles.length === 0) {
       raiz.append(el('p', 'vacio', 'Ninguna ficha en estas fechas.'));
       return;
     }
-    raiz.append(el('p', 'nota', `${visibles.length} de ${registros.length} ficha${registros.length === 1 ? '' : 's'}${visibles.length > MAX_FILAS ? ` · se muestran las ${MAX_FILAS} más recientes: afina el filtro` : ''}`));
+    raiz.append(el('p', 'nota', `${visibles.length} de ${fichas.length} ficha${fichas.length === 1 ? '' : 's'}${visibles.length > MAX_FILAS ? ` · se muestran las ${MAX_FILAS} más recientes: afina el filtro` : ''}`));
     const lista = el('div', 'lista-div');
     for (const r of visibles.slice(0, MAX_FILAS)) {
       const fila = el('div', 'fila');
@@ -458,6 +558,7 @@ export function montarPanelFichas(opts: {
 
   // Descarga y envío automáticos: al arrancar, al recuperar la conexión y al volver a la app (con un mínimo entre vueltas).
   const auto = () => {
+    void traerNube();
     void descargar(false).then(() => enviar('auto'));
   };
   window.addEventListener('online', auto);

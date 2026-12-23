@@ -702,6 +702,7 @@ body:not(.vista-mapa) .g-modulo { display: none; }
 .fichas-envio .btn { min-height: var(--tap); padding: 4px 12px; }
 .chip-estado.pendiente { background: color-mix(in srgb, var(--acento-tinta) 15%, transparent); color: var(--acento-tinta); }
 .chip-estado.enviada { background: var(--acento); color: var(--acento-sobre); }
+.chip-estado.validada { background: transparent; color: var(--acento-tinta); box-shadow: inset 0 0 0 1px var(--acento-tinta); }
 .chip-estado.rechazada { background: color-mix(in srgb, var(--coral) 15%, transparent); color: var(--coral); }
 
 /* Dibujo del área afectada: la ficha se oculta (sin cerrarse) y no se puede tocar ninguna chincheta mientras se dibuja */
