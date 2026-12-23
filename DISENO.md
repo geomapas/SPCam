@@ -222,3 +222,7 @@ Para que el mapa no se resienta cuando haya miles de puntos de todos los técnic
 - Las funciones van agrupadas por sección (fila con botón `.btn-suave .btn-mini` que pliega/despliega). Buscador `.campo-texto` arriba. Los permisos «solo superusuario» muestran ese texto en vez de casilla.
 - Cada casilla se guarda al marcarla (se bloquea mientras guarda y se revierte con un aviso si falla). Solo tokens, sin animaciones.
 
+
+## Ficha: presentación de preguntas de opciones
+- La definición puede indicar `presentacion`: `DESPLEGABLE` (botón que abre la lista) o `CAPSULAS` (cápsulas en una línea; en selección múltiple se marcan varias). Sin indicar: cápsulas hasta 5 opciones, desplegable si hay más.
+- Un bloque de una sola pregunta con el mismo texto que su título no repite la etiqueta; si es SI/NO, el interruptor va a la derecha de la cabecera.

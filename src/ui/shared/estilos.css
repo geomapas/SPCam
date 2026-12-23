@@ -638,6 +638,9 @@ body:not(.vista-mapa) .g-modulo { display: none; }
 .ficha-ubicacion { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--tap); padding: 8px 12px; border-radius: var(--r-xl); background: var(--tarjeta); border: 1px solid var(--linea); }
 .ficha-ubicacion .btn { min-height: var(--tap); padding: 4px 12px; }
 .opciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.opciones-linea { flex-wrap: nowrap; overflow-x: auto; }
+.opciones-linea .opcion-cap { flex: 1 0 auto; padding-inline: 12px; }
+.seccion-cab .ficha-campo { margin: 0; }
 .opcion-cap { min-height: var(--tap); padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--texto-2); background: var(--tarjeta); border: 1px solid var(--linea); }
 .opcion-cap[aria-pressed="true"] { background: var(--acento); color: var(--acento-sobre); border-color: var(--acento); }
 .selector-btn { width: 100%; min-height: var(--tap); padding: 8px 12px; border-radius: var(--r-xl); display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; font-size: 14px; color: var(--texto); background: var(--tarjeta); border: 1px solid var(--linea); }

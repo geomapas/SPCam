@@ -31,6 +31,8 @@ export interface PreguntaDef {
   condicion: CondicionDef | null;
   /** Nombre del cálculo predefinido en el código de la app (calculos.ts). */
   calculo: string | null;
+  /** Cómo se pinta una pregunta de opciones: lista desplegable o cápsulas (por defecto, cápsulas si son pocas). */
+  presentacion?: 'DESPLEGABLE' | 'CAPSULAS' | null;
 }
 
 export interface BloqueDef {

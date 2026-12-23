@@ -48,6 +48,9 @@ const ROTULOS_FILA: Record<string, { uno: string; anadir: string; quitar: string
 };
 const rotuloFila = (bloque: string) => ROTULOS_FILA[bloque] ?? { uno: 'Fila', anadir: 'Añadir fila', quitar: 'Quitar la fila' };
 
+/** Bloque de una sola pregunta cuyo texto es el del bloque: el título ya lo dice, sobra la etiqueta. */
+const mismoRotulo = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
 const claveDe = (bloque: string, filaUid: string | undefined, pregunta: string) => `${bloque}|${filaUid ?? ''}|${pregunta}`;
 
 /** Lo que se ve de la ficha: bloques, filas y preguntas visibles. Si cambia, hay que repintar. */
@@ -416,7 +419,7 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
       clave,
       error: errorDe(clave),
       // Bloque «Fotos» (una sola pregunta de foto, fuera de filas): el título del bloque ya lo dice.
-      sinEtiqueta: !fila && b.preguntas.length === 1 && e.pregunta.tipo_respuesta === 'FOTO',
+      sinEtiqueta: !fila && b.preguntas.length === 1 && (e.pregunta.tipo_respuesta === 'FOTO' || mismoRotulo(b.titulo, e.pregunta.texto)),
       alCambiar: (v, tecleo) => poner(b, fila, codigo, v, tecleo),
       fotos:
         e.pregunta.tipo_respuesta === 'FOTO'
@@ -575,6 +578,13 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
     if (b.repetible) cab.append(el('span', 'chip-mono', String((reg.filas[b.codigo] ?? []).length)));
     sec.append(cab);
     if (!b.repetible) {
+      const unica = b.preguntas.length === 1 ? b.preguntas[0] : undefined;
+      if (unica && unica.tipo_respuesta === 'SI_NO' && mismoRotulo(b.titulo, unica.texto)) {
+        // «Presencia de…»: el interruptor va en la propia cabecera, a la derecha.
+        const campo = pintarPregunta(b, undefined, unica.codigo);
+        if (campo) cab.append(campo);
+        return sec;
+      }
       const g = agrupar(b);
       for (const p of b.preguntas) {
         if (g.ocultas.has(p.codigo)) continue; // se pintan dentro de su grupo

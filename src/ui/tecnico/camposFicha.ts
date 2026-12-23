@@ -155,6 +155,32 @@ function selector(o: OpcionesCampo): HTMLElement {
   return b;
 }
 
+/** Selección múltiple en una sola línea de cápsulas (se marcan y desmarcan varias). Misma lógica que `multiple`. */
+function capsulasMultiples(o: OpcionesCampo): HTMLElement {
+  const opciones = opcionesDe(o.ind, o.pregunta);
+  const marcadas = new Set(Array.isArray(o.valor) ? o.valor : []);
+  const caja = el('div', 'opciones opciones-linea');
+  caja.setAttribute('role', 'group');
+  caja.setAttribute('aria-label', o.pregunta.texto);
+  for (const op of opciones) {
+    const b = el('button', 'opcion-cap', op.etiqueta);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(marcadas.has(op.codigo)));
+    b.addEventListener('click', () => {
+      const nuevas = new Set(marcadas);
+      if (nuevas.has(op.codigo)) nuevas.delete(op.codigo);
+      else {
+        if (op.excluyente) nuevas.clear();
+        else for (const otra of opciones) if (otra.excluyente) nuevas.delete(otra.codigo);
+        nuevas.add(op.codigo);
+      }
+      o.alCambiar(opciones.filter((x) => nuevas.has(x.codigo)).map((x) => x.codigo), false);
+    });
+    caja.append(b);
+  }
+  return caja;
+}
+
 /** Selección múltiple: filas con casilla. Una opción «excluyente» (p. ej. «Ninguna») desmarca las demás, y al revés. */
 function multiple(o: OpcionesCampo): HTMLElement {
   const opciones = opcionesDe(o.ind, o.pregunta);
@@ -354,10 +380,12 @@ export function crearCampo(o: OpcionesCampo): HTMLElement {
       caja.append(siNo(o));
       break;
     case 'OPCION':
-      caja.append(opcionesDe(o.ind, p).length <= MAX_CAPSULAS ? capsulas(o) : selector(o));
+      caja.append(
+        p.presentacion === 'DESPLEGABLE' || (p.presentacion !== 'CAPSULAS' && opcionesDe(o.ind, p).length > MAX_CAPSULAS) ? selector(o) : capsulas(o),
+      );
       break;
     case 'OPCION_MULTIPLE':
-      caja.append(multiple(o));
+      caja.append(p.presentacion === 'CAPSULAS' ? capsulasMultiples(o) : multiple(o));
       break;
     case 'CALCULADO': {
       const c = el('div', 'ficha-calc');
