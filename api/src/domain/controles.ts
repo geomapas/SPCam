@@ -27,6 +27,7 @@ export interface EntradaControl {
   /** GeoJSON `Polygon` ya validado, como texto. */
   geometria: string;
   registros: string[];
+  observaciones: string | null;
 }
 
 type Par = [number, number];
@@ -84,7 +85,12 @@ export function leerEntradaControl(cuerpo: unknown): EntradaControl | null {
     if (typeof o['nombre'] !== 'string') return null;
     nombre = o['nombre'].trim().slice(0, 200) || null;
   }
-  return { nombre, geometria, registros };
+  let observaciones: string | null = null;
+  if (o['observaciones'] !== undefined && o['observaciones'] !== null) {
+    if (typeof o['observaciones'] !== 'string') return null;
+    observaciones = o['observaciones'].trim().slice(0, 1000) || null;
+  }
+  return { nombre, geometria, registros, observaciones };
 }
 
 // ───────────────────────── Resumen (densidad por especie) ─────────────────────────
@@ -142,14 +148,6 @@ export function resumirControl(ids: string[], respuestas: FilaRespuesta[]): Resu
       if (r.valor_numero !== null && r.valor_numero > 0) superficie.set(r.id_registro, r.valor_numero);
       continue;
     }
-    if (r.pregunta === 'grupos_otras_especies') {
-      if (r.valor_opcion && r.valor_opcion !== 'NINGUNA') grupos.add(r.valor_opcion);
-      continue;
-    }
-    if (r.pregunta.startsWith('especies_')) {
-      if (r.valor_opcion) otras.set(`${r.pregunta}:${r.valor_opcion}`, { pregunta: r.pregunta, codigo: r.valor_opcion });
-      continue;
-    }
     if (r.pregunta !== 'especie' && r.pregunta !== 'estadio' && r.pregunta !== 'animales_20m2') continue;
     const clave = `${r.id_registro}|${r.fila ?? 0}`;
     const f = filas.get(clave) ?? { punto: r.id_registro };
@@ -171,7 +169,7 @@ export function resumirControl(ids: string[], respuestas: FilaRespuesta[]): Resu
     const e = porEspecie.get(f.especie) ?? { puntos: new Set<string>(), animales: 0, estadios: new Map<string, number>() };
     e.puntos.add(f.punto);
     e.animales += f.animales;
-    const est = f.estadio ?? '';
+    const est = /^N\d$/.test(f.estadio ?? '') ? 'NINFA' : (f.estadio ?? '');
     e.estadios.set(est, (e.estadios.get(est) ?? 0) + f.animales);
     porEspecie.set(f.especie, e);
   }
@@ -206,6 +204,7 @@ export function resumirControl(ids: string[], respuestas: FilaRespuesta[]): Resu
 export interface ControlLeido {
   id: string;
   nombre: string | null;
+  observaciones: string | null;
   geometria: unknown;
   creado_por: string;
   creado_por_nombre: string;
@@ -220,6 +219,7 @@ export interface ControlLeido {
 interface FilaControl {
   id_control: string;
   nombre: string | null;
+  observaciones: string | null;
   geometria: string | null;
   creado_por: string | null;
   creado_por_nombre: string | null;
@@ -231,7 +231,7 @@ export async function listarControles(u: UsuarioActual): Promise<ControlLeido[]>
   const todos = veTodos(u);
   const parametros = { todos, email: u.email };
   const controles = await consultar<FilaControl>(
-    `SELECT c.id_control, c.nombre, c.geometria, c.creado_por, us.nombre AS creado_por_nombre, c.creado_en
+    `SELECT c.id_control, c.nombre, c.observaciones, c.geometria, c.creado_por, us.nombre AS creado_por_nombre, c.creado_en
        FROM dbo.SPCMTCONTR c
        LEFT JOIN dbo.usuarios us ON us.email = c.creado_por
       WHERE c.eliminado_en IS NULL
@@ -259,7 +259,7 @@ export async function listarControles(u: UsuarioActual): Promise<ControlLeido[]>
        JOIN dbo.SPCMTREGIS r ON r.id_registro = x.id_registro
       WHERE x.eliminado_en IS NULL AND r.eliminado_en IS NULL AND r.id_control IS NOT NULL
         AND (@todos = 1 OR r.tecnico_email = @email)
-        AND (x.pregunta IN (N'especie', N'estadio', N'animales_20m2', N'superficie_m2', N'grupos_otras_especies') OR x.pregunta LIKE N'especies[_]%')`,
+        AND x.pregunta IN (N'especie', N'estadio', N'animales_20m2', N'superficie_m2')`,
     parametros,
   );
 
@@ -279,6 +279,7 @@ export async function listarControles(u: UsuarioActual): Promise<ControlLeido[]>
     return {
       id,
       nombre: c.nombre,
+      observaciones: c.observaciones,
       geometria: c.geometria ? (JSON.parse(c.geometria) as unknown) : null,
       creado_por: c.creado_por ?? '',
       creado_por_nombre: c.creado_por_nombre ?? c.creado_por ?? '',
@@ -322,9 +323,9 @@ IF EXISTS (SELECT 1 FROM dbo.SPCMTREGIS r JOIN @m m ON m.id = r.id_registro WHER
   THROW 50409, N'ya_en_control', 1;
 
 IF @existe = 1
-  UPDATE dbo.SPCMTCONTR SET nombre = @nombre, geometria = @geometria WHERE id_control = @idc;
+  UPDATE dbo.SPCMTCONTR SET nombre = @nombre, geometria = @geometria, observaciones = @observaciones WHERE id_control = @idc;
 ELSE
-  INSERT INTO dbo.SPCMTCONTR (id_control, nombre, geometria, creado_por) VALUES (@idc, @nombre, @geometria, @email);
+  INSERT INTO dbo.SPCMTCONTR (id_control, nombre, geometria, creado_por, observaciones) VALUES (@idc, @nombre, @geometria, @email, @observaciones);
 
 UPDATE dbo.SPCMTREGIS SET id_control = NULL WHERE id_control = @idc AND id_registro NOT IN (SELECT id FROM @m);
 UPDATE dbo.SPCMTREGIS SET id_control = @idc WHERE id_registro IN (SELECT id FROM @m) AND (id_control IS NULL OR id_control <> @idc);
@@ -351,6 +352,7 @@ export async function guardarControl(id: string, usuario: UsuarioActual, cuerpo:
       email: usuario.email,
       gestor: esGestor(usuario),
       nombre: entrada.nombre,
+      observaciones: entrada.observaciones,
       geometria: new TextoLargo(entrada.geometria),
       ids: JSON.stringify(entrada.registros),
     });

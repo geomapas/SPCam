@@ -1,3 +1,4 @@
+import { resumirRodal } from '@/domain/controles/rodal';
 import { crearGestorControles, type GestorControles } from '@/domain/controles';
 import { textoAPoligono, type GestorFormularios } from '@/domain/formularios';
 import { puede } from '@/domain/permisos';
@@ -40,20 +41,46 @@ export function montarControlesMovil(opts: { app: MapaApp; fichas: GestorFormula
     );
   }
 
+  const ETIQUETA_ESTADIO: Record<string, string> = { NINFA: 'Ninfa', ADULTO: 'Adulto', COPULA: 'Cópula', HEMBRA_GRAVIDA: 'Hembra grávida', RODAL_PUESTA: 'Rodal de puesta' };
+
+  /** Etiquetas de las especies de ortópteros, de las definiciones de formulario guardadas en el dispositivo. */
+  async function etiquetasEspecies(): Promise<Map<string, string>> {
+    const m = new Map<string, string>();
+    for (const f of await fichas.listarFormularios()) {
+      const cat = (f.definicion as unknown as { catalogos?: Record<string, { opciones?: Array<{ codigo: string; etiqueta?: string }> }> }).catalogos?.['SALTAMONTES_ESPECIE'];
+      for (const o of cat?.opciones ?? []) m.set(o.codigo, o.etiqueta ?? o.codigo);
+    }
+    return m;
+  }
+
   async function abrirControl(id: string): Promise<void> {
     const c = (await gestor.listarVigentes()).find((x) => x.id === id);
     if (!c) return;
     const cont = document.createElement('div');
     const estado = c.error_envio ?? (c.pendienteNube ? 'Aún no se ha enviado a la nube.' : 'Enviado a la nube.');
-    for (const t of [`${c.registros.length} puntos unidos.`, estado]) {
+    const ids = new Set(c.registros);
+    const resumen = resumirRodal((await fichas.listarRegistros()).filter((r) => ids.has(r.id)));
+    const etiquetas = await etiquetasEspecies();
+    const n = (x: number, d = 0): string => x.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const lineas = [
+      `${c.registros.length} puntos · ${n(resumen.animales)} individuos · ${n(resumen.densidad, 3)} ind/m²`,
+      ...resumen.especies.map(
+        (e) =>
+          `${etiquetas.get(e.especie) ?? e.especie}: ${n(e.animales)} ind. en ${e.puntos} ${e.puntos === 1 ? 'punto' : 'puntos'} · ${n(e.densidad, 3)} ind/m²` +
+          (e.estadios.length ? ` (${e.estadios.map((s) => `${ETIQUETA_ESTADIO[s.estadio] ?? s.estadio} ${n(s.animales)}`).join(', ')})` : ''),
+      ),
+      ...(c.observaciones ? [`Observaciones: ${c.observaciones}`] : []),
+      estado,
+    ];
+    for (const t of lineas) {
       const p = document.createElement('p');
       p.className = 'nota';
       p.textContent = t;
       cont.append(p);
     }
     abrirModal({
-      etiqueta: 'Control',
-      titulo: c.nombre ?? 'Control',
+      etiqueta: 'Rodal',
+      titulo: c.nombre ?? 'Rodal',
       contenido: cont,
       botones: [
         { texto: 'Cerrar', clase: 'suave' },
@@ -80,7 +107,7 @@ export function montarControlesMovil(opts: { app: MapaApp; fichas: GestorFormula
     alGuardar: async (contorno) => {
       const r = await pedirDatosControl(contorno);
       if (!r) return false;
-      await gestor.crear({ nombre: r.nombre, geometria: contorno.geometria, registros: r.ids });
+      await gestor.crear({ nombre: r.nombre, observaciones: r.observaciones, geometria: contorno.geometria, registros: r.ids });
       mostrarAviso(`Control creado con ${r.ids.length} puntos.`);
       void enviar(true);
       return true;

@@ -35,6 +35,8 @@ export interface ResumenControl {
 export interface ControlNube {
   id: string;
   nombre: string | null;
+  /** Texto libre del técnico que lo creó. */
+  observaciones?: string | null;
   /** GeoJSON `Polygon` ([lon, lat], anillo cerrado). */
   geometria: unknown;
   creado_por: string;
@@ -52,6 +54,7 @@ export interface ControlLocal {
   /** UUID creado en el dispositivo: es también el id en el servidor. */
   id: string;
   nombre: string | null;
+  observaciones?: string | null;
   /** Texto GeoJSON `Polygon` (lo que genera `poligonoATexto`). */
   geometria: string;
   /** Ids de los registros (fichas) unidos. */

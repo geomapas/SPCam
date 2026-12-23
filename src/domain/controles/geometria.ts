@@ -22,6 +22,13 @@ export function puntosDentro<T extends { lat: number; lon: number; estado: strin
   return puntos.filter((p) => p.estado === 'LIBRE' && puntoEnPoligono(p, poligono));
 }
 
+/** Nombre automático de un rodal nuevo: «Rodal ABC-20261214-1032» (el código es el del técnico, si lo tiene). */
+export function nombreRodal(ahora: number, codigo?: string | null): string {
+  const d = new Date(ahora);
+  const dos = (n: number): string => String(n).padStart(2, '0');
+  return `Rodal ${codigo ? `${codigo}-` : ''}${d.getFullYear()}${dos(d.getMonth() + 1)}${dos(d.getDate())}-${dos(d.getHours())}${dos(d.getMinutes())}`;
+}
+
 /** Nombre sugerido para un control nuevo: «Control 14/12/2026 10:32». */
 export function nombreSugerido(ahora: number): string {
   const d = new Date(ahora);

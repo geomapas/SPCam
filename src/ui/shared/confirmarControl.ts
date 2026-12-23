@@ -1,4 +1,5 @@
-import { nombreSugerido } from '@/domain/controles/geometria';
+import { nombreRodal } from '@/domain/controles/geometria';
+import { usuarioActual } from '@/domain/sesion';
 import type { ContornoParaUnir } from './herramientaControl';
 import { abrirModal } from './modal';
 
@@ -15,18 +16,18 @@ const fechaCorta = (ms: number): string => new Date(ms).toLocaleString('es-ES', 
  * Ventana de confirmación al unir puntos: nombre del control y la lista de puntos de dentro, que se pueden desmarcar.
  * Devuelve el nombre y los ids elegidos, o null si se cancela. Hacen falta al menos 2 puntos marcados.
  */
-export function pedirDatosControl(c: ContornoParaUnir): Promise<{ nombre: string | null; ids: string[] } | null> {
+export function pedirDatosControl(c: ContornoParaUnir): Promise<{ nombre: string | null; observaciones: string | null; ids: string[] } | null> {
   return new Promise((resolver) => {
     const cont = el('div', 'control-confirmar');
 
-    const nombre = el('input', 'campo-texto');
-    nombre.type = 'text';
-    nombre.maxLength = 80;
-    nombre.value = nombreSugerido(Date.now());
-    nombre.autocomplete = 'off';
-    nombre.setAttribute('aria-label', 'Nombre del control');
+    // El nombre es automático; el técnico solo escribe observaciones.
+    const nombreAuto = nombreRodal(Date.now(), usuarioActual().codigo);
+    const obs = el('textarea', 'campo-texto');
+    obs.rows = 3;
+    obs.maxLength = 1000;
+    obs.setAttribute('aria-label', 'Observaciones');
     const bloqueNombre = el('div', 'control-campo');
-    bloqueNombre.append(el('span', 'campo-etiqueta', 'Nombre del control'), nombre);
+    bloqueNombre.append(el('p', 'nota', `Nombre: ${nombreAuto}`), el('span', 'campo-etiqueta', 'Observaciones'), obs);
 
     const lista = el('div', 'control-lista');
     const marcas: Array<{ id: string; caja: HTMLInputElement }> = [];
@@ -47,7 +48,7 @@ export function pedirDatosControl(c: ContornoParaUnir): Promise<{ nombre: string
     cont.append(bloqueNombre, el('p', 'nota', 'Puntos que se unirán (desmarca los que no quieras):'), lista, ...notas.map((t) => el('p', 'nota', t)));
 
     let decidido = false;
-    const terminar = (r: { nombre: string | null; ids: string[] } | null): void => {
+    const terminar = (r: { nombre: string | null; observaciones: string | null; ids: string[] } | null): void => {
       if (decidido) return;
       decidido = true;
       resolver(r);
@@ -56,7 +57,7 @@ export function pedirDatosControl(c: ContornoParaUnir): Promise<{ nombre: string
 
     const m = abrirModal({
       etiqueta: 'Control',
-      titulo: 'Unir puntos en un control',
+      titulo: 'Crear rodal',
       contenido: cont,
       botones: [
         { texto: 'Cancelar', clase: 'suave' },
@@ -70,17 +71,14 @@ export function pedirDatosControl(c: ContornoParaUnir): Promise<{ nombre: string
               window.setTimeout(() => (boton.textContent = 'Unir'), 1800);
               return;
             }
-            terminar({ nombre: nombre.value.trim() || null, ids });
+            terminar({ nombre: nombreAuto, observaciones: obs.value.trim() || null, ids });
             cerrar();
           },
         },
       ],
       alCerrar: () => terminar(null),
     });
-    nombre.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter') m.botones[1]?.click();
-    });
-    nombre.focus();
-    nombre.select();
+    void m;
+    obs.focus();
   });
 }

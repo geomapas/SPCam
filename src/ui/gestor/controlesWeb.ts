@@ -74,6 +74,7 @@ export function montarControlesWeb(opts: {
       tablaEspecies(c.resumen, etiquetaEspecie),
     );
     if (c.resumen.otros_grupos.length > 0) cont.append(p(`Otras especies observadas en algún punto: ${c.resumen.otros_grupos.join(', ')}.`));
+    if (c.observaciones) cont.append(p(`Observaciones: ${c.observaciones}`));
     if (c.parcial) cont.append(p('Este control tiene puntos de otros técnicos que no ves: el resumen solo cuenta los tuyos.'));
     abrirModal({
       etiqueta: 'Control',
@@ -125,7 +126,7 @@ export function montarControlesWeb(opts: {
       const r = await pedirDatosControl(contorno);
       if (!r) return false;
       try {
-        await crearControlNube(nuevoUid(), { nombre: r.nombre, geometria: JSON.parse(contorno.geometria) as unknown, registros: r.ids });
+        await crearControlNube(nuevoUid(), { nombre: r.nombre, observaciones: r.observaciones, geometria: JSON.parse(contorno.geometria) as unknown, registros: r.ids });
       } catch (e) {
         mostrarAviso(e instanceof Error ? e.message : 'No se pudo crear el control.', 'error');
         return false; // el contorno sigue abierto para reintentar

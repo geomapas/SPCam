@@ -1,3 +1,4 @@
+import { sirveParaRodal } from './rodal';
 import { ErrorEnvio } from '@/domain/formularios/gestor';
 import { idControl, nuevoUid } from '@/domain/formularios/motor';
 import type { RegistroLocal } from '@/domain/formularios/tipos';
@@ -13,7 +14,7 @@ export interface AlmacenControles {
 /** Adónde se envían los controles (implementado en data/api/controlesApi.ts). Lanza ErrorEnvio si no se pudo. */
 export interface DestinoControles {
   readonly disponible: boolean;
-  guardar(id: string, cuerpo: { nombre: string | null; geometria: unknown; registros: string[] }): Promise<void>;
+  guardar(id: string, cuerpo: { nombre: string | null; observaciones?: string | null; geometria: unknown; registros: string[] }): Promise<void>;
   /** Deshace el control en la nube (si ya no existe, también vale). */
   borrar(id: string): Promise<void>;
 }
@@ -70,6 +71,7 @@ export class GestorControles {
     const salida: PuntoUnible[] = [];
     for (const r of registros) {
       if (r.lat === null || r.lon === null) continue;
+      if (!sirveParaRodal(r)) continue; // solo puntos con ortópteros (y densidad suficiente)
       salida.push({
         id: r.id,
         lat: r.lat,
@@ -83,7 +85,7 @@ export class GestorControles {
   }
 
   /** Crea un control con los puntos dados. Lanza Error si no se puede (menos de 2 puntos o alguno ya está en otro control). */
-  async crear(datos: { nombre: string | null; geometria: string; registros: string[] }): Promise<ControlLocal> {
+  async crear(datos: { nombre: string | null; observaciones?: string | null; geometria: string; registros: string[] }): Promise<ControlLocal> {
     const ids = [...new Set(datos.registros)];
     if (ids.length < 2) throw new Error('Un control necesita al menos 2 puntos.');
     const ocupados = new Set((await this.listarVigentes()).flatMap((c) => c.registros));
@@ -91,6 +93,7 @@ export class GestorControles {
     const c: ControlLocal = {
       id: nuevoUid(),
       nombre: datos.nombre?.trim() || null,
+      observaciones: datos.observaciones?.trim() || null,
       geometria: datos.geometria,
       registros: ids,
       creado: Date.now(),
@@ -171,7 +174,7 @@ export class GestorControles {
       }
       const instantanea = vivos.length === c.registros.length ? c : { ...c, registros: vivos };
       try {
-        await this.destino.guardar(c.id, { nombre: c.nombre, geometria: JSON.parse(c.geometria) as unknown, registros: vivos });
+        await this.destino.guardar(c.id, { nombre: c.nombre, observaciones: c.observaciones ?? null, geometria: JSON.parse(c.geometria) as unknown, registros: vivos });
       } catch (e) {
         const mensaje = e instanceof ErrorEnvio ? e.message : 'No se pudo enviar el control.';
         res.mensaje = mensaje;

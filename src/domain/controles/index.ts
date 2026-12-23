@@ -9,5 +9,5 @@ export function crearGestorControles(fichas: OrigenFichas): GestorControles {
 }
 
 export { GestorControles } from './gestor';
-export { centroDe, nombreSugerido, puntoEnPoligono, puntosDentro } from './geometria';
+export { centroDe, nombreRodal, nombreSugerido, puntoEnPoligono, puntosDentro } from './geometria';
 export type * from './tipos';

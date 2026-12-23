@@ -146,7 +146,7 @@ const TABLA: Record<Permiso, Record<Perfil, boolean>> = {
   validar_fichas: { tecnico: false, colaborador: false, gestor: true },
   reabrir_fichas: { tecnico: false, colaborador: false, gestor: true },
   ver_historial_ficha: { tecnico: false, colaborador: false, gestor: true },
-  fusionar_controles: { tecnico: false, colaborador: false, gestor: true },
+  fusionar_controles: { tecnico: true, colaborador: false, gestor: true },
   ver_pestana_mapa: { tecnico: true, colaborador: false, gestor: true },
   ver_pestana_datos: { tecnico: false, colaborador: false, gestor: true },
   ver_pestana_gestion: { tecnico: false, colaborador: false, gestor: true },

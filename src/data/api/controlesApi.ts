@@ -58,7 +58,7 @@ export async function listarControles(): Promise<ControlNube[]> {
 }
 
 /** Crea un control en la nube con los puntos dados (web: se hace en línea, sin cola). */
-export async function crearControlNube(id: string, cuerpo: { nombre: string | null; geometria: unknown; registros: string[] }): Promise<void> {
+export async function crearControlNube(id: string, cuerpo: { nombre: string | null; observaciones?: string | null; geometria: unknown; registros: string[] }): Promise<void> {
   try {
     await apiLlamar('PUT', `/controles/${id}`, cuerpo, 60_000);
   } catch (e) {
