@@ -73,7 +73,8 @@ export function montarControlesWeb(opts: {
     const p = (t: string): HTMLElement => Object.assign(document.createElement('p'), { className: 'nota', textContent: t });
     // Lo primero: los puntos (ids) que forman el área
     const porId = new Map(opts.registros().map((r) => [r.id, etiquetaRegistro(r)] as const));
-    const puntosTxt = c.registros.map((id) => porId.get(id) ?? id.slice(0, 8).toUpperCase());
+    const deApi = new Map((c.puntos ?? []).map((x) => [x.id, x.nombre] as const));
+    const puntosTxt = c.registros.map((id) => deApi.get(id) ?? porId.get(id) ?? id.slice(0, 8).toUpperCase());
     const lp = document.createElement('p');
     lp.className = 'control-puntos';
     lp.append(Object.assign(document.createElement('strong'), { textContent: `Puntos (${puntosTxt.length}): ` }), puntosTxt.join(', '));

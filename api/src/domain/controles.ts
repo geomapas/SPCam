@@ -211,6 +211,8 @@ export interface ControlLeido {
   creado_en: string;
   /** Puntos del control que el usuario puede ver. */
   registros: string[];
+  /** Nombre de cada uno de esos puntos (el del punto o, si no tiene, fecha + 4 letras del id), para mostrarlos sin cargar las fichas. */
+  puntos: Array<{ id: string; nombre: string }>;
   /** true si el control tiene más puntos que los que ve este usuario (el resumen es solo de los que ve). */
   parcial: boolean;
   resumen: ResumenControl;
@@ -242,8 +244,8 @@ export async function listarControles(u: UsuarioActual): Promise<ControlLeido[]>
   );
   if (controles.length === 0) return [];
 
-  const miembros = await consultar<{ id_registro: string; id_control: string }>(
-    `SELECT r.id_registro, r.id_control
+  const miembros = await consultar<{ id_registro: string; id_control: string; nombre_punto: string | null; fecha_hora: Date }>(
+    `SELECT r.id_registro, r.id_control, r.nombre_punto, r.fecha_hora
        FROM dbo.SPCMTREGIS r
        JOIN dbo.SPCMTCONTR c ON c.id_control = r.id_control AND c.eliminado_en IS NULL
       WHERE r.eliminado_en IS NULL AND (@todos = 1 OR r.tecnico_email = @email)`,
@@ -264,12 +266,21 @@ export async function listarControles(u: UsuarioActual): Promise<ControlLeido[]>
   );
 
   const idsDe = new Map<string, string[]>();
+  const nombresDe = new Map<string, Array<{ id: string; nombre: string }>>();
+  const dos = (n: number): string => String(n).padStart(2, '0');
   for (const m of miembros) {
     const c = m.id_control.toLowerCase();
+    const idr = m.id_registro.toLowerCase();
     const l = idsDe.get(c) ?? [];
-    l.push(m.id_registro.toLowerCase());
+    l.push(idr);
     idsDe.set(c, l);
+    const d = new Date(m.fecha_hora);
+    const nombre = m.nombre_punto ?? `${d.getFullYear()}${dos(d.getMonth() + 1)}${dos(d.getDate())}-${idr.replace(/-/g, '').slice(0, 4).toUpperCase()}`;
+    const ln = nombresDe.get(c) ?? [];
+    ln.push({ id: idr, nombre });
+    nombresDe.set(c, ln);
   }
+  for (const l of nombresDe.values()) l.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const total = new Map(totales.map((t) => [t.id_control.toLowerCase(), t.n]));
   const normalizadas = respuestas.map((r) => ({ ...r, id_registro: r.id_registro.toLowerCase() }));
 
@@ -285,6 +296,7 @@ export async function listarControles(u: UsuarioActual): Promise<ControlLeido[]>
       creado_por_nombre: c.creado_por_nombre ?? c.creado_por ?? '',
       creado_en: new Date(c.creado_en).toISOString(),
       registros: ids,
+      puntos: nombresDe.get(id) ?? [],
       parcial: (total.get(id) ?? 0) > ids.length,
       resumen: resumirControl(ids, normalizadas),
     };

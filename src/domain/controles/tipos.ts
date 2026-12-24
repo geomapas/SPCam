@@ -44,6 +44,8 @@ export interface ControlNube {
   creado_en: string;
   /** Puntos del control que el usuario puede ver. */
   registros: string[];
+  /** Nombre de cada punto del control (vengan o no en la lista del mapa). */
+  puntos?: Array<{ id: string; nombre: string }>;
   /** true = el control tiene más puntos que los que ve este usuario (el resumen es solo de los que ve). */
   parcial: boolean;
   resumen: ResumenControl;
