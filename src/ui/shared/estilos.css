@@ -966,5 +966,11 @@ body:not(.escritorio) .popover-dock .tarjeta-popover.ancho-64 { width: 100%; }
 .regla-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; border-bottom: 1px solid var(--linea); }
 .regla-fila .campo-texto { min-height: 36px; width: auto; flex: 1 1 140px; }
 .regla-fila input[type="number"] { flex: 0 1 100px; }
+.regla-fila { flex-direction: column; align-items: stretch; }
+.regla-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.regla-conds { display: flex; flex-direction: column; gap: 8px; }
+.regla-cond { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.regla-conds .regla-comb { align-self: flex-start; flex: 0 0 auto; width: auto; min-width: 180px; font-weight: 600; }
+.regla-conds > .btn { align-self: flex-start; }
 .regla-activa { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
 .datos-tabla td.apagado { opacity: .4; }

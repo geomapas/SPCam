@@ -14,6 +14,7 @@ const fmtFecha = (iso: string): string => new Date(iso).toLocaleString('es-ES', 
 
 /** Texto corto de una alerta: «Densidad anormal · 32,5 (umbral > 20)». */
 export function resumenAlerta(a: AlertaNube): string {
+  if (a.detalle) return `${a.regla} · ${a.detalle}`;
   const v = a.valor === null ? '' : fmtNum.format(a.valor);
   const u = a.umbral === null ? '' : ` (umbral ${a.operador} ${fmtNum.format(a.umbral)})`;
   return `${a.regla}${v ? ` · ${v}` : ''}${u}`;

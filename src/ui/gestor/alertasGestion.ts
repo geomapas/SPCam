@@ -3,6 +3,7 @@ import {
   cargarConfigAlertas,
   guardarDestinatarioAlerta,
   guardarReglaAlerta,
+  type CondicionRegla,
   type ConfigAlertas,
   type Destinatario,
   type Regla,
@@ -15,26 +16,28 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto
   if (texto !== undefined) e.textContent = texto;
   return e;
 }
-const OPERADORES: Array<[string, string]> = [
+const OPERADORES: Array<[CondicionRegla['operador'], string]> = [
   ['>', 'es mayor que'],
   ['>=', 'es mayor o igual que'],
   ['<', 'es menor que'],
   ['<=', 'es menor o igual que'],
+  ['=', 'es igual a'],
 ];
+const MAX_CONDICIONES = 6;
 const aviso = (e: unknown): void => mostrarAviso(e instanceof Error ? e.message : 'No se pudo guardar el cambio.', 'error');
 
 /**
- * Gestión → «Alertas»: reglas (formulario + campo numérico + condición + umbral) y quién las recibe (correo / push).
- * Las reglas son genéricas para poder añadir más adelante otras condiciones (p. ej. una especie concreta).
+ * Admin → «Alertas»: reglas (nombre, formulario y una o varias condiciones sobre la densidad de la fila y la especie, unidas por
+ * «Y» u «O») y quién las recibe (solo gestores; correo / push).
  */
 export function montarAlertasGestion(contenedor: HTMLElement): void {
   const reglasCaja = el('div', 'datos-tarjeta');
   const destCaja = el('div', 'datos-tarjeta');
   contenedor.append(
-    el('p', 'nota', 'Cuando un técnico completa una ficha que cumple una regla, se crea una alerta para cada destinatario activo. Los cambios se guardan al momento.'),
+    el('p', 'nota', 'Cuando un técnico completa una ficha que cumple una regla (en alguna de sus filas de especie), se crea una alerta para cada destinatario activo. Con varias condiciones, «Y» exige que se cumplan todas en la misma fila y «O» que se cumpla alguna. Los cambios se guardan al momento.'),
     el('h2', 'etiqueta-sec', 'Reglas'),
     reglasCaja,
-    el('h2', 'etiqueta-sec', 'Quién recibe las alertas'),
+    el('h2', 'etiqueta-sec', 'Quién recibe las alertas (solo gestores)'),
     destCaja,
   );
 
@@ -53,9 +56,16 @@ export function montarAlertasGestion(contenedor: HTMLElement): void {
     const nueva = el('button', 'btn btn-suave btn-mini', 'Añadir regla');
     nueva.type = 'button';
     nueva.addEventListener('click', () => {
-      const f = c.formularios.find((x) => x.campos.length > 0);
-      if (!f) return mostrarAviso('Ningún formulario tiene campos numéricos para vigilar.', 'error');
-      const base = { id_regla: null, nombre: 'Nueva regla', id_formulario: f.id_formulario, pregunta: f.campos[0]!.codigo, operador: '>', umbral: 0, activa: false };
+      const f = c.formularios.find((x) => x.densidad);
+      if (!f) return mostrarAviso('Ningún formulario tiene densidad por fila para vigilar.', 'error');
+      const base: Regla = {
+        id_regla: null,
+        nombre: 'Nueva regla',
+        id_formulario: f.id_formulario,
+        combinador: 'Y',
+        condiciones: [{ campo: 'densidad', operador: '>', valor_numero: 20, valor_texto: null }],
+        activa: false,
+      };
       void guardarReglaAlerta(base).then(() => cargar(), aviso);
     });
     reglasCaja.append(nueva);
@@ -76,10 +86,12 @@ export function montarAlertasGestion(contenedor: HTMLElement): void {
 
   function filaRegla(c: ConfigAlertas, r: Regla): HTMLElement {
     const caja = el('div', 'regla-fila');
-    const estado = { ...r };
+    const estado: Regla = { ...r, condiciones: r.condiciones.map((x) => ({ ...x })) };
     const guardar = (): void => {
       void guardarReglaAlerta(estado).catch(aviso);
     };
+    const form = (): ConfigAlertas['formularios'][number] | undefined => c.formularios.find((x) => x.id_formulario === estado.id_formulario);
+
     const nombre = el('input', 'campo-texto');
     nombre.type = 'text';
     nombre.maxLength = 100;
@@ -91,48 +103,9 @@ export function montarAlertasGestion(contenedor: HTMLElement): void {
     });
 
     const selForm = el('select', 'campo-texto');
-    selForm.setAttribute('aria-label', 'Formulario');
-    for (const f of c.formularios.filter((x) => x.campos.length > 0)) selForm.append(new Option(f.nombre, f.id_formulario));
+    selForm.setAttribute('aria-label', 'Ficha');
+    for (const f of c.formularios.filter((x) => x.densidad || x.especies.length > 0)) selForm.append(new Option(f.nombre, f.id_formulario));
     selForm.value = r.id_formulario;
-    const selCampo = el('select', 'campo-texto');
-    selCampo.setAttribute('aria-label', 'Campo');
-    const pintarCampos = (): void => {
-      selCampo.replaceChildren();
-      const f = c.formularios.find((x) => x.id_formulario === selForm.value);
-      for (const k of f?.campos ?? []) selCampo.append(new Option(k.unidad ? `${k.texto} (${k.unidad})` : k.texto, k.codigo));
-      if (f?.campos.some((k) => k.codigo === estado.pregunta)) selCampo.value = estado.pregunta;
-    };
-    pintarCampos();
-    selForm.addEventListener('change', () => {
-      estado.id_formulario = selForm.value;
-      pintarCampos();
-      estado.pregunta = selCampo.value;
-      guardar();
-    });
-    selCampo.addEventListener('change', () => {
-      estado.pregunta = selCampo.value;
-      guardar();
-    });
-
-    const selOp = el('select', 'campo-texto');
-    selOp.setAttribute('aria-label', 'Condición');
-    for (const [v, t] of OPERADORES) selOp.append(new Option(t, v));
-    selOp.value = r.operador;
-    selOp.addEventListener('change', () => {
-      estado.operador = selOp.value;
-      guardar();
-    });
-    const umbral = el('input', 'campo-texto');
-    umbral.type = 'number';
-    umbral.step = 'any';
-    umbral.value = r.umbral === null ? '' : String(r.umbral);
-    umbral.setAttribute('aria-label', 'Umbral');
-    umbral.addEventListener('change', () => {
-      const n = Number(umbral.value);
-      if (!Number.isFinite(n) || umbral.value === '') return void (umbral.value = String(estado.umbral ?? ''));
-      estado.umbral = n;
-      guardar();
-    });
 
     const activa = el('input', 'casilla');
     activa.type = 'checkbox';
@@ -146,9 +119,123 @@ export function montarAlertasGestion(contenedor: HTMLElement): void {
 
     const borrar = el('button', 'btn btn-coral btn-mini', 'Borrar regla');
     borrar.type = 'button';
-    borrar.addEventListener('click', () => void borrarReglaAlerta(r.id_regla).then(() => cargar(), aviso));
+    borrar.addEventListener('click', () => void borrarReglaAlerta(r.id_regla as number).then(() => cargar(), aviso));
 
-    caja.append(nombre, selForm, selCampo, selOp, umbral, etiquetaActiva, borrar);
+    const conds = el('div', 'regla-conds');
+    const pintarCondiciones = (): void => {
+      conds.replaceChildren();
+      const f = form();
+      estado.condiciones.forEach((k, i) => {
+        if (i > 0) {
+          // «Y» / «O»: es una sola para toda la regla, así que se cambia en todas a la vez
+          const comb = el('select', 'campo-texto regla-comb');
+          comb.setAttribute('aria-label', 'Unir condiciones con');
+          comb.append(new Option('Y (se cumplen todas)', 'Y'), new Option('O (basta una)', 'O'));
+          comb.value = estado.combinador;
+          comb.addEventListener('change', () => {
+            estado.combinador = comb.value === 'O' ? 'O' : 'Y';
+            guardar();
+            pintarCondiciones();
+          });
+          conds.append(comb);
+        }
+        const fila = el('div', 'regla-cond');
+        const campo = el('select', 'campo-texto');
+        campo.setAttribute('aria-label', 'Campo');
+        if (f?.densidad) campo.append(new Option('Densidad (de esta fila)', 'densidad'));
+        if (f && f.especies.length > 0) campo.append(new Option('Especie', 'especie'));
+        campo.value = k.campo;
+        const op = el('select', 'campo-texto');
+        op.setAttribute('aria-label', 'Condición');
+        const ops = k.campo === 'especie' ? OPERADORES.filter(([v]) => v === '=') : OPERADORES;
+        for (const [v, t] of ops) op.append(new Option(t, v));
+        op.value = k.operador;
+        op.disabled = ops.length === 1;
+        let valor: HTMLElement;
+        if (k.campo === 'especie') {
+          const sel = el('select', 'campo-texto');
+          sel.setAttribute('aria-label', 'Especie');
+          for (const e of f?.especies ?? []) sel.append(new Option(e.etiqueta, e.codigo));
+          sel.value = k.valor_texto ?? '';
+          sel.addEventListener('change', () => {
+            k.valor_texto = sel.value;
+            guardar();
+          });
+          valor = sel;
+        } else {
+          const num = el('input', 'campo-texto');
+          num.type = 'number';
+          num.step = 'any';
+          num.placeholder = 'ind/m²';
+          num.value = k.valor_numero === null ? '' : String(k.valor_numero);
+          num.setAttribute('aria-label', 'Valor');
+          num.addEventListener('change', () => {
+            const n = Number(num.value);
+            if (!Number.isFinite(n) || num.value === '') return void (num.value = String(k.valor_numero ?? ''));
+            k.valor_numero = n;
+            guardar();
+          });
+          valor = num;
+        }
+        campo.addEventListener('change', () => {
+          if (campo.value === 'especie') Object.assign(k, { campo: 'especie', operador: '=', valor_numero: null, valor_texto: f?.especies[0]?.codigo ?? null });
+          else Object.assign(k, { campo: 'densidad', operador: '>', valor_numero: 20, valor_texto: null });
+          guardar();
+          pintarCondiciones();
+        });
+        op.addEventListener('change', () => {
+          k.operador = op.value as CondicionRegla['operador'];
+          guardar();
+        });
+        fila.append(campo, op, valor);
+        if (estado.condiciones.length > 1) {
+          const quitar = el('button', 'btn btn-suave btn-mini', 'Quitar');
+          quitar.type = 'button';
+          quitar.addEventListener('click', () => {
+            estado.condiciones.splice(i, 1);
+            guardar();
+            pintarCondiciones();
+          });
+          fila.append(quitar);
+        }
+        conds.append(fila);
+      });
+      if (estado.condiciones.length < MAX_CONDICIONES) {
+        const mas = el('button', 'btn btn-suave btn-mini', 'Añadir condición');
+        mas.type = 'button';
+        mas.addEventListener('click', () => {
+          const f2 = form();
+          const usada = new Set(estado.condiciones.map((x) => x.campo));
+          const nuevo: CondicionRegla =
+            f2 && f2.especies.length > 0 && (usada.has('densidad') || !f2.densidad)
+              ? { campo: 'especie', operador: '=', valor_numero: null, valor_texto: f2.especies[0]!.codigo }
+              : { campo: 'densidad', operador: '>', valor_numero: 20, valor_texto: null };
+          estado.condiciones.push(nuevo);
+          guardar();
+          pintarCondiciones();
+        });
+        conds.append(mas);
+      }
+    };
+    pintarCondiciones();
+
+    selForm.addEventListener('change', () => {
+      estado.id_formulario = selForm.value;
+      const f = form();
+      // Las condiciones que el nuevo formulario no admite se sustituyen por una de densidad o de especie
+      estado.condiciones = estado.condiciones.filter((k) => (k.campo === 'densidad' ? f?.densidad : f?.especies.some((e) => e.codigo === k.valor_texto)));
+      if (estado.condiciones.length === 0) {
+        estado.condiciones = f?.densidad
+          ? [{ campo: 'densidad', operador: '>', valor_numero: 20, valor_texto: null }]
+          : [{ campo: 'especie', operador: '=', valor_numero: null, valor_texto: f?.especies[0]?.codigo ?? null }];
+      }
+      guardar();
+      pintarCondiciones();
+    });
+
+    const cab = el('div', 'regla-cab');
+    cab.append(nombre, selForm, etiquetaActiva, borrar);
+    caja.append(cab, conds);
     return caja;
   }
 

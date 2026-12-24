@@ -19,6 +19,8 @@ export interface AlertaNube {
   lon: number | null;
   fecha_hora: string | null;
   id_formulario: string;
+  /** Qué disparó la alerta (especie y densidad de la fila). */
+  detalle?: string | null;
 }
 export interface Umbral {
   id_formulario: string;
@@ -26,13 +28,19 @@ export interface Umbral {
   operador: string;
   umbral: number;
 }
+export interface CondicionRegla {
+  campo: 'densidad' | 'especie';
+  operador: '>' | '>=' | '<' | '<=' | '=';
+  valor_numero: number | null;
+  valor_texto: string | null;
+}
 export interface Regla {
-  id_regla: number;
+  id_regla: number | null;
   nombre: string;
   id_formulario: string;
-  pregunta: string;
-  operador: string;
-  umbral: number | null;
+  /** Y = se cumplen todas las condiciones; O = basta una. */
+  combinador: 'Y' | 'O';
+  condiciones: CondicionRegla[];
   activa: boolean;
 }
 export interface Destinatario {
@@ -46,7 +54,8 @@ export interface Destinatario {
 export interface FormularioConCampos {
   id_formulario: string;
   nombre: string;
-  campos: Array<{ codigo: string; texto: string; unidad: string | null }>;
+  densidad: boolean;
+  especies: Array<{ codigo: string; etiqueta: string }>;
 }
 export interface ConfigAlertas {
   reglas: Regla[];

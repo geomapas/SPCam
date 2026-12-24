@@ -21,6 +21,7 @@ interface Pendiente {
   operador: string;
   valor: number | null;
   umbral: number | null;
+  detalle: string | null;
   nombre_punto: string | null;
   tecnico: string | null;
 }
@@ -29,7 +30,7 @@ export async function enviarCorreosPendientes(log: (m: string) => void): Promise
   if (!correoActivo()) return 0;
   try {
     const filas = await consultar<Record<string, unknown>>(
-      `SELECT TOP (50) CONVERT(nvarchar(36), a.id_alerta) AS id, a.email, r.nombre AS regla, r.operador, a.valor, a.umbral,
+      `SELECT TOP (50) CONVERT(nvarchar(36), a.id_alerta) AS id, a.email, r.nombre AS regla, r.operador, a.valor, a.umbral, a.detalle,
               g.nombre_punto, g.tecnico_email AS tecnico
          FROM dbo.alertas a
          JOIN dbo.alertas_destinatarios d ON d.email = a.email AND d.activo = 1 AND d.por_correo = 1
@@ -48,7 +49,8 @@ export async function enviarCorreosPendientes(log: (m: string) => void): Promise
         id: String(f['id']).toLowerCase(),
         email: String(f['email']),
         regla: String(f['regla']),
-        operador: String(f['operador']),
+        operador: f['operador'] === null ? '' : String(f['operador']),
+        detalle: (f['detalle'] as string | null) ?? null,
         valor: f['valor'] === null ? null : Number(f['valor']),
         umbral: f['umbral'] === null ? null : Number(f['umbral']),
         nombre_punto: (f['nombre_punto'] as string | null) ?? null,
@@ -58,7 +60,7 @@ export async function enviarCorreosPendientes(log: (m: string) => void): Promise
       const umbral = a.umbral === null ? '' : `${a.operador} ${fmt.format(a.umbral)}`;
       const asunto = `SPCam · Alerta: ${a.regla}${a.nombre_punto ? ` en ${a.nombre_punto}` : ''}`;
       const lineas = [
-        `${a.regla}${valor ? `: ${valor}` : ''}${umbral ? ` (umbral ${umbral})` : ''}`,
+        a.detalle ? `${a.regla}: ${a.detalle}` : `${a.regla}${valor ? `: ${valor}` : ''}${umbral ? ` (umbral ${umbral})` : ''}`,
         a.nombre_punto ? `Control: ${a.nombre_punto}` : '',
         a.tecnico ? `Técnico: ${a.tecnico}` : '',
         url ? `Ábrelo en SPCam: ${url}` : 'Ábrelo en SPCam: campana de alertas de la web o pestaña Fichas del móvil.',
