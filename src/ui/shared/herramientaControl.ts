@@ -53,7 +53,7 @@ export function montarControl(opts: {
   barra.className = 'medir-barra';
   barra.hidden = true;
   barra.innerHTML = `
-    <div class="medir-caja vidrio" role="toolbar" aria-label="Unir puntos en un control">
+    <div class="medir-caja vidrio" role="toolbar" aria-label="Crear un área uniendo puntos">
       <div class="medir-titulo"><span class="etiqueta-sec">Control</span><span class="medir-subtitulo">Dibuja el contorno</span></div>
       <div class="medir-acciones">
         <button type="button" class="medir-btn" data-accion="deshacer" aria-label="Deshacer punto" title="Deshacer punto">${iconoDeshacer(18)}</button>
@@ -113,7 +113,7 @@ export function montarControl(opts: {
     for (const p of libres) {
       L.circleMarker([p.lat, p.lon], { pane: 'medicion', interactive: false, radius: 14, color: COLOR_TRAZO, weight: 3, fill: false }).addTo(dibujo);
     }
-    const extra = [enOtro ? `${enOtro} ya en otro control` : '', borradores ? `${borradores} sin completar` : ''].filter(Boolean).join(' · ');
+    const extra = [enOtro ? `${enOtro} ya en otra área` : '', borradores ? `${borradores} sin completar` : ''].filter(Boolean).join(' · ');
     valor.textContent = `${libres.length}${extra ? ` (${extra})` : ''}`;
   }
 
@@ -152,7 +152,16 @@ export function montarControl(opts: {
       return;
     }
     if (puntos.filter((p) => p.estado === 'LIBRE').length < 2) {
-      mostrarAviso('Hacen falta al menos 2 puntos completos y sin control para poder unirlos.');
+      const n = (e: PuntoUnible['estado']): number => puntos.filter((p) => p.estado === e).length;
+      const libres = n('LIBRE');
+      const motivos = [
+        n('SIN_ORTOPTEROS') ? `${n('SIN_ORTOPTEROS')} sin ortópteros` : '',
+        n('NO_ENVIABLE') ? `${n('NO_ENVIABLE')} sin completar` : '',
+        n('EN_CONTROL') ? `${n('EN_CONTROL')} ya en otra área` : '',
+      ].filter(Boolean);
+      mostrarAviso(
+        `Hacen falta al menos 2 fichas completas con ortópteros que se vean en el mapa. Ahora hay ${libres}${motivos.length ? ` (además: ${motivos.join(', ')})` : ''}.`,
+      );
       return;
     }
     activa = true;
@@ -186,7 +195,7 @@ export function montarControl(opts: {
       if (await opts.alGuardar({ vertices: v, geometria: poligonoATexto(v), dentro: libres, enOtroControl: enOtro, borradores })) detener();
     } catch (e) {
       console.warn('No se pudo unir los puntos', e);
-      mostrarAviso('No se pudo crear el control.', 'error');
+      mostrarAviso('No se pudo crear el área.', 'error');
     } finally {
       botonGuardar.disabled = false;
     }

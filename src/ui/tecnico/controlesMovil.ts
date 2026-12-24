@@ -35,7 +35,7 @@ export function montarControlesMovil(opts: { app: MapaApp; fichas: GestorFormula
         .flatMap((c) => {
           const v = textoAPoligono(c.geometria);
           return v
-            ? [{ id: c.id, rotulo: c.nombre ?? 'Control', vertices: v, detalle: `${c.registros.length} puntos${c.pendienteNube ? ' · sin enviar' : ''}`, pendiente: c.pendienteNube }]
+            ? [{ id: c.id, rotulo: c.nombre ?? 'Área', vertices: v, detalle: `${c.registros.length} puntos${c.pendienteNube ? ' · sin enviar' : ''}`, pendiente: c.pendienteNube }]
             : [];
         }),
     );
@@ -57,9 +57,17 @@ export function montarControlesMovil(opts: { app: MapaApp; fichas: GestorFormula
     const c = (await gestor.listarVigentes()).find((x) => x.id === id);
     if (!c) return;
     const cont = document.createElement('div');
-    const estado = c.error_envio ?? (c.pendienteNube ? 'Aún no se ha enviado a la nube.' : 'Enviado a la nube.');
     const ids = new Set(c.registros);
-    const resumen = resumirRodal((await fichas.listarRegistros()).filter((r) => ids.has(r.id)));
+    const suyas = (await fichas.listarRegistros()).filter((r) => ids.has(r.id));
+    const sinEnviar = suyas.filter((r) => r.pendienteNube || !r.enviado_en).length;
+    const estado =
+      c.error_envio ??
+      (!c.pendienteNube
+        ? 'Enviado a la nube.'
+        : sinEnviar > 0
+          ? `Esperando a que se envíen ${sinEnviar} ${sinEnviar === 1 ? 'ficha' : 'fichas'} del área (se envía solo cuando todas están en la nube).`
+          : 'Aún no se ha enviado a la nube.');
+    const resumen = resumirRodal(suyas);
     const etiquetas = await etiquetasEspecies();
     const n = (x: number, d = 0): string => x.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
     const lineas = [
@@ -79,17 +87,39 @@ export function montarControlesMovil(opts: { app: MapaApp; fichas: GestorFormula
       cont.append(p);
     }
     abrirModal({
-      etiqueta: 'Rodal',
-      titulo: c.nombre ?? 'Rodal',
+      etiqueta: 'Área',
+      titulo: c.nombre ?? 'Área',
       contenido: cont,
       botones: [
         { texto: 'Cerrar', clase: 'suave' },
+        ...(c.pendienteNube
+          ? [
+              {
+                texto: 'Reintentar envío',
+                clase: 'acento' as const,
+                alPulsar: async (cerrar: () => void) => {
+                  const r = await gestor.enviarPendientes({ forzar: true });
+                  mostrarAviso(
+                    r.enviados > 0
+                      ? 'Área enviada a la nube.'
+                      : r.sinConexion
+                        ? (r.mensaje ?? 'Sin conexión con el servidor.')
+                        : r.esperando > 0
+                          ? 'Aún hay fichas del área sin enviar.'
+                          : (r.mensaje ?? 'El servidor no aceptó el área.'),
+                    r.enviados > 0 ? undefined : 'error',
+                  );
+                  cerrar();
+                },
+              },
+            ]
+          : []),
         {
-          texto: 'Deshacer unión',
+          texto: 'Deshacer área',
           clase: 'coral',
           alPulsar: async (cerrar) => {
             await gestor.deshacer(id);
-            mostrarAviso('Unión deshecha: los puntos vuelven a estar sueltos.');
+            mostrarAviso('Área deshecha: los puntos vuelven a estar sueltos.');
             cerrar();
           },
         },
@@ -108,7 +138,7 @@ export function montarControlesMovil(opts: { app: MapaApp; fichas: GestorFormula
       const r = await pedirDatosControl(contorno);
       if (!r) return false;
       await gestor.crear({ nombre: r.nombre, observaciones: r.observaciones, geometria: contorno.geometria, registros: r.ids });
-      mostrarAviso(`Control creado con ${r.ids.length} puntos.`);
+      mostrarAviso(`Área creada con ${r.ids.length} puntos.`);
       void enviar(true);
       return true;
     },
@@ -123,7 +153,7 @@ export function montarControlesMovil(opts: { app: MapaApp; fichas: GestorFormula
       if ((await gestor.pendientes()).length === 0) return;
       const r = await gestor.enviarPendientes();
       if (r.esperando === 0) ultima = Date.now(); // si espera a sus fichas, que la próxima ficha enviada vuelva a intentarlo enseguida
-      if (r.rechazados > 0) mostrarAviso('El servidor no aceptó algún control. Pulsa sobre él para deshacerlo y vuelve a crearlo.', 'error');
+      if (r.rechazados > 0) mostrarAviso('El servidor no aceptó alguna área. Pulsa sobre ella para deshacerlo y vuelve a crearlo.', 'error');
     } catch {
       /* se reintentará en la próxima vuelta */
     }

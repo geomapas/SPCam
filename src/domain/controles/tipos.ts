@@ -81,7 +81,8 @@ export interface PuntoUnible {
   fecha: number;
   /**
    * LIBRE = se puede unir; EN_CONTROL = ya está en un control (un punto solo puede estar en uno);
-   * NO_ENVIABLE = aún no está completa (un borrador no llega a la nube, así que no se puede unir).
+   * NO_ENVIABLE = aún no está completa (un borrador no llega a la nube, así que no se puede unir);
+   * SIN_ORTOPTEROS = la ficha no tiene ortópteros (o su densidad no llega al mínimo): no sirve para un área.
    */
-  estado: 'LIBRE' | 'EN_CONTROL' | 'NO_ENVIABLE';
+  estado: 'LIBRE' | 'EN_CONTROL' | 'NO_ENVIABLE' | 'SIN_ORTOPTEROS';
 }

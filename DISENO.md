@@ -226,3 +226,7 @@ Para que el mapa no se resienta cuando haya miles de puntos de todos los técnic
 ## Ficha: presentación de preguntas de opciones
 - La definición puede indicar `presentacion`: `DESPLEGABLE` (botón que abre la lista) o `CAPSULAS` (cápsulas en una línea; en selección múltiple se marcan varias). Sin indicar: cápsulas hasta 5 opciones, desplegable si hay más.
 - Un bloque de una sola pregunta con el mismo texto que su título no repite la etiqueta; si es SI/NO, el interruptor va a la derecha de la cabecera.
+
+## Filtro «Mostrar» (Total / Puntos / Áreas)
+- Primer botón de la barra de filtros; desplegable de tres opciones excluyentes (radio). «Total» es el valor por defecto y no cuenta como filtro puesto.
+- En Datos, las áreas van en su propia tabla debajo de los puntos, con sus botones de exportación.

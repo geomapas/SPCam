@@ -29,7 +29,7 @@ export function crearModuloHerramientas(): ModuloHerramientas {
   elemento.setAttribute('aria-label', 'Herramientas');
 
   const medir = crearBotonModulo({ rotulo: 'Medir', icono: iconoRegla(TAM_ICONO) });
-  const control = crearBotonModulo({ rotulo: 'Control (unir puntos)', icono: iconoControl(TAM_ICONO) });
+  const control = crearBotonModulo({ rotulo: 'Área (unir puntos)', icono: iconoControl(TAM_ICONO) });
   const zoomCaja = crearBotonModulo({ rotulo: 'Zoom a caja', icono: iconoZoomCaja(TAM_ICONO) });
   elemento.append(medir.boton, control.boton, zoomCaja.boton);
 

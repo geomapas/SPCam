@@ -16,7 +16,16 @@ export const ESTADOS_WEB: Array<{ id: Estado; texto: string }> = [
   { id: 'VALIDADO', texto: 'Validada' },
 ];
 
+/** Qué se muestra: todo, solo los puntos (fichas) o solo las áreas (polígonos que unen puntos). */
+export type TipoVista = 'TOTAL' | 'PUNTOS' | 'AREAS';
+export const TIPOS_VISTA: Array<{ id: TipoVista; texto: string }> = [
+  { id: 'TOTAL', texto: 'Total' },
+  { id: 'PUNTOS', texto: 'Puntos' },
+  { id: 'AREAS', texto: 'Áreas' },
+];
+
 export interface FiltrosRegistros {
+  tipo: TipoVista;
   estados: Set<Estado>;
   tecnicos: Set<string>;
   desde: string;
@@ -26,6 +35,7 @@ export interface FiltrosRegistros {
 
 /** Filtros de partida: la fecha «desde» es la del ajuste «Controles al abrir» (por defecto, la última semana); 'Quitar filtros' los deja sin límite. */
 export const crearFiltros = (): FiltrosRegistros => ({
+  tipo: 'TOTAL',
   estados: new Set<Estado>(ESTADOS_WEB.map((e) => e.id)),
   tecnicos: new Set<string>(),
   desde: desdeVentana(),
@@ -41,6 +51,7 @@ export const cargadoBasta = (cargadoDesde: string, f: { desde: string }): boolea
 
 /** Deja los filtros sin nada puesto, en el mismo objeto (la barra de filtros guarda referencias a sus conjuntos). */
 export function restablecerFiltros(f: FiltrosRegistros): void {
+  f.tipo = 'TOTAL';
   f.estados.clear();
   for (const e of ESTADOS_WEB) f.estados.add(e.id);
   f.tecnicos.clear();
@@ -54,6 +65,7 @@ export function restablecerFiltros(f: FiltrosRegistros): void {
 
 export function copiarFiltros(f: FiltrosRegistros): FiltrosRegistros {
   return {
+    tipo: f.tipo,
     estados: new Set(f.estados),
     tecnicos: new Set(f.tecnicos),
     desde: f.desde,
@@ -64,7 +76,7 @@ export function copiarFiltros(f: FiltrosRegistros): FiltrosRegistros {
 
 /** Cuántos grupos de filtros están puestos (estado, técnico, fechas, y cada criterio de lo observado). */
 export const filtrosPuestos = (f: FiltrosRegistros): number =>
-  (f.estados.size < ESTADOS_WEB.length ? 1 : 0) + (f.tecnicos.size ? 1 : 0) + (f.desde || f.hasta ? 1 : 0) + criteriosActivos(f.observado);
+  (f.tipo !== 'TOTAL' ? 1 : 0) + (f.estados.size < ESTADOS_WEB.length ? 1 : 0) + (f.tecnicos.size ? 1 : 0) + (f.desde || f.hasta ? 1 : 0) + criteriosActivos(f.observado);
 
 export function cumpleFiltros(r: ResumenRegistro, f: FiltrosRegistros): boolean {
   if (!f.estados.has(r.estado)) return false;
@@ -236,6 +248,31 @@ export function crearBarraFiltros(opts: {
   const nota = 'Especie, estadio y densidad se aplican a la misma especie observada.';
 
   const defs: DefFiltro[] = [
+    {
+      id: 'tipo',
+      etiqueta: 'Mostrar',
+      resumen: () => (f.tipo === 'TOTAL' ? null : TIPOS_VISTA.find((t) => t.id === f.tipo)!.texto),
+      construir: (c, cambio) => {
+        for (const t of TIPOS_VISTA) {
+          const l = el('label', 'filtro-check');
+          const i = el('input');
+          i.type = 'radio';
+          i.name = 'filtro-tipo';
+          i.checked = f.tipo === t.id;
+          i.addEventListener('change', () => {
+            if (i.checked) {
+              f.tipo = t.id;
+              cambio();
+            }
+          });
+          l.append(i, el('span', undefined, t.texto));
+          c.append(l);
+        }
+      },
+      quitar: () => {
+        f.tipo = 'TOTAL';
+      },
+    },
     {
       id: 'estado',
       etiqueta: 'Estado',

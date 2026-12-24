@@ -42,7 +42,7 @@ export function pedirDatosControl(c: ContornoParaUnir): Promise<{ nombre: string
     }
 
     const notas: string[] = [];
-    if (c.enOtroControl) notas.push(`${c.enOtroControl} ${c.enOtroControl === 1 ? 'punto de dentro ya está' : 'puntos de dentro ya están'} en otro control y no se incluye${c.enOtroControl === 1 ? '' : 'n'}.`);
+    if (c.enOtroControl) notas.push(`${c.enOtroControl} ${c.enOtroControl === 1 ? 'punto de dentro ya está' : 'puntos de dentro ya están'} en otra área y no se incluye${c.enOtroControl === 1 ? '' : 'n'}.`);
     if (c.borradores) notas.push(`${c.borradores} ${c.borradores === 1 ? 'ficha sin completar' : 'fichas sin completar'} no se incluye${c.borradores === 1 ? '' : 'n'} (complétalas y vuelve a unir).`);
 
     cont.append(bloqueNombre, el('p', 'nota', 'Puntos que se unirán (desmarca los que no quieras):'), lista, ...notas.map((t) => el('p', 'nota', t)));
@@ -56,19 +56,19 @@ export function pedirDatosControl(c: ContornoParaUnir): Promise<{ nombre: string
     const elegidos = (): string[] => marcas.filter((m) => m.caja.checked).map((m) => m.id);
 
     const m = abrirModal({
-      etiqueta: 'Control',
-      titulo: 'Crear rodal',
+      etiqueta: 'Área',
+      titulo: 'Crear área',
       contenido: cont,
       botones: [
         { texto: 'Cancelar', clase: 'suave' },
         {
-          texto: 'Unir',
+          texto: 'Crear área',
           clase: 'acento',
           alPulsar: (cerrar, boton) => {
             const ids = elegidos();
             if (ids.length < 2) {
               boton.textContent = 'Marca al menos 2';
-              window.setTimeout(() => (boton.textContent = 'Unir'), 1800);
+              window.setTimeout(() => (boton.textContent = 'Crear área'), 1800);
               return;
             }
             terminar({ nombre: nombreAuto, observaciones: obs.value.trim() || null, ids });

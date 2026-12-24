@@ -81,6 +81,7 @@ medicion = montarMedicion({
 const controles = montarControlesWeb({
   app,
   registros: () => registrosMapa.visibles(),
+  soloPuntos: () => registrosMapa.soloPuntos(),
   opciones: () => registrosMapa.opciones(),
   alCambiar: (activa) => escritorio.herramientas.marcarControl(activa),
 });

@@ -48,7 +48,7 @@ export function montarRegistrosMapa(opts: {
   panel: PanelLateral;
   detalle: PanelLateral;
   fijarFiltrosActivos: (n: number) => void;
-}): { abrirRegistro(id: string): void; visibles(): ResumenRegistro[]; opciones(): OpcionesFiltro } {
+}): { abrirRegistro(id: string): void; visibles(): ResumenRegistro[]; opciones(): OpcionesFiltro; soloPuntos(): boolean } {
   const { app, panel, detalle } = opts;
   const mapa = app.map;
 
@@ -83,6 +83,10 @@ export function montarRegistrosMapa(opts: {
   const avisarVisibles = (): void => void window.dispatchEvent(new CustomEvent('spcam:registros-visibles'));
   function pintarPines(lista: ResumenRegistro[]): void {
     pines.clearLayers();
+    if (filtros.tipo === 'AREAS') {
+      avisarVisibles(); // solo áreas: ninguna chincheta, pero las áreas se repintan
+      return;
+    }
     if (!controlesVisibles()) return; // capa «Controles / Prospecciones» apagada: no se pinta nada
     for (const r of lista) {
       if (r.lat === null || r.lon === null) continue;
@@ -392,5 +396,5 @@ export function montarRegistrosMapa(opts: {
       if (seleccion) void seleccionar(seleccion.id); // la ficha que se está mirando se vuelve a leer (puede haberse editado)
     });
   });
-  return { abrirRegistro: (id) => void seleccionar(id), visibles, opciones: () => opciones };
+  return { abrirRegistro: (id) => void seleccionar(id), visibles, opciones: () => opciones, soloPuntos: () => filtros.tipo === 'PUNTOS' };
 }

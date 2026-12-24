@@ -21,6 +21,8 @@ export function montarControlesWeb(opts: {
   app: MapaApp;
   /** Los registros que se ven ahora en el mapa (con los filtros puestos). */
   registros: () => ResumenRegistro[];
+  /** El filtro «Mostrar» está en «Puntos»: las áreas no se pintan. */
+  soloPuntos: () => boolean;
   opciones: () => OpcionesFiltro;
   alCambiar: (activa: boolean) => void;
 }): { herramienta: HerramientaControl; recargar(): Promise<void>; irA(id: string): void } {
@@ -38,7 +40,7 @@ export function montarControlesWeb(opts: {
    * pasa los filtros y la ventana de fechas (lo que ve el mapa ahora).
    */
   function pintar(): void {
-    if (!controlesVisibles()) {
+    if (!controlesVisibles() || opts.soloPuntos()) {
       capa.pintar([]);
       return;
     }
@@ -48,7 +50,7 @@ export function montarControlesWeb(opts: {
         .filter((c) => forzados.has(c.id) || c.registros.some((id) => vistos.has(id)))
         .flatMap((c) => {
           const v = textoAPoligono(JSON.stringify(c.geometria));
-          return v ? [{ id: c.id, rotulo: c.nombre ?? 'Control', vertices: v, detalle: resumenEnUnaLinea(c) }] : [];
+          return v ? [{ id: c.id, rotulo: c.nombre ?? 'Área', vertices: v, detalle: resumenEnUnaLinea(c) }] : [];
         }),
     );
   }
@@ -75,20 +77,20 @@ export function montarControlesWeb(opts: {
     );
     if (c.resumen.otros_grupos.length > 0) cont.append(p(`Otras especies observadas en algún punto: ${c.resumen.otros_grupos.join(', ')}.`));
     if (c.observaciones) cont.append(p(`Observaciones: ${c.observaciones}`));
-    if (c.parcial) cont.append(p('Este control tiene puntos de otros técnicos que no ves: el resumen solo cuenta los tuyos.'));
+    if (c.parcial) cont.append(p('Esta área tiene puntos de otros técnicos que no ves: el resumen solo cuenta los tuyos.'));
     abrirModal({
-      etiqueta: 'Control',
-      titulo: c.nombre ?? 'Control',
+      etiqueta: 'Área',
+      titulo: c.nombre ?? 'Área',
       contenido: cont,
       botones: [
         { texto: 'Cerrar', clase: 'suave' },
         {
-          texto: 'Deshacer unión',
+          texto: 'Deshacer área',
           clase: 'coral',
           alPulsar: async (cerrar) => {
             try {
               await deshacerControlNube(id);
-              mostrarAviso('Unión deshecha: los puntos vuelven a estar sueltos.');
+              mostrarAviso('Área deshecha: los puntos vuelven a estar sueltos.');
               cerrar();
               await recargar();
               window.dispatchEvent(new CustomEvent('spcam:controles-cambiados'));
@@ -128,10 +130,10 @@ export function montarControlesWeb(opts: {
       try {
         await crearControlNube(nuevoUid(), { nombre: r.nombre, observaciones: r.observaciones, geometria: JSON.parse(contorno.geometria) as unknown, registros: r.ids });
       } catch (e) {
-        mostrarAviso(e instanceof Error ? e.message : 'No se pudo crear el control.', 'error');
+        mostrarAviso(e instanceof Error ? e.message : 'No se pudo crear el área.', 'error');
         return false; // el contorno sigue abierto para reintentar
       }
-      mostrarAviso(`Control creado con ${r.ids.length} puntos.`);
+      mostrarAviso(`Área creada con ${r.ids.length} puntos.`);
       await recargar();
       window.dispatchEvent(new CustomEvent('spcam:controles-cambiados'));
       return true;

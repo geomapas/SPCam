@@ -38,7 +38,7 @@ export function montarPanelHerramientas(opts: {
   rejilla.className = 'herramientas-grid';
   const def: (Herramienta & { icono: string; color: string })[] = [
     { id: 'medir', texto: 'Medir', icono: iconoRegla(TAM_ICONO), color: 'var(--acento-tinta)' },
-    { id: 'control', texto: 'Unir puntos', icono: iconoControl(TAM_ICONO), color: 'var(--ambar-vivo)' },
+    { id: 'control', texto: 'Área', icono: iconoControl(TAM_ICONO), color: 'var(--ambar-vivo)' },
     { id: 'navegar', texto: 'Google Maps', icono: iconoNavegar(TAM_ICONO), color: 'var(--cielo)' },
     { id: 'consulta', texto: 'Consulta', icono: iconoInfo(TAM_ICONO), color: 'var(--cielo)' },
     { id: 'xyz', texto: 'Ir a XYZ', icono: iconoMira(TAM_ICONO), color: 'var(--ambar-vivo)' },

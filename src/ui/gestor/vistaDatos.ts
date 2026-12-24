@@ -31,7 +31,7 @@ const COLUMNAS: { id: Columna; texto: string; numerica?: boolean }[] = [
   { id: 'fecha', texto: 'Fecha' },
   { id: 'tecnico', texto: 'Técnico' },
   { id: 'estado', texto: 'Estado' },
-  { id: 'control', texto: 'Control' },
+  { id: 'control', texto: 'Área' },
   { id: 'observado', texto: 'Observado' },
   { id: 'fotos', texto: 'Fotos', numerica: true },
   { id: 'enviada', texto: 'Enviada' },
@@ -150,7 +150,7 @@ export function montarVistaDatos(): HTMLElement {
   let controles: ControlNube[] = [];
   let controlDe = new Map<string, ControlNube>();
   const abiertosControl = new Set<string>();
-  const nombreControl = (id: string): string => (controlDe.get(id) ? controlDe.get(id)!.nombre ?? 'Control' : '');
+  const nombreControl = (id: string): string => (controlDe.get(id) ? controlDe.get(id)!.nombre ?? 'Área' : '');
   let cargando = false;
   let cargado = false;
   let error: string | null = null;
@@ -433,9 +433,22 @@ export function montarVistaDatos(): HTMLElement {
 
     const envoltorio = el('div', 'datos-tabla-marco');
     tarjeta.append(envoltorio);
+    const contAreas = el('div');
+    tarjeta.append(contAreas);
 
     function pintarTabla(): void {
       const l = visibles();
+      const verPuntos = filtros.tipo !== 'AREAS';
+      const verAreas = filtros.tipo !== 'PUNTOS';
+      for (const b of [validar, exp, expShp, botonPdf]) b.hidden = !verPuntos;
+      envoltorio.hidden = !verPuntos;
+      const areas = areasVisibles(l);
+      contAreas.replaceChildren();
+      if (verAreas && controles.length > 0) contAreas.append(seccionControles(areas));
+      if (!verPuntos) {
+        contador.textContent = `${areas.length} de ${controles.length} áreas`;
+        return;
+      }
       const porValidar = l.filter((r) => r.estado === 'COMPLETO').length;
       contador.textContent = `${l.length} de ${registros.length} controles`;
       textoValidar.textContent = `Validar los ${porValidar} filtrados`;
@@ -536,50 +549,102 @@ export function montarVistaDatos(): HTMLElement {
       envoltorio.append(tabla);
     }
     pintarTabla();
-    if (controles.length > 0) tarjeta.append(seccionControles());
   }
 
   // ── Polígonos de control ──
   const etiquetaEspecie = (codigo: string): string => opciones.especies.find((e) => e.clave === `especie:${codigo}`)?.etiqueta ?? codigo;
 
-  /** CSV de los controles: una fila por control y especie (y una de totales), con la densidad calculada ahora. */
-  function controlesACsv(): string {
-    const cab = ['Control', 'Creado por', 'Puntos', 'Especie', 'Puntos con la especie', 'Individuos', 'Superficie (m²)', 'Densidad (ind/m²)', 'Id'];
+  /** Áreas que se ven: las que tienen algún punto que pasa los filtros (o cuyo nombre o creador coincide con la búsqueda). */
+  function areasVisibles(puntosVisibles: ResumenRegistro[]): ControlNube[] {
+    const ids = new Set(puntosVisibles.map((r) => r.id));
+    const t = texto.trim().toLowerCase();
+    return controles.filter((c) => c.registros.some((id) => ids.has(id)) || (t !== '' && `${c.nombre ?? ''} ${c.creado_por_nombre}`.toLowerCase().includes(t)));
+  }
+
+  function descargar(bytes: BlobPart, nombre: string, mime: string): void {
+    const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+    const a = el('a');
+    a.href = url;
+    a.download = nombre;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+  const hoy = (): string => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  /** Las áreas como polígonos para el shapefile (campos de ≤ 10 letras, límite del DBF). */
+  function areasAShp(lista: ControlNube[]): FeatureCollection {
+    return {
+      type: 'FeatureCollection',
+      features: lista.map((c) => ({
+        type: 'Feature' as const,
+        geometry: c.geometria as GeoJSON.Geometry,
+        properties: {
+          NOMBRE: c.nombre ?? 'Área',
+          CREADO_POR: c.creado_por_nombre,
+          FECHA: fechaExcel(c.creado_en),
+          PUNTOS: c.resumen.puntos,
+          INDIVIDUOS: c.resumen.animales_total,
+          SUPERF_M2: c.resumen.superficie_m2,
+          DENSIDAD: c.resumen.densidad_ind_m2,
+          ESPECIES: c.resumen.especies.map((e) => `${etiquetaEspecie(e.especie)}: ${numero(e.animales)} ind., ${densidad(e.densidad_ind_m2)} ind/m²`).join(' | '),
+          OBSERV: c.observaciones ?? '',
+          ID: c.id,
+        },
+      })),
+    };
+  }
+
+  /** CSV de las áreas: una fila por área y especie (y una de totales), con la densidad calculada ahora. */
+  function controlesACsv(lista: ControlNube[]): string {
+    const cab = ['Área', 'Creada por', 'Fecha', 'Puntos', 'Especie', 'Puntos con la especie', 'Individuos', 'Superficie (m²)', 'Densidad (ind/m²)', 'Observaciones', 'Id'];
     const filas: Array<Array<string | number | null>> = [];
-    for (const c of controles) {
+    for (const c of lista) {
       const r = c.resumen;
-      filas.push([c.nombre ?? 'Control', c.creado_por_nombre, r.puntos, '(total)', r.puntos, r.animales_total, r.superficie_m2, r.densidad_ind_m2, c.id]);
-      for (const e of r.especies) filas.push([c.nombre ?? 'Control', c.creado_por_nombre, r.puntos, etiquetaEspecie(e.especie), e.puntos, e.animales, e.superficie_m2, e.densidad_ind_m2, c.id]);
+      const base = [c.nombre ?? 'Área', c.creado_por_nombre, fechaExcel(c.creado_en), r.puntos];
+      filas.push([...base, '(total)', r.puntos, r.animales_total, r.superficie_m2, r.densidad_ind_m2, c.observaciones ?? '', c.id]);
+      for (const e of r.especies) filas.push([...base, etiquetaEspecie(e.especie), e.puntos, e.animales, e.superficie_m2, e.densidad_ind_m2, c.observaciones ?? '', c.id]);
     }
     return '﻿' + [cab, ...filas].map((f) => f.map(celdaCsv).join(';')).join('\r\n');
   }
 
-  function seccionControles(): HTMLElement {
+  function seccionControles(lista: ControlNube[]): HTMLElement {
     const caja = el('section', 'datos-controles');
     const cab = el('div', 'datos-acciones');
-    cab.append(el('h2', 'g-subtitulo', `Polígonos de control (${controles.length})`));
+    cab.append(el('h2', 'g-subtitulo', `Áreas (${lista.length})`));
     const exp = el('button', 'btn btn-suave btn-mini');
     exp.type = 'button';
     exp.insertAdjacentHTML('beforeend', iconoDescargar(14));
-    exp.append(el('span', undefined, 'Exportar controles CSV'));
+    exp.append(el('span', undefined, 'Exportar áreas CSV'));
     exp.addEventListener('click', () => {
-      const url = URL.createObjectURL(new Blob([controlesACsv()], { type: 'text/csv;charset=utf-8' }));
-      const a = el('a');
-      a.href = url;
-      const d = new Date();
-      a.download = `poligonos de control ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.csv`;
-      document.body.append(a);
-      a.click();
-      a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+      if (lista.length === 0) return mostrarAviso('No hay áreas con estos filtros.');
+      descargar(controlesACsv(lista), `areas ${hoy()}.csv`, 'text/csv;charset=utf-8');
+    });
+    const expShp = el('button', 'btn btn-suave btn-mini');
+    expShp.type = 'button';
+    expShp.insertAdjacentHTML('beforeend', iconoDescargar(14));
+    expShp.append(el('span', undefined, 'Exportar áreas SHP'));
+    expShp.addEventListener('click', () => {
+      if (lista.length === 0) return mostrarAviso('No hay áreas con estos filtros.');
+      try {
+        const a = exportarCapa('shp', `areas ${hoy()}`, areasAShp(lista));
+        descargar(a.bytes as BlobPart, a.nombre, a.mime);
+      } catch (e) {
+        mostrarAviso(e instanceof Error ? e.message : 'No se pudo exportar.', 'error');
+      }
     });
     if (puede('exportar_datos_csv')) cab.append(exp);
-    caja.append(cab, el('p', 'nota', 'Un polígono es un conjunto de puntos unidos. Densidad de una especie = individuos de la especie / superficie de los puntos donde aparece; la suma de las densidades por especie puede superar la total.'));
+    if (puede('exportar_datos_shp')) cab.append(expShp);
+    caja.append(cab, el('p', 'nota', 'Un área es un conjunto de puntos unidos. Densidad de una especie = individuos de la especie / superficie de los puntos donde aparece; la suma de las densidades por especie puede superar la total.'));
 
     const marco = el('div', 'datos-tabla-marco');
     const tabla = el('table', 'datos-tabla');
     const fila0 = el('tr');
-    for (const [i, h] of ['Control', 'Creado por', 'Puntos', 'Individuos', 'Densidad total (ind/m²)'].entries()) {
+    for (const [i, h] of ['Área', 'Creada por', 'Puntos', 'Individuos', 'Densidad total (ind/m²)'].entries()) {
       const th = el('th', i >= 2 ? 'num' : undefined, h);
       th.scope = 'col';
       fila0.append(th);
@@ -589,7 +654,7 @@ export function montarVistaDatos(): HTMLElement {
     cabeza.append(fila0);
     tabla.append(cabeza);
     const cuerpo = el('tbody');
-    for (const c of controles) {
+    for (const c of lista) {
       const tr = el('tr');
       const abierta = abiertosControl.has(c.id);
       const nom = el('div', 'datos-observado');
@@ -603,7 +668,7 @@ export function montarVistaDatos(): HTMLElement {
         if (!abiertosControl.delete(c.id)) abiertosControl.add(c.id);
         pintar();
       });
-      nom.append(flecha, el('span', undefined, c.nombre ?? 'Control'));
+      nom.append(flecha, el('span', undefined, c.nombre ?? 'Área'));
       [nom, c.creado_por_nombre, numero(c.resumen.puntos), numero(c.resumen.animales_total), densidad(c.resumen.densidad_ind_m2)].forEach((v, i) => {
         const td = el('td', i >= 2 ? 'num' : undefined);
         td.append(v);
@@ -612,10 +677,10 @@ export function montarVistaDatos(): HTMLElement {
       const ac = el('td', 'datos-fila-acciones');
       ac.append(
         botonIcono('Ver en el mapa', iconoMira(16), () => window.dispatchEvent(new CustomEvent('spcam:ver-control', { detail: c.id }))),
-        botonIcono('Deshacer unión', iconoPapelera(16), () =>
-          confirmar('¿Deshacer esta unión?', `${c.nombre ?? 'El control'} dejará de existir y sus ${c.resumen.puntos} puntos volverán a estar sueltos. Los datos de los puntos no cambian.`, 'Deshacer unión', 'coral', async () => {
+        botonIcono('Deshacer área', iconoPapelera(16), () =>
+          confirmar('¿Deshacer esta área?', `${c.nombre ?? 'El área'} dejará de existir y sus ${c.resumen.puntos} puntos volverán a estar sueltos. Los datos de los puntos no cambian.`, 'Deshacer área', 'coral', async () => {
             await deshacerControlNube(c.id);
-            mostrarAviso('Unión deshecha.');
+            mostrarAviso('Área deshecha.');
             window.dispatchEvent(new CustomEvent('spcam:controles-cambiados'));
             await cargar();
           }), 'peligro'),
