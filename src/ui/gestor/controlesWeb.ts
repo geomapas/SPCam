@@ -71,6 +71,13 @@ export function montarControlesWeb(opts: {
     const cont = document.createElement('div');
     cont.className = 'control-detalle';
     const p = (t: string): HTMLElement => Object.assign(document.createElement('p'), { className: 'nota', textContent: t });
+    // Lo primero: los puntos (ids) que forman el área
+    const porId = new Map(opts.registros().map((r) => [r.id, etiquetaRegistro(r)] as const));
+    const puntosTxt = c.registros.map((id) => porId.get(id) ?? id.slice(0, 8).toUpperCase());
+    const lp = document.createElement('p');
+    lp.className = 'control-puntos';
+    lp.append(Object.assign(document.createElement('strong'), { textContent: `Puntos (${puntosTxt.length}): ` }), puntosTxt.join(', '));
+    cont.append(lp);
     cont.append(
       p(`${resumenEnUnaLinea(c)}. Creado por ${c.creado_por_nombre} el ${new Date(c.creado_en).toLocaleDateString('es-ES')}.`),
       tablaEspecies(c.resumen, etiquetaEspecie),
@@ -81,6 +88,7 @@ export function montarControlesWeb(opts: {
     abrirModal({
       etiqueta: 'Área',
       titulo: c.nombre ?? 'Área',
+      ancha: true,
       contenido: cont,
       botones: [
         { texto: 'Cerrar', clase: 'suave' },

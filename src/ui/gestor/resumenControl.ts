@@ -19,7 +19,7 @@ export function tablaEspecies(r: ResumenControl, etiqueta: EtiquetaEspecie): HTM
   if (r.especies.length === 0) return el('p', 'nota', 'Ninguna especie de saltamontes registrada en estos puntos.');
   const t = el('table', 'datos-tabla datos-mini-tabla');
   const cab = el('tr');
-  for (const [i, h] of ['Especie', 'Puntos', 'Individuos', 'Superficie (m²)', 'Densidad (ind/m²)'].entries()) {
+  for (const [i, h] of ['Especie', 'Puntos', 'Individuos', 'Densidad (ind/m²)'].entries()) {
     const th = el('th', i >= 1 ? 'num' : undefined, h);
     th.scope = 'col';
     cab.append(th);
@@ -30,7 +30,7 @@ export function tablaEspecies(r: ResumenControl, etiqueta: EtiquetaEspecie): HTM
   const cuerpo = el('tbody');
   for (const e of r.especies) {
     const tr = el('tr');
-    [etiqueta(e.especie), numero(e.puntos), numero(e.animales), numero(e.superficie_m2), densidad(e.densidad_ind_m2)].forEach((v, i) => tr.append(el('td', i >= 1 ? 'num' : undefined, v)));
+    [etiqueta(e.especie), numero(e.puntos), numero(e.animales), densidad(e.densidad_ind_m2)].forEach((v, i) => tr.append(el('td', i >= 1 ? 'num' : undefined, v)));
     cuerpo.append(tr);
   }
   t.append(cuerpo);

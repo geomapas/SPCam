@@ -360,6 +360,10 @@ button.fila-nombre { text-align: left; min-width: 0; }
   width: 100%; max-width: 320px; max-height: 88%; overflow-y: auto; padding: 20px; border-radius: var(--r-3xl);
   background: var(--hoja); border: 1px solid var(--linea); box-shadow: var(--sombra-2xl); display: flex; flex-direction: column; gap: 16px;
 }
+.modal-tarjeta.modal-ancha { width: min(900px, calc(100vw - 32px)); max-width: none; }
+.modal-ancha .datos-mini-tabla { width: 100%; }
+.control-puntos { margin: 0 0 8px; font-size: 13px; line-height: 20px; color: var(--texto); }
+.control-puntos strong { font-weight: 600; }
 .modal-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .modal-cab > div { min-width: 0; }
 .modal-etiqueta { font-size: 10px; line-height: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--acento-tinta); }

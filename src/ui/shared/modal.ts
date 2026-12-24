@@ -22,11 +22,13 @@ export function abrirModal(opts: {
   contenido: HTMLElement;
   botones?: BotonModal[];
   alCerrar?: () => void;
+  /** Ventana ancha, para contenido con tablas (pantalla de ordenador). */
+  ancha?: boolean;
 }): ModalAbierto {
   const fondo = document.createElement('div');
   fondo.className = 'modal-fondo';
   const tarjeta = document.createElement('div');
-  tarjeta.className = 'modal-tarjeta';
+  tarjeta.className = opts.ancha ? 'modal-tarjeta modal-ancha' : 'modal-tarjeta';
   tarjeta.setAttribute('role', 'dialog');
   tarjeta.setAttribute('aria-modal', 'true');
   tarjeta.setAttribute('aria-label', opts.titulo);
