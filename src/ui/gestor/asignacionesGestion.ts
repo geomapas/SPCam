@@ -13,7 +13,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto
   return e;
 }
 
-const TEXTO_ROL: Record<string, string> = { tecnico: 'Técnico', colaborador: 'Colaborador' };
+const TEXTO_ROL: Record<string, string> = { tecnico: 'Técnico', colaborador: 'Colaborador', gestor: 'Gestor' };
 
 export function montarAsignacionesGestion(contenedor: HTMLElement): void {
   const tarjeta = el('div', 'datos-tarjeta');
@@ -22,7 +22,7 @@ export function montarAsignacionesGestion(contenedor: HTMLElement): void {
   barra.append(nota);
   const marco = el('div', 'datos-tabla-marco');
   tarjeta.append(barra, marco);
-  contenedor.append(el('p', 'nota', 'Marca qué formularios tiene cada técnico. Los cambios se guardan al momento. Quitar un formulario no borra las fichas ya hechas: solo impide crear fichas nuevas.'), tarjeta);
+  contenedor.append(el('p', 'nota', 'Marca qué formularios tiene cada persona (técnicos, colaboradores y gestores). Los cambios se guardan al momento. Quitar un formulario no borra las fichas ya hechas: solo impide crear fichas nuevas.'), tarjeta);
 
   async function cargar(): Promise<void> {
     marco.replaceChildren(el('p', 'nota', 'Cargando…'));
@@ -34,15 +34,15 @@ export function montarAsignacionesGestion(contenedor: HTMLElement): void {
   }
 
   function pintar(t: TablaAsignaciones): void {
-    nota.textContent = `${t.usuarios.length} técnico${t.usuarios.length === 1 ? '' : 's'} · ${t.formularios.length} formulario${t.formularios.length === 1 ? '' : 's'}`;
+    nota.textContent = `${t.usuarios.length} usuario${t.usuarios.length === 1 ? '' : 's'} · ${t.formularios.length} formulario${t.formularios.length === 1 ? '' : 's'}`;
     if (t.usuarios.length === 0 || t.formularios.length === 0) {
-      marco.replaceChildren(el('p', 'nota', t.usuarios.length === 0 ? 'No hay técnicos ni colaboradores activos. Créalos en «Usuarios y roles».' : 'No hay formularios activos.'));
+      marco.replaceChildren(el('p', 'nota', t.usuarios.length === 0 ? 'No hay usuarios activos. Créalos en «Usuarios y roles».' : 'No hay formularios activos.'));
       return;
     }
     const asignado = new Set(t.asignaciones.map((a) => `${a.id_formulario}\u0000${a.email.toLowerCase()}`));
     const tabla = el('table', 'datos-tabla');
     const cab = el('tr');
-    cab.append(el('th', undefined, 'Técnico'));
+    cab.append(el('th', undefined, 'Usuario'));
     for (const f of t.formularios) {
       const th = el('th', undefined, f.nombre);
       th.title = f.id_formulario;
