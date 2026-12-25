@@ -383,13 +383,17 @@ export function montarPanelFichas(opts: {
     });
   }
 
-  /** Clase y texto del chip de estado de una ficha. */
+  /** Chip de estado de una ficha: mismos nombres y estilos que en la web (Borrador · Completa · Validada). */
   function chipDe(r: RegistroLocal): [string, string] {
-    if (r.estado === 'VALIDADO') return ['validada', 'Validada'];
+    if (r.estado === 'VALIDADO') return ['enviada', 'Validada']; // en la web «Validada» usa el estilo lleno
     if (r.estado !== 'COMPLETO') return ['borrador', 'Borrador'];
-    if (!r.pendienteNube) return ['enviada', 'Enviada'];
-    if (r.error_envio) return ['rechazada', 'No aceptada'];
-    return ['pendiente', 'Sin enviar'];
+    return ['completo', 'Completa'];
+  }
+
+  /** Aviso de envío (solo cuando hay algo que contar): una ficha Completa que aún no está en la nube o que el servidor rechazó. */
+  function chipEnvioDe(r: RegistroLocal): [string, string] | null {
+    if (r.estado !== 'COMPLETO' || !r.pendienteNube) return null;
+    return r.error_envio ? ['rechazada', 'No aceptada'] : ['pendiente', 'Sin enviar'];
   }
 
   /** Contenido del desplegable de «+ Control». */
@@ -533,6 +537,8 @@ export function montarPanelFichas(opts: {
       abrir.addEventListener('click', () => llevarA(r));
       const der = el('div', 'fila-der');
       const [claseChip, textoChip] = chipDe(r);
+      const envio = chipEnvioDe(r);
+      if (envio) der.append(el('span', `chip-estado ${envio[0]}`, envio[1]));
       der.append(el('span', `chip-estado ${claseChip}`, textoChip));
       const borrar = el('button', 'btn-icono peligro');
       borrar.type = 'button';
