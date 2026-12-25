@@ -10,7 +10,7 @@ import { pedirDatosControl } from '@/ui/shared/confirmarControl';
 import { montarControl, type HerramientaControl } from '@/ui/shared/herramientaControl';
 import type { MapaApp } from '@/ui/shared/mapa';
 import { abrirModal } from '@/ui/shared/modal';
-import { resumenEnUnaLinea, tablaEspecies } from './resumenControl';
+import { resumenEnUnaLinea, tablaEspecies, tablaPuntos } from './resumenControl';
 
 /**
  * Controles (polígonos) en la web del gestor: herramienta «Control» de la barra, polígonos sobre el mapa y, al pulsar uno, su resumen
@@ -71,16 +71,12 @@ export function montarControlesWeb(opts: {
     const cont = document.createElement('div');
     cont.className = 'control-detalle';
     const p = (t: string): HTMLElement => Object.assign(document.createElement('p'), { className: 'nota', textContent: t });
-    // Lo primero: los puntos (ids) que forman el área
-    const porId = new Map(opts.registros().map((r) => [r.id, etiquetaRegistro(r)] as const));
-    const deApi = new Map((c.puntos ?? []).map((x) => [x.id, x.nombre] as const));
-    const puntosTxt = c.registros.map((id) => deApi.get(id) ?? porId.get(id) ?? id.slice(0, 8).toUpperCase());
-    const lp = document.createElement('p');
-    lp.className = 'control-puntos';
-    lp.append(Object.assign(document.createElement('strong'), { textContent: `Puntos (${puntosTxt.length}): ` }), puntosTxt.join(', '));
-    cont.append(lp);
+    const titulo = (t: string): HTMLElement => Object.assign(document.createElement('p'), { className: 'control-puntos', textContent: t });
     cont.append(
       p(`${resumenEnUnaLinea(c)}. Creado por ${c.creado_por_nombre} el ${new Date(c.creado_en).toLocaleDateString('es-ES')}.`),
+      titulo('Por punto'),
+      tablaPuntos(c, etiquetaEspecie),
+      titulo('Por especie en toda el área'),
       tablaEspecies(c.resumen, etiquetaEspecie),
     );
     if (c.resumen.otros_grupos.length > 0) cont.append(p(`Otras especies observadas en algún punto: ${c.resumen.otros_grupos.join(', ')}.`));

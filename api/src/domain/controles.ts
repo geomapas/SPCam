@@ -15,6 +15,17 @@ export const MAX_BYTES_CONTROL = 400_000;
 export const MIN_PUNTOS = 2;
 export const MAX_PUNTOS = 500;
 const MAX_VERTICES = 500;
+export interface FilaPuntoEspecie {
+  punto: string;
+  especie: string;
+  estadio: string;
+  /** Estadios N1…N5 marcados cuando el estado es Ninfa (fichas nuevas). */
+  ninfas: string[];
+  animales: number;
+  superficie_m2: number;
+  densidad_ind_m2: number;
+}
+
 const SUPERFICIE_POR_DEFECTO_M2 = 20; // la fija el código de la app; solo se usa si un punto no guardó su superficie
 
 /** Ve y edita los controles de todos, o solo los suyos. */
@@ -129,6 +140,8 @@ export interface ResumenControl {
   otras_especies: Array<{ pregunta: string; codigo: string }>;
   /** Grupos de otras especies marcados en algún punto (códigos, sin NINGUNA). */
   otros_grupos: string[];
+  /** Una fila por punto y especie (con su estado y su densidad), para la tabla detallada del área. */
+  filas: FilaPuntoEspecie[];
 }
 
 /**
@@ -138,7 +151,7 @@ export interface ResumenControl {
 export function resumirControl(ids: string[], respuestas: FilaRespuesta[]): ResumenControl {
   const del = new Set(ids);
   const superficie = new Map<string, number>(); // punto → m²
-  const filas = new Map<string, { punto: string; especie?: string; estadio?: string; animales?: number }>();
+  const filas = new Map<string, { punto: string; especie?: string; estadio?: string; animales?: number; ninfas: string[] }>();
   const otras = new Map<string, { pregunta: string; codigo: string }>();
   const grupos = new Set<string>();
 
@@ -148,11 +161,14 @@ export function resumirControl(ids: string[], respuestas: FilaRespuesta[]): Resu
       if (r.valor_numero !== null && r.valor_numero > 0) superficie.set(r.id_registro, r.valor_numero);
       continue;
     }
-    if (r.pregunta !== 'especie' && r.pregunta !== 'estadio' && r.pregunta !== 'animales_20m2') continue;
+    if (r.pregunta !== 'especie' && r.pregunta !== 'estadio' && r.pregunta !== 'animales_20m2' && r.pregunta !== 'estadios_ninfa') continue;
     const clave = `${r.id_registro}|${r.fila ?? 0}`;
-    const f = filas.get(clave) ?? { punto: r.id_registro };
+    const f = filas.get(clave) ?? { punto: r.id_registro, ninfas: [] };
     if (r.pregunta === 'especie') f.especie = r.valor_opcion ?? undefined;
     else if (r.pregunta === 'estadio') f.estadio = r.valor_opcion ?? undefined;
+    else if (r.pregunta === 'estadios_ninfa') {
+      if (r.valor_opcion) f.ninfas.push(r.valor_opcion);
+    }
     else if (r.valor_numero !== null) f.animales = r.valor_numero;
     filas.set(clave, f);
   }
@@ -197,6 +213,17 @@ export function resumirControl(ids: string[], respuestas: FilaRespuesta[]): Resu
     especies,
     otras_especies: [...otras.values()].sort((a, b) => (a.pregunta + a.codigo).localeCompare(b.pregunta + b.codigo)),
     otros_grupos: [...grupos].sort(),
+    filas: [...filas.values()]
+      .filter((f) => f.especie && f.animales !== undefined)
+      .map((f) => ({
+        punto: f.punto,
+        especie: f.especie as string,
+        estadio: f.estadio ?? '',
+        ninfas: [...f.ninfas].sort(),
+        animales: f.animales as number,
+        superficie_m2: m2(f.punto),
+        densidad_ind_m2: m2(f.punto) > 0 ? (f.animales as number) / m2(f.punto) : 0,
+      })),
   };
 }
 
@@ -261,7 +288,7 @@ export async function listarControles(u: UsuarioActual): Promise<ControlLeido[]>
        JOIN dbo.SPCMTREGIS r ON r.id_registro = x.id_registro
       WHERE x.eliminado_en IS NULL AND r.eliminado_en IS NULL AND r.id_control IS NOT NULL
         AND (@todos = 1 OR r.tecnico_email = @email)
-        AND x.pregunta IN (N'especie', N'estadio', N'animales_20m2', N'superficie_m2')`,
+        AND x.pregunta IN (N'especie', N'estadio', N'animales_20m2', N'superficie_m2', N'estadios_ninfa')`,
     parametros,
   );
 

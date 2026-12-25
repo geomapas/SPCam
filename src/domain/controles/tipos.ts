@@ -29,6 +29,18 @@ export interface ResumenControl {
   especies: EspecieControl[];
   otras_especies: Array<{ pregunta: string; codigo: string }>;
   otros_grupos: string[];
+  /** Una fila por punto y especie, para la tabla detallada del área. */
+  filas?: FilaPuntoEspecie[];
+}
+
+export interface FilaPuntoEspecie {
+  punto: string;
+  especie: string;
+  estadio: string;
+  ninfas: string[];
+  animales: number;
+  superficie_m2: number;
+  densidad_ind_m2: number;
 }
 
 /** Un control tal como lo entrega la nube. */
