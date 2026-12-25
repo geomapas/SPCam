@@ -1,3 +1,4 @@
+import { FICHA_PRECISION_MAXIMA_M } from '@/config';
 import { CALCULOS } from './calculos';
 import { problemaDeValor } from './geometria';
 import type {
@@ -159,6 +160,8 @@ function problemasDe(p: PreguntaDef, v: Valor | undefined, base: Omit<Problema, 
 export function validar(ind: Indice, reg: RegistroLocal): Problema[] {
   const salida: Problema[] = [];
   if (reg.lat === null || reg.lon === null) salida.push({ bloque: '', pregunta: 'ubicacion', mensaje: 'Falta la ubicación' });
+  else if (reg.precision_m !== null && reg.precision_m > FICHA_PRECISION_MAXIMA_M)
+    salida.push({ bloque: '', pregunta: 'ubicacion', mensaje: `La ubicación es poco precisa (±${Math.round(reg.precision_m)} m): hace falta ±${FICHA_PRECISION_MAXIMA_M} m o menos. Pulsa «Actualizar» en Coordenadas, o espera a tener mejor señal GPS.` });
   for (const b of ind.bloques) {
     if (!bloqueVisible(ind, reg, b.codigo)) continue;
     if (!b.repetible) {

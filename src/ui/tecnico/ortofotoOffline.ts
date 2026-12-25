@@ -59,7 +59,7 @@ export function montarOrtofotoOffline(opts: {
   bloque.innerHTML = `<span class="aj-titulo">Ortofoto sin conexión</span>`;
   const abrir = document.createElement('button');
   abrir.type = 'button';
-  abrir.className = 'btn btn-suave btn-mini';
+  abrir.className = 'btn btn-acento btn-mini';
   abrir.innerHTML = `<span style="display:inline-flex;margin-right:6px">${iconoImagen(14)}</span>`;
   abrir.append(document.createTextNode('Zonas'));
   bloque.append(abrir);

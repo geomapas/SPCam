@@ -1,3 +1,6 @@
+/** Para poder completar una ficha, la ubicación debe tener como mucho esta imprecisión (metros). Cámbiala solo aquí. */
+export const FICHA_PRECISION_MAXIMA_M = 20;
+
 /** Ajustes del seguimiento GPS. Cámbialos aquí, no repartidos por el código. */
 export const GPS = {
   /** Metros mínimos entre puntos (el plugin no emite si te mueves menos). */

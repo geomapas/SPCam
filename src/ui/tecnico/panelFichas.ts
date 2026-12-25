@@ -11,7 +11,7 @@ import { puede, puedeAlguno } from '@/domain/permisos';
 import { usuarioActual } from '@/domain/sesion';
 import { EVENTO_VENTANA, fichaVisibleEnMapa, fijarControlesVisibles } from '@/domain/ventanaControles';
 import { mostrarAviso } from '@/ui/shared/aviso';
-import { iconoCerrar, iconoFiltros, iconoMas, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
+import { iconoCerrar, iconoFicha, iconoFiltros, iconoMas, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
 import { iconoPin } from '@/ui/shared/mapa';
 import { crearHoja, crearPanelDeslizable, crearPopover } from '@/ui/shared/superficies';
@@ -121,13 +121,15 @@ export function montarPanelFichas(opts: {
   /** La hoja de fichas estaba abierta al abrir una ficha: se vuelve a abrir al cerrarla. */
   let reabrir = false;
 
-  // Pinpoints: una chincheta por cada ficha con posición (ámbar = borrador, verde = completa). Al pulsarla se abre la ficha.
+  // Pinpoints: una chincheta por cada ficha con posición (ámbar = borrador, verde claro = completa, verde oscuro = validada). Al pulsarla se abre la ficha.
   const pines = L.layerGroup().addTo(mapa);
   function pintarPines(): void {
     pines.clearLayers();
     for (const r of fichas) {
       if (r.lat === null || r.lon === null || !fichaVisibleEnMapa(r)) continue; // capa apagada o fuera de la ventana de fechas
-      const color = r.estado === 'BORRADOR' ? 'var(--ambar)' : 'var(--acento)';
+      // ámbar = borrador, verde claro = completa, verde oscuro = validada
+      const color =
+        r.estado === 'BORRADOR' ? 'var(--ambar)' : r.estado === 'VALIDADO' ? 'color-mix(in srgb, var(--acento) 70%, black)' : 'color-mix(in srgb, var(--acento) 55%, white)';
       L.marker([r.lat, r.lon], { icon: iconoPin(color), title: idControl(r), keyboard: false })
         .on('click', () => void abrirFicha(r))
         .addTo(pines);
@@ -546,9 +548,15 @@ export function montarPanelFichas(opts: {
       borrar.setAttribute('aria-label', 'Borrar la ficha');
       borrar.innerHTML = iconoPapelera(16);
       borrar.addEventListener('click', () => confirmarBorrar(r));
-      // Una ficha validada por un gestor no se puede borrar (salvo quien puede tocar fichas ajenas)
-      if (puede('eliminar_fichas') && (r.estado !== 'VALIDADO' || puede('editar_fichas_ajenas'))) der.append(borrar);
-      fila.append(abrir, der);
+      // Una ficha validada no se borra desde la app: hay que reabrirla (pasa a Completa) desde la web
+      if (puede('eliminar_fichas') && r.estado !== 'VALIDADO') der.append(borrar);
+      const verFicha = el('button', 'btn-icono');
+      verFicha.type = 'button';
+      verFicha.title = 'Abrir la ficha';
+      verFicha.setAttribute('aria-label', 'Abrir la ficha');
+      verFicha.innerHTML = iconoFicha(18);
+      verFicha.addEventListener('click', () => void abrirFicha(r));
+      fila.append(verFicha, abrir, der);
       lista.append(fila);
     }
     raiz.append(lista);
