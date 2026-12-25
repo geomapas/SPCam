@@ -132,13 +132,7 @@ export function montarUsuariosGestion(contenedor: HTMLElement, yo: string): void
     const entidad = el('select', 'campo-texto');
     entidad.append(new Option('Sin indicar', '', false, !u?.entidad));
     for (const e of ENTIDADES) entidad.append(new Option(e.texto, e.id, false, e.id === u?.entidad));
-    const codigo = el('input', 'campo-texto');
-    codigo.value = u?.codigo ?? '';
-    codigo.maxLength = 3;
-    codigo.autocomplete = 'off';
-    codigo.spellcheck = false;
-    codigo.placeholder = 'Sin asignar';
-    codigo.style.textTransform = 'uppercase';
+    const codigo = el('div', 'nota', u?.codigo ? u.codigo : 'Se asigna sola al guardar (técnicos y gestores)');
     const rol = el('select', 'campo-texto');
     for (const r of OPCIONES) rol.append(new Option(r.texto, r.id, false, r.id === valorRol(u)));
     rol.disabled = Boolean(u && u.email === yo);
@@ -163,7 +157,7 @@ export function montarUsuariosGestion(contenedor: HTMLElement, yo: string): void
     error.hidden = true;
     const nota = el('p', 'nota', 'Anota la contraseña: no se puede volver a ver. Si se olvida, se pone una nueva. Al cambiarla se cierran las sesiones de ese usuario.');
 
-    contenido.append(campo('Correo', correo), campo('Nombre', nombre), campo('Entidad', entidad), campo('Código (3 letras o números)', codigo), campo('Rol', rol), campo(u ? 'Nueva contraseña' : 'Contraseña', filaClave));
+    contenido.append(campo('Correo', correo), campo('Nombre', nombre), campo('Entidad', entidad), campo('Número de usuario', codigo), campo('Rol', rol), campo(u ? 'Nueva contraseña' : 'Contraseña', filaClave));
     if (u) contenido.append(filaActivo);
     contenido.append(nota, error);
 
@@ -180,17 +174,14 @@ export function montarUsuariosGestion(contenedor: HTMLElement, yo: string): void
             error.hidden = true;
             if (!nombre.value.trim() || (!u && !correo.value.trim())) return void ((error.textContent = 'Escribe el correo y el nombre.'), (error.hidden = false));
             if ((!u || clave.value) && (clave.value.length < 10 || clave.value.length > 200)) return void ((error.textContent = 'La contraseña debe tener entre 10 y 200 caracteres (puedes pulsar «Generar»).'), (error.hidden = false));
-            const cod = codigo.value.trim().toUpperCase();
-            if (cod && !/^[A-Z0-9]{3}$/.test(cod)) return void ((error.textContent = 'El código debe tener exactamente 3 caracteres: letras sin tilde o números.'), (error.hidden = false));
             boton.disabled = true;
             try {
               if (!u) {
-                await crearUsuarioNube({ email: correo.value.trim(), nombre: nombre.value.trim(), entidad: (entidad.value || null) as Entidad | null, codigo: cod || null, ...rolDe(rol.value), password: clave.value });
+                await crearUsuarioNube({ email: correo.value.trim(), nombre: nombre.value.trim(), entidad: (entidad.value || null) as Entidad | null, ...rolDe(rol.value), password: clave.value });
               } else {
                 const cambios: Parameters<typeof actualizarUsuarioNube>[1] = {};
                 if (nombre.value.trim() !== u.nombre) cambios.nombre = nombre.value.trim();
                 if ((entidad.value || null) !== (u.entidad ?? null)) cambios.entidad = (entidad.value || null) as Entidad | null;
-                if ((cod || null) !== (u.codigo ?? null)) cambios.codigo = cod || null;
                 if (!rol.disabled && rol.value !== valorRol(u)) Object.assign(cambios, rolDe(rol.value));
                 if (!activo.disabled && activo.checked !== u.activo) cambios.activo = activo.checked;
                 if (clave.value) cambios.password = clave.value;

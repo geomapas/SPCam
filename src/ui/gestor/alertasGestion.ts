@@ -34,7 +34,7 @@ export function montarAlertasGestion(contenedor: HTMLElement): void {
   const reglasCaja = el('div', 'datos-tarjeta');
   const destCaja = el('div', 'datos-tarjeta');
   contenedor.append(
-    el('p', 'nota', 'Cuando un técnico completa una ficha que cumple una regla (en alguna de sus filas de especie), se crea una alerta para cada destinatario activo. Con varias condiciones, «Y» exige que se cumplan todas en la misma fila y «O» que se cumpla alguna. Los cambios se guardan al momento.'),
+    el('p', 'nota', 'Cuando un técnico completa una ficha que cumple una regla (en alguna de sus filas de especie), se crea una alerta para cada destinatario activo. Con varias condiciones, «Y» exige que se cumplan todas en la misma fila y «O» que se cumpla alguna. Las reglas se guardan al pulsar «Guardar»; la casilla «Activa» y los destinatarios se guardan al momento.'),
     el('h2', 'etiqueta-sec', 'Reglas'),
     reglasCaja,
     el('h2', 'etiqueta-sec', 'Quién recibe las alertas (solo gestores)'),
@@ -52,7 +52,25 @@ export function montarAlertasGestion(contenedor: HTMLElement): void {
 
   function pintar(c: ConfigAlertas): void {
     reglasCaja.replaceChildren();
-    for (const r of c.reglas) reglasCaja.append(filaRegla(c, r));
+    if (c.reglas.length > 0) {
+      const tabla = el('table', 'datos-tabla');
+      const cab = el('tr');
+      for (const t of ['Regla', 'Ficha', 'Condiciones', 'Activa', '']) cab.append(el('th', undefined, t));
+      const cabeza = el('thead');
+      cabeza.append(cab);
+      tabla.append(cabeza);
+      const marcoT = el('div', 'datos-tabla-marco');
+      marcoT.append(tabla);
+      reglasCaja.append(marcoT);
+      for (const r of c.reglas) {
+        const cuerpo = el('tbody');
+        cuerpo.append(filaResumen(c, r, cuerpo));
+        tabla.append(cuerpo);
+      }
+    } else {
+      reglasCaja.append(el('p', 'nota', 'Todavía no hay reglas.'));
+    }
+    const zonaNueva = el('div');
     const nueva = el('button', 'btn btn-suave btn-mini', 'Añadir regla');
     nueva.type = 'button';
     nueva.addEventListener('click', () => {
@@ -64,11 +82,17 @@ export function montarAlertasGestion(contenedor: HTMLElement): void {
         id_formulario: f.id_formulario,
         combinador: 'Y',
         condiciones: [{ campo: 'densidad', operador: '>', valor_numero: 20, valor_texto: null }],
-        activa: false,
+        activa: true,
       };
-      void guardarReglaAlerta(base).then(() => cargar(), aviso);
+      nueva.hidden = true;
+      zonaNueva.replaceChildren(
+        editorRegla(c, base, () => void cargar(), () => {
+          zonaNueva.replaceChildren();
+          nueva.hidden = false;
+        }),
+      );
     });
-    reglasCaja.append(nueva);
+    reglasCaja.append(zonaNueva, nueva);
 
     destCaja.replaceChildren();
     const tabla = el('table', 'datos-tabla');
@@ -84,12 +108,64 @@ export function montarAlertasGestion(contenedor: HTMLElement): void {
     destCaja.append(marco, el('p', 'nota', 'El correo se envía si está configurado en Azure; la notificación push llegará más adelante. Las alertas aparecen siempre en la campana de la web y en la pestaña Fichas del móvil.'));
   }
 
-  function filaRegla(c: ConfigAlertas, r: Regla): HTMLElement {
+  /** Una regla en forma de tabla (colapsada): resumen, casilla «Activa», Editar y Borrar. */
+  function filaResumen(c: ConfigAlertas, r: Regla, cuerpo: HTMLElement): HTMLElement {
+    const fila = el('tr');
+    const f = c.formularios.find((x) => x.id_formulario === r.id_formulario);
+    const texto = (k: CondicionRegla): string => {
+      if (k.campo === 'especie') return `Especie = ${f?.especies.find((e) => e.codigo === k.valor_texto)?.etiqueta ?? k.valor_texto ?? '?'}`;
+      return `Densidad ${k.operador} ${k.valor_numero ?? '?'} ind/m²`;
+    };
+    const union = r.combinador === 'O' ? ' O ' : ' Y ';
+    fila.append(el('td', undefined, r.nombre), el('td', undefined, f?.nombre ?? r.id_formulario), el('td', undefined, r.condiciones.map(texto).join(union)));
+    const tdAct = el('td');
+    tdAct.style.textAlign = 'center';
+    const act = el('input', 'casilla');
+    act.type = 'checkbox';
+    act.checked = r.activa;
+    act.setAttribute('aria-label', `Regla activa: ${r.nombre}`);
+    act.addEventListener('change', () => {
+      const v = act.checked;
+      r.activa = v;
+      act.disabled = true;
+      void guardarReglaAlerta(r)
+        .catch((e: unknown) => {
+          act.checked = !v;
+          r.activa = !v;
+          aviso(e);
+        })
+        .finally(() => (act.disabled = false));
+    });
+    tdAct.append(act);
+    const acciones = el('td');
+    acciones.style.whiteSpace = 'nowrap';
+    const editar = el('button', 'btn btn-suave btn-mini', 'Modificar');
+    editar.type = 'button';
+    editar.addEventListener('click', () => {
+      const filaEd = el('tr');
+      const td = el('td');
+      td.colSpan = 5;
+      td.append(editorRegla(c, r, () => void cargar(), () => filaEd.replaceWith(fila)));
+      filaEd.append(td);
+      fila.replaceWith(filaEd);
+    });
+    const borrar = el('button', 'btn btn-coral btn-mini', 'Eliminar');
+    borrar.type = 'button';
+    borrar.addEventListener('click', () => {
+      if (!window.confirm(`¿Eliminar la regla «${r.nombre}»?`)) return;
+      void borrarReglaAlerta(r.id_regla as number).then(() => cargar(), aviso);
+    });
+    acciones.append(editar, ' ', borrar);
+    fila.append(tdAct, acciones);
+    void cuerpo;
+    return fila;
+  }
+
+  /** Una regla desplegada para crearla o modificarla; no se guarda nada hasta pulsar «Guardar». */
+  function editorRegla(c: ConfigAlertas, r: Regla, alGuardar: () => void, alCancelar: () => void): HTMLElement {
     const caja = el('div', 'regla-fila');
     const estado: Regla = { ...r, condiciones: r.condiciones.map((x) => ({ ...x })) };
-    const guardar = (): void => {
-      void guardarReglaAlerta(estado).catch(aviso);
-    };
+    const guardar = (): void => undefined; // los cambios quedan en «estado» hasta pulsar «Guardar»
     const form = (): ConfigAlertas['formularios'][number] | undefined => c.formularios.find((x) => x.id_formulario === estado.id_formulario);
 
     const nombre = el('input', 'campo-texto');
@@ -97,9 +173,8 @@ export function montarAlertasGestion(contenedor: HTMLElement): void {
     nombre.maxLength = 100;
     nombre.value = r.nombre;
     nombre.setAttribute('aria-label', 'Nombre de la regla');
-    nombre.addEventListener('change', () => {
+    nombre.addEventListener('input', () => {
       estado.nombre = nombre.value.trim() || r.nombre;
-      guardar();
     });
 
     const selForm = el('select', 'campo-texto');
@@ -112,14 +187,9 @@ export function montarAlertasGestion(contenedor: HTMLElement): void {
     activa.checked = r.activa;
     activa.addEventListener('change', () => {
       estado.activa = activa.checked;
-      guardar();
     });
     const etiquetaActiva = el('label', 'regla-activa');
     etiquetaActiva.append(activa, el('span', undefined, 'Activa'));
-
-    const borrar = el('button', 'btn btn-coral btn-mini', 'Borrar regla');
-    borrar.type = 'button';
-    borrar.addEventListener('click', () => void borrarReglaAlerta(r.id_regla as number).then(() => cargar(), aviso));
 
     const conds = el('div', 'regla-conds');
     const pintarCondiciones = (): void => {
@@ -234,8 +304,23 @@ export function montarAlertasGestion(contenedor: HTMLElement): void {
     });
 
     const cab = el('div', 'regla-cab');
-    cab.append(nombre, selForm, etiquetaActiva, borrar);
-    caja.append(cab, conds);
+    cab.append(nombre, selForm, etiquetaActiva);
+    const pie = el('div', 'regla-cab');
+    const btnGuardar = el('button', 'btn btn-acento btn-mini', 'Guardar');
+    btnGuardar.type = 'button';
+    btnGuardar.addEventListener('click', () => {
+      btnGuardar.disabled = true;
+      estado.nombre = nombre.value.trim() || r.nombre;
+      guardarReglaAlerta(estado).then(alGuardar, (e: unknown) => {
+        btnGuardar.disabled = false;
+        aviso(e);
+      });
+    });
+    const btnCancelar = el('button', 'btn btn-suave btn-mini', 'Cancelar');
+    btnCancelar.type = 'button';
+    btnCancelar.addEventListener('click', alCancelar);
+    pie.append(btnGuardar, btnCancelar);
+    caja.append(cab, conds, pie);
     return caja;
   }
 
