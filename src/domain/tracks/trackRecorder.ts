@@ -1,12 +1,16 @@
 import { CARPETA_TRACKS, GPS } from '@/config';
-import { anexar, crearArchivo, escribirTexto, existe, leerTexto } from '@/data/files/trackFiles';
+import { anexar, borrarArchivo, crearArchivo, escribirTexto, existe, leerTexto } from '@/data/files/trackFiles';
 import { iniciarGps, type GpsError, type GpsSession } from '@/data/gps/backgroundGps';
 import { db } from '@/data/local/db';
+import { esMio } from '@/data/local/propietario';
 import type { TrackPoint, TrackRecord } from '@/domain/types';
 import { distanciaM, longitudM } from './geo';
-import { aGpx, leerJsonl } from './gpx';
+import { aGpx, leerJsonl, nombreRecorrido } from './gpx';
 
-export type EstadoGrabacion = 'inactivo' | 'grabando' | 'pausado';
+export type EstadoGrabacion = 'inactivo' | 'grabando';
+
+/** Hora a la que se cierran solos los recorridos que sigan abiertos (por si el técnico se olvida). */
+export const CIERRE_AUTOMATICO = { hora: 23, minuto: 59 };
 
 /** Foto del estado actual: lo que la interfaz necesita para pintarse. */
 export interface Instantanea {
@@ -18,6 +22,8 @@ export interface Instantanea {
 export interface RecorderEvents {
   punto?: (p: TrackPoint, estado: TrackRecord) => void;
   error?: (e: GpsError) => void;
+  /** El recorrido se cerró solo a la hora de cierre automático. */
+  cerradoAuto?: (r: TrackRecord) => void;
 }
 
 /** Todo lo que el grabador necesita del exterior (así se puede probar sin móvil). */
@@ -31,6 +37,9 @@ export interface DepsRecorder {
   guardar(reg: TrackRecord): Promise<void>;
   borrar(id: string): Promise<void>;
   abiertos(): Promise<TrackRecord[]>;
+  /** Recorridos ya cerrados (del técnico actual), para unir los del mismo día. */
+  finalizados(): Promise<TrackRecord[]>;
+  borrarArchivo(path: string): Promise<void>;
 }
 
 const depsReales: DepsRecorder = {
@@ -43,14 +52,16 @@ const depsReales: DepsRecorder = {
   guardar: async (r) => void (await db.tracks.put(r)),
   borrar: (id) => db.tracks.delete(id),
   abiertos: () => db.tracks.where('status').equals('grabando').toArray(),
+  finalizados: async () => (await db.tracks.where('status').equals('finalizado').toArray()).filter(esMio),
+  borrarArchivo,
 };
 
 /**
- * Graba un track con pausa y reanudación:
+ * Graba un recorrido (sin pausa: se inicia y se finaliza):
  *  - Cada punto se anexa al archivo `.jsonl` según llega (se serializa la cola para no desordenar).
- *  - Pausar PARA el GPS (ahorra batería); Reanudar lo vuelve a arrancar y abre un TRAMO nuevo,
- *    así lo que te muevas durante la pausa no se une con una línea ni suma distancia.
- *  - Al finalizar se genera el `.gpx` completo (un <trkseg> por tramo) a partir del `.jsonl`.
+ *  - Al finalizar se genera el `.gpx` a partir del `.jsonl`. Si ese día ya hay otro recorrido cerrado, el nuevo se une al
+ *    anterior en el MISMO archivo (un <trkseg> por recorrido, sin línea entre ellos) y se vuelve a subir ese archivo.
+ *  - A las 23:59 se cierra solo el recorrido que siga abierto.
  *  - Si la app muere en mitad de la grabación, `recuperarPendientes()` la finaliza al reabrir.
  *  - El grabador es independiente de cualquier pantalla: cerrar un panel NO detiene la grabación.
  */
@@ -60,7 +71,8 @@ export class TrackRecorder {
   private _estado: EstadoGrabacion = 'inactivo';
   private ultimo: TrackPoint | null = null;
   private ultimoGuardado: TrackPoint | null = null;
-  private segmento = 0;
+  private cierreEn = 0;
+  private temporizador: ReturnType<typeof setTimeout> | null = null;
   private cola: Promise<void> = Promise.resolve();
   private oyentes = new Set<(i: Instantanea) => void>();
 
@@ -115,7 +127,6 @@ export class TrackRecorder {
     this.registro = registro;
     this.ultimo = null;
     this.ultimoGuardado = null;
-    this.segmento = 0;
     this._estado = 'grabando';
 
     try {
@@ -127,44 +138,43 @@ export class TrackRecorder {
       await this.deps.borrar(id);
       throw e;
     }
+    this.programarCierre();
     this.emitir();
     return registro;
   }
 
-  async pausar(): Promise<void> {
-    if (this._estado !== 'grabando' || !this.registro) throw new Error('No hay grabación en curso');
-    this._estado = 'pausado';
-    await this.sesion?.stop();
-    this.sesion = null;
-    await this.cola; // espera a que se escriba el último punto
-    await this.deps.guardar({ ...this.registro });
-    this.emitir();
+  /** Próximo cierre automático (23:59 locales) y su temporizador. */
+  private programarCierre(): void {
+    const d = new Date();
+    d.setHours(CIERRE_AUTOMATICO.hora, CIERRE_AUTOMATICO.minuto, 0, 0);
+    if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+    this.cierreEn = d.getTime();
+    if (this.temporizador) clearTimeout(this.temporizador);
+    this.temporizador = setTimeout(() => void this.comprobarCierre(), Math.min(this.cierreEn - Date.now(), 2_000_000_000));
   }
 
-  async reanudar(): Promise<void> {
-    if (this._estado !== 'pausado' || !this.registro) throw new Error('La grabación no está en pausa');
-    this.segmento += 1;
-    this.ultimo = null; // el primer punto del tramo nuevo no suma distancia desde el anterior
-    this._estado = 'grabando';
-    try {
-      this.sesion = await this.abrirGps();
-    } catch (e) {
-      this.segmento -= 1;
-      this._estado = 'pausado'; // se queda en pausa: no se pierde nada
-      throw e;
-    }
-    this.emitir();
+  /**
+   * Cierra el recorrido si ya pasó la hora de cierre. Además del temporizador (que Android puede retrasar con la app en segundo plano),
+   * se llama con cada punto GPS y al volver a la app.
+   */
+  async comprobarCierre(): Promise<void> {
+    if (this._estado !== 'grabando' || !this.registro || Date.now() < this.cierreEn) return;
+    const final = await this.parar();
+    this.eventos.cerradoAuto?.(final);
   }
 
-  async parar(): Promise<TrackRecord> {
+  /** Finaliza el recorrido. Si ese día ya había otro cerrado, se une a él y se devuelve el archivo resultante (`unido`). */
+  async parar(): Promise<TrackRecord & { unido?: boolean }> {
     const reg = this.registro;
     if (!reg) throw new Error('No hay grabación en curso');
+    if (this.temporizador) clearTimeout(this.temporizador);
+    this.temporizador = null;
     this._estado = 'inactivo';
     await this.sesion?.stop();
     this.sesion = null;
     this.registro = null;
     await this.cola;
-    const final = await finalizarArchivo(reg, false, this.deps);
+    const final = await unirConDelDia(await finalizarArchivo(reg, false, this.deps), this.deps);
     this.ultimoGuardado = null;
     this.emitir();
     return final;
@@ -175,7 +185,7 @@ export class TrackRecorder {
     if (!reg || this._estado !== 'grabando') return;
     if (p.acc != null && p.acc > GPS.precisionMaximaM) return;
 
-    const punto: TrackPoint = { ...p, seg: this.segmento };
+    const punto: TrackPoint = { ...p, seg: 0 };
     if (this.ultimo) reg.lengthM += distanciaM(this.ultimo, punto);
     this.ultimo = punto;
     this.ultimoGuardado = punto;
@@ -192,6 +202,7 @@ export class TrackRecorder {
 
     this.eventos.punto?.(punto, instantanea);
     this.emitir();
+    if (Date.now() >= this.cierreEn) void this.comprobarCierre();
   }
 
   /** Finaliza grabaciones que se quedaron abiertas (app cerrada/muerta). Devuelve las recuperadas. */
@@ -200,7 +211,7 @@ export class TrackRecorder {
     const out: TrackRecord[] = [];
     for (const reg of abiertos) {
       if (this.registro?.id === reg.id) continue;
-      out.push(await finalizarArchivo(reg, true, this.deps));
+      out.push(await unirConDelDia(await finalizarArchivo(reg, true, this.deps), this.deps));
     }
     return out;
   }
@@ -210,8 +221,7 @@ async function finalizarArchivo(reg: TrackRecord, recuperado: boolean, deps: Dep
   const puntos = (await deps.existe(reg.jsonlPath)) ? leerJsonl(await deps.leerTexto(reg.jsonlPath)) : [];
   const gpxPath = `${CARPETA_TRACKS}/${reg.id}.gpx`;
   if (puntos.length > 0) {
-    const nombre = `Recorrido ${new Date(reg.startedAt).toLocaleString('es-ES')}`;
-    await deps.escribirTexto(gpxPath, aGpx(puntos, nombre));
+    await deps.escribirTexto(gpxPath, aGpx(puntos, nombreRecorrido(reg.startedAt)));
   }
   const final: TrackRecord = {
     ...reg,
@@ -224,6 +234,34 @@ async function finalizarArchivo(reg: TrackRecord, recuperado: boolean, deps: Dep
   };
   await deps.guardar(final);
   return final;
+}
+
+const mismoDia = (a: number, b: number): boolean => new Date(a).toDateString() === new Date(b).toDateString();
+
+/**
+ * Si el mismo día (hora local) ya hay un recorrido cerrado, añade el nuevo a ese archivo como un tramo más y retira el nuevo.
+ * El archivo resultante vuelve a quedar pendiente de subir (el servidor lo sustituye por su id).
+ */
+async function unirConDelDia(nuevo: TrackRecord, deps: DepsRecorder): Promise<TrackRecord & { unido?: boolean }> {
+  if (!nuevo.gpxPath) return nuevo;
+  const destino = (await deps.finalizados())
+    .filter((t) => t.id !== nuevo.id && t.gpxPath && !t.rechazado && mismoDia(t.startedAt, nuevo.startedAt))
+    .sort((a, b) => a.startedAt - b.startedAt)[0];
+  if (!destino?.gpxPath) return nuevo;
+
+  const previos = (await deps.existe(destino.jsonlPath)) ? leerJsonl(await deps.leerTexto(destino.jsonlPath)) : [];
+  const siguiente = previos.reduce((m, p) => Math.max(m, p.seg ?? 0), -1) + 1;
+  const nuevos = leerJsonl(await deps.leerTexto(nuevo.jsonlPath)).map((p) => ({ ...p, seg: siguiente + (p.seg ?? 0) }));
+  await deps.anexar(destino.jsonlPath, nuevos.map((p) => JSON.stringify(p)).join('\n') + '\n');
+  const todos = [...previos, ...nuevos];
+  await deps.escribirTexto(destino.gpxPath, aGpx(todos, nombreRecorrido(destino.startedAt)));
+  const { subidoEn: _subido, ...resto } = destino;
+  const unido: TrackRecord = { ...resto, endedAt: todos.at(-1)?.t ?? destino.endedAt ?? Date.now(), pointCount: todos.length, lengthM: longitudM(todos) };
+  await deps.guardar(unido);
+  await deps.borrar(nuevo.id);
+  await deps.borrarArchivo(nuevo.jsonlPath);
+  if (nuevo.gpxPath) await deps.borrarArchivo(nuevo.gpxPath);
+  return { ...unido, unido: true };
 }
 
 /** Puntos de un track ya guardado (para dibujarlo). */

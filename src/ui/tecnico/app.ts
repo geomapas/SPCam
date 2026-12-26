@@ -101,6 +101,11 @@ const grabador = new TrackRecorder({
     trazaEnCurso.anadir(p);
   },
   error: (e) => mostrarAviso(`Error GPS (${e.code}): ${e.message}`, 'error'),
+  cerradoAuto: () => mostrarAviso('El recorrido se cerró automáticamente a las 23:59 y quedó guardado.'),
+});
+// Al volver a la app (Android puede retrasar el temporizador en segundo plano) se comprueba si ya toca el cierre automático
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void grabador.comprobarCierre();
 });
 grabador.suscribir((i) => {
   if (i.estado === 'inactivo') centrado = false;

@@ -1,7 +1,7 @@
 import { puede } from '@/domain/permisos';
 import type { Instantanea, TrackRecorder } from '@/domain/tracks/trackRecorder';
 import { mostrarAviso } from '@/ui/shared/aviso';
-import { iconoPause, iconoPlay, iconoStop } from '@/ui/shared/iconos';
+import { iconoPlay, iconoStop } from '@/ui/shared/iconos';
 import type { Traza } from '@/ui/shared/mapa';
 import { crearPopover } from '@/ui/shared/superficies';
 
@@ -17,10 +17,10 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto
 }
 
 /**
- * Panel del recorrido (popover bajo la cabecera, centrado): iniciar, pausar, continuar y finalizar.
+ * Panel del recorrido (popover bajo la cabecera, centrado): iniciar y finalizar (no hay pausa).
  * Los recorridos ya subidos se consultan en la capa «Recorridos de técnicos», no aquí.
  * Este panel solo manda órdenes al grabador y pinta su estado: cerrarlo NO detiene la grabación.
- * El botón de la cabecera se pone coral al grabar y ámbar en pausa (sin puntos que parpadeen).
+ * El botón de la cabecera se pone coral al grabar (sin puntos que parpadeen).
  */
 export function montarPanelTrack(opts: {
   boton: HTMLButtonElement;
@@ -37,7 +37,9 @@ export function montarPanelTrack(opts: {
   cab.append(el('span', 'etiqueta-sec', 'Registro de track'), stats);
   const botones = el('div', 'tk-botones');
   const datos = el('div', 'tk-datos');
-  cont.append(cab, botones, datos);
+  const nota = el('p', 'nota', 'Si haces otro recorrido el mismo día, se une a este mismo archivo. Se cierra solo a las 23:59.');
+  nota.style.margin = '8px 4px 0';
+  cont.append(cab, botones, datos, nota);
 
   crearPopover({
     boton,
@@ -82,7 +84,6 @@ export function montarPanelTrack(opts: {
       let t = '';
       if (i.ultimo) t = `último ${hora(i.ultimo.t)} · ±${Math.round(i.ultimo.acc ?? 0)} m`;
       else if (i.estado === 'grabando') t = 'esperando el primer punto GPS…';
-      if (i.estado === 'pausado') t = `en pausa${t ? ' · ' + t : ''}`;
       datos.textContent = t;
       datos.hidden = !t;
     } else {
@@ -108,26 +109,25 @@ export function montarPanelTrack(opts: {
         btn('Sí, finalizar', 'btn-coral', iconoStop(14), async () => {
           confirmando = false;
           const fin = await grabador.parar();
-          mostrarAviso(`Recorrido guardado: ${fin.pointCount} puntos, ${km(fin.lengthM)}.`);
+          mostrarAviso(
+            fin.unido
+              ? `Recorrido guardado y unido al de hoy: ${fin.pointCount} puntos, ${km(fin.lengthM)} en total.`
+              : `Recorrido guardado: ${fin.pointCount} puntos, ${km(fin.lengthM)}.`,
+          );
         }),
       );
       return;
     }
-    botones.append(
-      i.estado === 'grabando'
-        ? btn('Pausar', 'btn-ambar', iconoPause(14), () => grabador.pausar())
-        : btn('Continuar', 'btn-acento', iconoPlay(14), () => grabador.reanudar()),
-      btn('Finalizar', 'btn-coral', iconoStop(14), () => void (confirmando = true)),
-    );
+    botones.className = 'tk-botones uno';
+    botones.append(btn('Finalizar', 'btn-coral', iconoStop(14), () => void (confirmando = true)));
   }
 
   // El botón de la cabecera refleja el estado aunque el panel esté cerrado: coral = grabando, ámbar = en pausa.
   const pintarBoton = (i: Instantanea): void => {
     boton.classList.toggle('grabando', i.estado === 'grabando');
-    boton.classList.toggle('pausado', i.estado === 'pausado');
     boton.setAttribute(
       'aria-label',
-      i.estado === 'grabando' ? 'Recorrido (track): grabando' : i.estado === 'pausado' ? 'Recorrido (track): en pausa' : 'Recorrido (track)',
+      i.estado === 'grabando' ? 'Recorrido (track): grabando' : 'Recorrido (track)',
     );
   };
 

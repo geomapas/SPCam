@@ -33,7 +33,7 @@ Sombras: `--sombra-lg` (elementos flotantes) · `--sombra-2xl` (hojas, popovers,
 | Hoja inferior | `crearHoja()` · `.hoja` | Listados y herramientas con varias secciones (capas) |
 | Ventana | `abrirModal()` · `.modal-*` | Formularios cortos y confirmaciones (editar, compartir, añadir) |
 | Aviso | `mostrarAviso()` · `.aviso-flot` | Mensajes breves; `error` en coral |
-| Botones | `.btn` + `.btn-acento .btn-suave .btn-coral .btn-ambar` · `.btn-mini` · `.btn-icono` | Acción principal = acento; destructiva = coral; pausa = ámbar |
+| Botones | `.btn` + `.btn-acento .btn-suave .btn-coral .btn-ambar` · `.btn-mini` · `.btn-icono` | Acción principal = acento; destructiva = coral |
 | Interruptor | `.interruptor` | Mostrar/ocultar |
 | Campos | `.campo-texto .campo-etiqueta .rango .muestras` | Formularios |
 | Pantalla de acceso | `pantallaLogin.ts` · `.login .login-caja .login-error` | Antes de montar la app si no hay sesión guardada; con sesión guardada no aparece (entra sin conexión) |
@@ -41,7 +41,7 @@ Sombras: `--sombra-lg` (elementos flotantes) · `--sombra-2xl` (hojas, popovers,
 
 ## Estados con significado de color
 - **Usuario:** verde (`--ok`) con conexión · coral sin conexión.
-- **Recorrido:** botón coral al grabar · ámbar en pausa.
+- **Recorrido:** botón coral al grabar (sin pausa: solo Iniciar / Finalizar).
 - **Acento** (lima/esmeralda): acción principal y elemento activo.
 - **Coral:** peligro y errores. Acciones destructivas siempre con confirmación.
 - El efecto `:hover` va **solo** dentro de `@media (hover: hover)` (en táctil se queda «pegado»).

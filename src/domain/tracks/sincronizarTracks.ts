@@ -1,6 +1,7 @@
 import { ErrorApi } from '@/data/api/cliente';
 import type { CuerpoTrack } from '@/data/api/seguimientoApi';
 import type { TrackRecord } from '@/domain/types';
+import { nombreRecorrido } from './gpx';
 
 export interface DepsSincTracks {
   /** Tracks finalizados con GPX que aún no se han subido */
@@ -38,7 +39,7 @@ export class SincronizadorTracks {
       try {
         const gpx = await this.deps.leerGpx(reg.gpxPath);
         await this.deps.subir(reg.id, {
-          nombre: `Recorrido ${new Date(reg.startedAt).toLocaleString('es-ES')}`,
+          nombre: nombreRecorrido(reg.startedAt),
           inicio: new Date(reg.startedAt).toISOString(),
           fin: reg.endedAt ? new Date(reg.endedAt).toISOString() : null,
           distancia_m: reg.lengthM,

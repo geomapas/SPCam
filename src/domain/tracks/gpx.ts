@@ -9,7 +9,10 @@ const punto = (p: TrackPoint) => {
   return `      <trkpt lat="${p.lat.toFixed(7)}" lon="${p.lon.toFixed(7)}">${ele}<time>${new Date(p.t).toISOString()}</time></trkpt>`;
 };
 
-/** GPX con un <trkseg> por tramo: las pausas quedan como cortes, no como líneas rectas. */
+/** Nombre del recorrido del día (un archivo por día y técnico: los recorridos del mismo día se unen). */
+export const nombreRecorrido = (inicio: number): string => `Recorrido ${new Date(inicio).toLocaleDateString('es-ES')}`;
+
+/** GPX con un <trkseg> por recorrido del día: entre uno y otro no se dibuja línea. */
 export function aGpx(puntos: TrackPoint[], nombre: string): string {
   const tramos = porTramos(puntos)
     .map((t) => `    <trkseg>\n${t.map(punto).join('\n')}\n    </trkseg>`)

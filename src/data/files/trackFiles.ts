@@ -21,6 +21,15 @@ export async function leerTexto(path: string): Promise<string> {
   return typeof r.data === 'string' ? r.data : await r.data.text();
 }
 
+/** Borra un archivo del almacén de tracks (si no existe, no pasa nada). */
+export async function borrarArchivo(path: string): Promise<void> {
+  try {
+    await Filesystem.deleteFile({ path, directory: DIR });
+  } catch {
+    /* ya no estaba */
+  }
+}
+
 export async function existe(path: string): Promise<boolean> {
   try {
     await Filesystem.stat({ path, directory: DIR });
