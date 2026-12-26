@@ -13,7 +13,7 @@ import { EVENTO_VENTANA, fichaVisibleEnMapa, fijarControlesVisibles } from '@/do
 import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoCerrar, iconoFicha, iconoFiltros, iconoMas, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
-import { iconoPin } from '@/ui/shared/mapa';
+import { COLOR_ESTADO_FICHA, iconoPin } from '@/ui/shared/mapa';
 import { crearHoja, crearPanelDeslizable, crearPopover } from '@/ui/shared/superficies';
 import { detalleAlerta, resumenAlerta } from '@/ui/gestor/campanaAlertas';
 import { defFecha } from '@/ui/gestor/filtrosRegistros';
@@ -128,8 +128,7 @@ export function montarPanelFichas(opts: {
     for (const r of fichas) {
       if (r.lat === null || r.lon === null || !fichaVisibleEnMapa(r)) continue; // capa apagada o fuera de la ventana de fechas
       // ámbar = borrador, verde claro = completa, verde oscuro = validada
-      const color =
-        r.estado === 'BORRADOR' ? 'var(--ambar)' : r.estado === 'VALIDADO' ? 'color-mix(in srgb, var(--acento) 70%, black)' : 'color-mix(in srgb, var(--acento) 55%, white)';
+      const color = COLOR_ESTADO_FICHA[r.estado === 'BORRADOR' ? 'BORRADOR' : r.estado === 'VALIDADO' ? 'VALIDADO' : 'COMPLETO'];
       L.marker([r.lat, r.lon], { icon: iconoPin(color), title: idControl(r), keyboard: false })
         .on('click', () => void abrirFicha(r))
         .addTo(pines);

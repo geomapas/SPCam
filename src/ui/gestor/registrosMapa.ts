@@ -6,7 +6,7 @@ import { FORMULARIOS } from '@/config';
 import { controlesVisibles, desdeVentana, EVENTO_VENTANA, fijarControlesVisibles } from '@/domain/ventanaControles';
 import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoFiltros, iconoSync } from '@/ui/shared/iconos';
-import { iconoPin, type MapaApp } from '@/ui/shared/mapa';
+import { COLOR_ESTADO_FICHA, iconoPin, type MapaApp } from '@/ui/shared/mapa';
 import { crearFichaDetalle, type VistaDetalle } from './fichaDetalle';
 import { cargadoBasta, copiarFiltros, crearBarraFiltros, crearFiltros, cumpleFiltros, filtrosPuestos, restablecerFiltros, type BarraFiltros } from './filtrosRegistros';
 import { abrirHistorial } from './historialFicha';
@@ -16,9 +16,9 @@ import { estadoVacio } from './vacio';
 type Estado = ResumenRegistro['estado'];
 
 const ESTADOS: Array<{ id: Estado; texto: string; color: string }> = [
-  { id: 'BORRADOR', texto: 'Borrador', color: 'var(--ambar)' },
-  { id: 'COMPLETO', texto: 'Completa', color: 'var(--acento)' },
-  { id: 'VALIDADO', texto: 'Validada', color: 'var(--cielo)' },
+  { id: 'BORRADOR', texto: 'Borrador', color: COLOR_ESTADO_FICHA.BORRADOR },
+  { id: 'COMPLETO', texto: 'Completa', color: COLOR_ESTADO_FICHA.COMPLETO },
+  { id: 'VALIDADO', texto: 'Validada', color: COLOR_ESTADO_FICHA.VALIDADO },
 ];
 const colorDe = (e: Estado): string => ESTADOS.find((x) => x.id === e)?.color ?? 'var(--acento)';
 const MAX_EN_LISTA = 100;
