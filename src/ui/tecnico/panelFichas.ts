@@ -356,7 +356,7 @@ export function montarPanelFichas(opts: {
     menuNuevo.cerrar();
     const r = await gestor.nuevoRegistro(f);
     reabrir = false;
-    editor.abrir(r, f);
+    editor.abrir(r, f, { desplegada: true }); // una ficha nueva se abre desplegada del todo
   }
 
   function confirmarBorrar(r: FichaVista): void {

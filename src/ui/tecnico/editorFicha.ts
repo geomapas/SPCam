@@ -70,7 +70,7 @@ export interface EditorFicha {
   /** Píxeles que tapa la ficha por abajo (0 si está cerrada o es la hoja modal de la web). */
   alturaOcupada(): number;
   /** Abre una ficha para rellenarla. */
-  abrir(registro: RegistroLocal, formulario: FormularioLocal): void;
+  abrir(registro: RegistroLocal, formulario: FormularioLocal, opciones?: { desplegada?: boolean }): void;
   /** Se llama al completar una ficha (para refrescar la lista). */
   alCompletar(f: (r: RegistroLocal) => void): void;
   /** Se llama al cerrarse la ficha (por cualquier motivo, tras pedir el guardado). */
@@ -721,7 +721,7 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
     alCerrar(f) {
       alCerrarFicha = f;
     },
-    abrir(registro, formularioLocal) {
+    abrir(registro, formularioLocal, opciones) {
       reg = registro;
       ultima = registro;
       formulario = formularioLocal;
@@ -737,7 +737,8 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
       pintar();
       // Umbrales de alerta al día (la primera vez, o si al arrancar no había sesión): si cambian, se repinta para mostrar/colorear la densidad.
       void cargarUmbrales().then(() => (reg === registro ? pintar() : undefined));
-      hoja.abrir();
+      if (panelApp && opciones?.desplegada) panelApp.abrirGrande();
+      else hoja.abrir();
       // El fondo del minimapa del sello se baja ya, al abrir la ficha: así, al hacer la primera foto, ya está listo.
       const fuenteMini = MAPAS_BASE.find((m) => m.id === 'pnoa')?.minimapa;
       if (!opts.web && FOTOS.sello.activo && FOTOS.sello.minimapa && fuenteMini && registro.lat !== null && registro.lon !== null) {

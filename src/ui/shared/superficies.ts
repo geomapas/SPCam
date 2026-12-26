@@ -284,7 +284,7 @@ export function crearPanelDeslizable(opts: {
   gestosCuerpo?: boolean;
   /** Clase extra para la raíz (estilos propios del contenido). */
   claseRaiz?: string;
-}): Superficie & { cuerpo: HTMLElement; acciones: HTMLElement; plegar(): void; alturaOcupada(): number } {
+}): Superficie & { cuerpo: HTMLElement; acciones: HTMLElement; plegar(): void; abrirGrande(): void; alturaOcupada(): number } {
   const { boton, titulo, alAbrir, alCerrar } = opts;
   const raiz = document.createElement('section');
   raiz.className = `desliz${opts.gestosCuerpo ? ' desliz-gestos' : ''}${opts.claseRaiz ? ` ${opts.claseRaiz}` : ''}`;
@@ -323,8 +323,8 @@ export function crearPanelDeslizable(opts: {
   const alturaMaxima = (): number => {
     const estilo = getComputedStyle(raiz);
     const bajo = parseFloat(estilo.bottom) || 0;
-    // casi toda la pantalla, sin tapar la cabecera (≈ 64 px)
-    return Math.max(alturaMedia(), window.innerHeight - bajo - 72);
+    // toda la pantalla: desplegada del todo cubre también la cabecera
+    return Math.max(alturaMedia(), window.innerHeight - bajo);
   };
   let grande = false;
   const poner = (px: number): void => void (panel.style.height = `${Math.round(px)}px`);
@@ -333,7 +333,7 @@ export function crearPanelDeslizable(opts: {
     poner(grande ? alturaMaxima() : alturaMedia());
   };
 
-  const api: Superficie & { cuerpo: HTMLElement; acciones: HTMLElement; plegar(): void; alturaOcupada(): number } = {
+  const api: Superficie & { cuerpo: HTMLElement; acciones: HTMLElement; plegar(): void; abrirGrande(): void; alturaOcupada(): number } = {
     cuerpo,
     acciones,
     get abierta() {
@@ -356,6 +356,12 @@ export function crearPanelDeslizable(opts: {
     alternar() {
       if (raiz.hidden) api.abrir();
       else api.cerrar();
+    },
+    /** Se abre directamente desplegada del todo (p. ej. una ficha nueva). */
+    abrirGrande() {
+      api.abrir();
+      grande = true;
+      aplicarEstado();
     },
     plegar() {
       grande = false;
