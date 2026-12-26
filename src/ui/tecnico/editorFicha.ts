@@ -26,7 +26,7 @@ import { miUbicacion } from '@/domain/ubicacion';
 import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoMas, iconoMira, iconoPapelera } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
-import { crearHoja } from '@/ui/shared/superficies';
+import { crearHoja, crearPanelDeslizable } from '@/ui/shared/superficies';
 import { procesarImagen, procesarLienzo } from '@/data/camara/imagen';
 import { cargarMinimapa } from '@/data/camara/sello';
 import { FOTOS } from '@/config';
@@ -67,6 +67,8 @@ function firma(ind: Indice, reg: RegistroLocal): string {
 }
 
 export interface EditorFicha {
+  /** Píxeles que tapa la ficha por abajo (0 si está cerrada o es la hoja modal de la web). */
+  alturaOcupada(): number;
   /** Abre una ficha para rellenarla. */
   abrir(registro: RegistroLocal, formulario: FormularioLocal): void;
   /** Se llama al completar una ficha (para refrescar la lista). */
@@ -127,18 +129,20 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
     fotosReg = [];
   }
 
-  const hoja = crearHoja({
-    boton: aviso,
-    titulo: 'Ficha de muestreo',
-    alCerrar: () => {
-      opts.dibujo?.cancelar(); // si se cerró la ficha con el dibujo abierto (otra superficie), se descarta el dibujo
-      void guardarYa();
-      soltarFotos();
-      alCerrarFicha(ultima);
-    },
-  });
-  const raiz = hoja.cuerpo.closest('.hoja');
-  raiz?.classList.add('hoja-alta');
+  const alCerrarHoja = (): void => {
+    opts.dibujo?.cancelar(); // si se cerró la ficha con el dibujo abierto (otra superficie), se descarta el dibujo
+    void guardarYa();
+    soltarFotos();
+    alCerrarFicha(ultima);
+  };
+  // En la app la ficha es una hoja deslizable no modal: se abre a media altura (el punto sigue visible en el mapa) y se despliega
+  // deslizando hacia arriba. En la web de escritorio se mantiene la hoja modal de siempre.
+  const panelApp = opts.web
+    ? null
+    : crearPanelDeslizable({ boton: aviso, titulo: 'Ficha de muestreo', alCerrar: alCerrarHoja, gestosCuerpo: true, claseRaiz: 'ficha-desliz' });
+  const hoja = panelApp ?? crearHoja({ boton: aviso, titulo: 'Ficha de muestreo', alCerrar: alCerrarHoja });
+  const raiz = hoja.cuerpo.closest(opts.web ? '.hoja' : '.desliz');
+  if (opts.web) raiz?.classList.add('hoja-alta');
   const titulo = raiz?.querySelector<HTMLElement>('.hoja-titulo');
 
   const contenido = el('div', 'ficha');
@@ -708,6 +712,9 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
   });
 
   return {
+    alturaOcupada() {
+      return panelApp ? panelApp.alturaOcupada() : 0;
+    },
     alCompletar(f) {
       alCompletar = f;
     },

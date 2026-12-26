@@ -277,10 +277,17 @@ export function crearPanelDeslizable(opts: {
   titulo: string;
   alAbrir?: () => void;
   alCerrar?: () => void;
+  /**
+   * Gestos en todo el cuerpo (no solo en el tirador): en media altura, deslizar hacia arriba lo despliega; desplegado, deslizar hacia
+   * abajo desde arriba del todo lo vuelve a media altura (sin cerrarlo). Cerrar del todo sigue siendo cosa del tirador, la X o Escape.
+   */
+  gestosCuerpo?: boolean;
+  /** Clase extra para la raíz (estilos propios del contenido). */
+  claseRaiz?: string;
 }): Superficie & { cuerpo: HTMLElement; acciones: HTMLElement; plegar(): void; alturaOcupada(): number } {
   const { boton, titulo, alAbrir, alCerrar } = opts;
   const raiz = document.createElement('section');
-  raiz.className = 'desliz';
+  raiz.className = `desliz${opts.gestosCuerpo ? ' desliz-gestos' : ''}${opts.claseRaiz ? ` ${opts.claseRaiz}` : ''}`;
   raiz.hidden = true;
   raiz.setAttribute('role', 'region');
   raiz.setAttribute('aria-label', titulo);
@@ -321,7 +328,10 @@ export function crearPanelDeslizable(opts: {
   };
   let grande = false;
   const poner = (px: number): void => void (panel.style.height = `${Math.round(px)}px`);
-  const aplicarEstado = (): void => poner(grande ? alturaMaxima() : alturaMedia());
+  const aplicarEstado = (): void => {
+    raiz.classList.toggle('desliz-grande', grande);
+    poner(grande ? alturaMaxima() : alturaMedia());
+  };
 
   const api: Superficie & { cuerpo: HTMLElement; acciones: HTMLElement; plegar(): void; alturaOcupada(): number } = {
     cuerpo,
@@ -387,6 +397,57 @@ export function crearPanelDeslizable(opts: {
   };
   asa.addEventListener('pointerup', soltar);
   asa.addEventListener('pointercancel', soltar);
+
+  if (opts.gestosCuerpo) {
+    let activo = false;
+    let modo: 'desplegar' | 'plegar' | null = null;
+    let ty0 = 0;
+    let th0 = 0;
+    let scroll0 = 0;
+    cuerpo.addEventListener(
+      'touchstart',
+      (ev) => {
+        activo = ev.touches.length === 1 && !(ev.target as HTMLElement).closest('input[type="range"]');
+        modo = null;
+        ty0 = ev.touches[0]?.clientY ?? 0;
+        th0 = panel.offsetHeight;
+        scroll0 = cuerpo.scrollTop;
+      },
+      { passive: true },
+    );
+    cuerpo.addEventListener(
+      'touchmove',
+      (ev) => {
+        if (!activo) return;
+        const dy = (ev.touches[0]?.clientY ?? ty0) - ty0;
+        if (modo === null) {
+          if (Math.abs(dy) < 8) return;
+          if (!grande && dy < 0) modo = 'desplegar';
+          else if (grande && dy > 0 && scroll0 <= 0 && cuerpo.scrollTop <= 0) modo = 'plegar';
+          else {
+            activo = false; // el resto es desplazamiento normal del contenido
+            return;
+          }
+        }
+        ev.preventDefault();
+        poner(Math.min(alturaMaxima(), Math.max(alturaMedia(), th0 - dy)));
+      },
+      { passive: false },
+    );
+    const finTactil = (): void => {
+      if (!activo || modo === null) {
+        activo = false;
+        return;
+      }
+      const alto = panel.offsetHeight;
+      grande = modo === 'desplegar' ? alto > alturaMedia() + 40 : alto > alturaMaxima() - 60;
+      activo = false;
+      modo = null;
+      aplicarEstado();
+    };
+    cuerpo.addEventListener('touchend', finTactil);
+    cuerpo.addEventListener('touchcancel', finTactil);
+  }
 
   todas.add(api);
   registrarEscape();

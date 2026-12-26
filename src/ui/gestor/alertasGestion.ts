@@ -34,7 +34,6 @@ export function montarAlertasGestion(contenedor: HTMLElement): void {
   const reglasCaja = el('div', 'datos-tarjeta');
   const destCaja = el('div', 'datos-tarjeta');
   contenedor.append(
-    el('p', 'nota', 'Cuando un técnico completa una ficha que cumple una regla (en alguna de sus filas de especie), se crea una alerta para cada destinatario activo. Con varias condiciones, «Y» exige que se cumplan todas en la misma fila y «O» que se cumpla alguna. Las reglas se guardan al pulsar «Guardar»; la casilla «Activa» y los destinatarios se guardan al momento.'),
     el('h2', 'etiqueta-sec', 'Reglas'),
     reglasCaja,
     el('h2', 'etiqueta-sec', 'Quién recibe las alertas (solo gestores)'),

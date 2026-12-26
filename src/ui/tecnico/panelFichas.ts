@@ -142,7 +142,7 @@ export function montarPanelFichas(opts: {
   function irA(r: { lat: number | null; lon: number | null }): void {
     if (r.lat === null || r.lon === null) return;
     const zoom = Math.max(mapa.getZoom(), FORMULARIOS.zoomAlAbrir);
-    const tapado = panel.alturaOcupada();
+    const tapado = Math.max(panel.alturaOcupada(), editor.alturaOcupada());
     const punto = L.latLng(r.lat, r.lon);
     const centro = tapado > 0 ? mapa.unproject(mapa.project(punto, zoom).add([0, tapado / 2]), zoom) : punto;
     mapa.setView(centro, zoom);
@@ -347,9 +347,9 @@ export function montarPanelFichas(opts: {
       mostrarAviso('Falta la versión del formulario con la que se hizo esta ficha. Actualiza los formularios con conexión.', 'error');
       return;
     }
-    irA(r);
     reabrir = panel.abierta;
     editor.abrir(r, f);
+    irA(r); // con la ficha a media altura, el punto queda centrado en la parte del mapa que se ve
   }
 
   async function nuevaFicha(f: FormularioLocal): Promise<void> {
@@ -540,8 +540,10 @@ export function montarPanelFichas(opts: {
       const der = el('div', 'fila-der');
       const [claseChip, textoChip] = chipDe(r);
       const envio = chipEnvioDe(r);
-      if (envio) der.append(el('span', `chip-estado ${envio[0]}`, envio[1]));
-      der.append(el('span', `chip-estado ${claseChip}`, textoChip));
+      const chips = el('div', 'fila-chips');
+      if (envio) chips.append(el('span', `chip-estado ${envio[0]}`, envio[1]));
+      chips.append(el('span', `chip-estado ${claseChip}`, textoChip));
+      der.append(chips);
       const borrar = el('button', 'btn-icono peligro');
       borrar.type = 'button';
       borrar.title = 'Borrar la ficha';

@@ -46,6 +46,7 @@ export function montarAsignacionesGestion(contenedor: HTMLElement): void {
     for (const f of t.formularios) {
       const th = el('th', undefined, f.nombre);
       th.title = f.id_formulario;
+      th.style.textAlign = 'center'; // alineado con las casillas de su columna
       cab.append(th);
     }
     const cabeza = el('thead');
