@@ -376,6 +376,30 @@ export function crearPanelDeslizable(opts: {
   cerrarBtn.addEventListener('click', () => api.cerrar());
   window.addEventListener('resize', () => !raiz.hidden && aplicarEstado());
 
+  // Durante un arrastre la hoja NO cambia de alto fotograma a fotograma (eso obliga a recalcular el diseño en cada movimiento y en
+  // Android hace parpadear la hoja): se mueve con `transform`, que va por la GPU. Solo si el dedo la lleva por encima de su alto actual
+  // se le da, una única vez, el alto máximo. Al soltar se fija el alto final y se quita el desplazamiento en el mismo instante.
+  let altoPanel = 0;
+  let visible = 0;
+  const empezarArrastre = (): void => {
+    altoPanel = panel.offsetHeight;
+    visible = altoPanel;
+    raiz.classList.add('desliz-arrastrando');
+  };
+  const moverA = (v: number): void => {
+    const max = alturaMaxima();
+    visible = Math.min(max, Math.max(0, v));
+    if (visible > altoPanel) {
+      altoPanel = max;
+      panel.style.height = `${max}px`;
+    }
+    panel.style.transform = `translateY(${Math.round(altoPanel - visible)}px)`;
+  };
+  const acabarArrastre = (): void => {
+    panel.style.transform = '';
+    raiz.classList.remove('desliz-arrastrando');
+  };
+
   // Arrastrar el tirador: sigue al dedo y al soltar se queda en media, en grande o se cierra
   let y0: number | null = null;
   let h0 = 0;
@@ -383,21 +407,26 @@ export function crearPanelDeslizable(opts: {
     if ((ev.target as HTMLElement).closest('button, input')) return;
     y0 = ev.clientY;
     h0 = panel.offsetHeight;
+    empezarArrastre();
     asa.setPointerCapture?.(ev.pointerId);
   });
   asa.addEventListener('pointermove', (ev) => {
     if (y0 === null) return;
-    poner(Math.min(alturaMaxima(), Math.max(80, h0 + (y0 - ev.clientY))));
+    moverA(h0 + (y0 - ev.clientY));
   });
   const soltar = (ev: PointerEvent): void => {
     if (y0 === null) return;
-    const alto = panel.offsetHeight;
+    const alto = visible;
     const dy = y0 - ev.clientY;
     y0 = null;
+    acabarArrastre();
     const media = alturaMedia();
     const max = alturaMaxima();
     if (Math.abs(dy) < 6) return aplicarEstado(); // un toque: no cambia nada
-    if (alto < media - 70) return api.cerrar();
+    if (alto < media - 70) {
+      aplicarEstado();
+      return api.cerrar();
+    }
     grande = alto > (media + max) / 2;
     aplicarEstado();
   };
@@ -418,6 +447,7 @@ export function crearPanelDeslizable(opts: {
         ty0 = ev.touches[0]?.clientY ?? 0;
         th0 = panel.offsetHeight;
         scroll0 = cuerpo.scrollTop;
+        if (activo) empezarArrastre();
       },
       { passive: true },
     );
@@ -432,20 +462,23 @@ export function crearPanelDeslizable(opts: {
           else if (grande && dy > 0 && scroll0 <= 0 && cuerpo.scrollTop <= 0) modo = 'plegar';
           else {
             activo = false; // el resto es desplazamiento normal del contenido
+            acabarArrastre();
             return;
           }
         }
         ev.preventDefault();
-        poner(Math.min(alturaMaxima(), Math.max(alturaMedia(), th0 - dy)));
+        moverA(Math.max(alturaMedia(), th0 - dy));
       },
       { passive: false },
     );
     const finTactil = (): void => {
       if (!activo || modo === null) {
+        if (activo) acabarArrastre();
         activo = false;
         return;
       }
-      const alto = panel.offsetHeight;
+      const alto = visible;
+      acabarArrastre();
       grande = modo === 'desplegar' ? alto > alturaMedia() + 40 : alto > alturaMaxima() - 60;
       activo = false;
       modo = null;

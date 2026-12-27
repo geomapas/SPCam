@@ -919,6 +919,7 @@ body.navegando .leaflet-marker-icon { pointer-events: none !important; } /* mien
   background: var(--hoja); border: 1px solid var(--linea); border-bottom: none; border-radius: var(--r-3xl) var(--r-3xl) 0 0;
   box-shadow: var(--sombra-2xl); padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+.desliz-arrastrando .desliz-panel { will-change: transform; }
 .desliz-asa { padding: 12px 20px 10px; border-bottom: 1px solid var(--linea); cursor: grab; touch-action: none; flex-shrink: 0; }
 .desliz-asa .hoja-barra { margin-bottom: 12px; }
 /* Desplegada del todo cubre también la cabecera (hasta el borde superior de la pantalla) */
