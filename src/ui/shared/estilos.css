@@ -798,6 +798,7 @@ button.fila { width: 100%; text-align: left; }
 .datos-tabla th, .datos-tabla td { padding: 8px 12px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--linea); }
 .datos-tabla tbody tr:last-child td { border-bottom: 0; }
 .datos-tabla th { position: sticky; top: 0; background: var(--tarjeta); font-size: 11px; font-weight: 600; color: var(--suave); }
+.datos-tabla td.regla-conds { white-space: normal; width: 340px; min-width: 340px; max-width: 340px; line-height: 1.4; }
 .datos-tabla .num { text-align: right; font-variant-numeric: tabular-nums; }
 .datos-orden { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
 .datos-fila-acciones { display: flex; gap: 2px; justify-content: flex-end; }

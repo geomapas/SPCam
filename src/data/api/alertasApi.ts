@@ -55,7 +55,7 @@ export interface FormularioConCampos {
   id_formulario: string;
   nombre: string;
   densidad: boolean;
-  especies: Array<{ codigo: string; etiqueta: string }>;
+  especies: Array<{ codigo: string; etiqueta: string; grupo: string }>;
 }
 export interface ConfigAlertas {
   reglas: Regla[];

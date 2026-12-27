@@ -116,7 +116,8 @@ export function montarAlertasGestion(contenedor: HTMLElement): void {
       return `Densidad ${k.operador} ${k.valor_numero ?? '?'} ind/m²`;
     };
     const union = r.combinador === 'O' ? ' O ' : ' Y ';
-    fila.append(el('td', undefined, r.nombre), el('td', undefined, f?.nombre ?? r.id_formulario), el('td', undefined, r.condiciones.map(texto).join(union)));
+    const tdCond = el('td', 'regla-conds', r.condiciones.map(texto).join(union)); // ancho fijo: las condiciones se parten en líneas
+    fila.append(el('td', undefined, r.nombre), el('td', undefined, f?.nombre ?? r.id_formulario), tdCond);
     const tdAct = el('td');
     tdAct.style.textAlign = 'center';
     const act = el('input', 'casilla');
@@ -224,7 +225,18 @@ export function montarAlertasGestion(contenedor: HTMLElement): void {
         if (k.campo === 'especie') {
           const sel = el('select', 'campo-texto');
           sel.setAttribute('aria-label', 'Especie');
-          for (const e of f?.especies ?? []) sel.append(new Option(e.etiqueta, e.codigo));
+          // Todas las especies del formulario, agrupadas por grupo (ortópteros, ensíferos, aves…)
+          const porGrupo = new Map<string, HTMLOptGroupElement>();
+          for (const e of f?.especies ?? []) {
+            let g = porGrupo.get(e.grupo);
+            if (!g) {
+              g = document.createElement('optgroup');
+              g.label = e.grupo;
+              porGrupo.set(e.grupo, g);
+              sel.append(g);
+            }
+            g.append(new Option(e.etiqueta, e.codigo));
+          }
           sel.value = k.valor_texto ?? '';
           sel.addEventListener('change', () => {
             k.valor_texto = sel.value;
