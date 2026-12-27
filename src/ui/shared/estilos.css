@@ -793,6 +793,10 @@ button.fila { width: 100%; text-align: left; }
 .datos-acciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
 .datos-contador { margin-right: auto; }
 .datos-acciones .btn { display: inline-flex; align-items: center; gap: 6px; }
+.sel-reglas-boton { min-height: 44px; white-space: nowrap; font-size: 13px; }
+.sel-reglas-panel { position: fixed; z-index: 1000; width: 280px; max-height: 50vh; overflow-y: auto; padding: 4px; background: var(--hoja); border: 1px solid var(--linea); border-radius: var(--r-xl); box-shadow: var(--sombra-2xl); }
+.sel-reglas-op { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border-radius: var(--r-xl); cursor: pointer; }
+@media (hover: hover) { .sel-reglas-op:hover { background: var(--hover); } }
 .datos-tabla-marco { overflow-x: auto; border: 1px solid var(--linea); border-radius: var(--r-xl); }
 .datos-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
 .datos-tabla th, .datos-tabla td { padding: 8px 12px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--linea); }

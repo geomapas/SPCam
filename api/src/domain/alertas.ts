@@ -99,6 +99,9 @@ export interface FilaEspecie {
 /** Pregunta de la ficha que corresponde a cada campo de una condición. */
 const PREGUNTA_DENSIDAD = 'densidad_fila_ind_m2';
 const PREGUNTA_ESPECIE = 'especie';
+/** Especies de otros grupos (ensíferos, mantodeos, aves…): preguntas `especies_<grupo>` sin fila ni densidad. */
+const PREFIJO_OTRAS = 'especies_';
+const PREGUNTA_GRUPOS = 'grupos_otras_especies';
 
 const comparar = (op: Operador, a: number, b: number): boolean =>
   op === '>' ? a > b : op === '>=' ? a >= b : op === '<' ? a < b : op === '<=' ? a <= b : Math.abs(a - b) < 5e-5;
@@ -149,6 +152,9 @@ export async function evaluarAlertas(idRegistro: string, log: (m: string) => voi
         WHERE d.activo = 1`,
     );
     if (destinatarios.length === 0) return 0;
+    // Reglas que cada gestor ha desmarcado (no quiere esos avisos)
+    const excluidas = await consultar<{ email: string; id_regla: number }>(`SELECT email, id_regla FROM dbo.alertas_destinatarios_excluidas`);
+    const noQuiere = new Set(excluidas.map((x) => `${x.email.toLowerCase()}|${x.id_regla}`));
 
     const condRows = await consultar<{ id_regla: number; campo: string; operador: string; valor_numero: number | null; valor_texto: string | null }>(
       `SELECT id_regla, campo, operador, CAST(valor_numero AS float) AS valor_numero, valor_texto FROM dbo.alertas_condiciones
@@ -167,6 +173,14 @@ export async function evaluarAlertas(idRegistro: string, log: (m: string) => voi
       else f.densidad = x.valor_numero === null ? null : Number(x.valor_numero);
       filas.set(x.fila, f);
     }
+    // Especies observadas de otros grupos: cuentan como filas sin densidad (sirven para reglas de «presencia de especie»)
+    const otras = await consultar<{ valor_opcion: string | null }>(
+      `SELECT valor_opcion FROM dbo.SPCMTRESPU
+        WHERE id_registro = CAST(@id AS uniqueidentifier) AND eliminado_en IS NULL AND valor_opcion IS NOT NULL AND pregunta LIKE N'especies[_]%'`,
+      { id: idRegistro },
+    );
+    let extra = 0;
+    for (const x of otras) if (x.valor_opcion && x.valor_opcion !== 'OTRO') filas.set(-1 - extra++, { especie: x.valor_opcion, densidad: null });
     if (filas.size === 0) return 0;
     const etiquetas = await etiquetasEspecies(r0.id_formulario);
 
@@ -190,6 +204,7 @@ export async function evaluarAlertas(idRegistro: string, log: (m: string) => voi
         .join(' · ')
         .slice(0, 400);
       for (const d of destinatarios) {
+        if (noQuiere.has(`${d.email.toLowerCase()}|${regla.id_regla}`)) continue;
         const x = await consultar<{ n: number }>(
           `INSERT INTO dbo.alertas (id_regla, id_registro, email, valor, umbral, detalle)
              SELECT @r, CAST(@id AS uniqueidentifier), @e, @v, @u, @d
@@ -249,6 +264,8 @@ export interface Destinatario {
   activo: boolean;
   por_correo: boolean;
   por_push: boolean;
+  /** Ids de las reglas (no borradas) a las que está suscrito. */
+  reglas_suscritas: number[];
 }
 export interface FormularioConCampos {
   id_formulario: string;
@@ -256,7 +273,7 @@ export interface FormularioConCampos {
   /** El formulario tiene la densidad de cada fila (especie y estado). */
   densidad: boolean;
   /** Especies posibles (si el formulario tiene la pregunta «especie» en un bloque repetible). */
-  especies: Array<{ codigo: string; etiqueta: string }>;
+  especies: Array<{ codigo: string; etiqueta: string; grupo: string }>;
 }
 export interface ConfigAlertas {
   reglas: Regla[];
@@ -276,17 +293,31 @@ async function formulariosConCampos(): Promise<FormularioConCampos[]> {
   const salida: FormularioConCampos[] = [];
   for (const f of filas) {
     let densidad = false;
-    let especies: Array<{ codigo: string; etiqueta: string }> = [];
+    let especies: Array<{ codigo: string; etiqueta: string; grupo: string }> = [];
     try {
+      type Preg = { codigo: string; catalogo?: string | null };
       const def = JSON.parse(f.definicion_json ?? '{}') as {
-        bloques?: Array<{ repetible?: boolean; preguntas?: Array<{ codigo: string; catalogo?: string | null }> }>;
+        bloques?: Array<{ repetible?: boolean; preguntas?: Preg[] }>;
         catalogos?: Record<string, { opciones?: Array<{ codigo: string; etiqueta: string }> }>;
       };
+      const opciones = (cat?: string | null) => (cat ? (def.catalogos?.[cat]?.opciones ?? []) : []);
       for (const b of def.bloques ?? []) {
         if (!b.repetible) continue;
         for (const p of b.preguntas ?? []) {
           if (p.codigo === PREGUNTA_DENSIDAD) densidad = true;
-          if (p.codigo === PREGUNTA_ESPECIE && p.catalogo) especies = (def.catalogos?.[p.catalogo]?.opciones ?? []).map((o) => ({ codigo: o.codigo, etiqueta: o.etiqueta }));
+          if (p.codigo === PREGUNTA_ESPECIE && p.catalogo) especies = opciones(p.catalogo).map((o) => ({ codigo: o.codigo, etiqueta: o.etiqueta, grupo: 'Ortópteros' }));
+        }
+      }
+      // Todas las especies de los demás grupos (ensíferos, mantodeos, aves…), cada una por su nombre y sin la opción genérica «Otro»
+      if (especies.length > 0) {
+        const grupos = new Map(opciones(Object.values(def.bloques ?? []).flatMap((b) => b.preguntas ?? []).find((p) => p.codigo === PREGUNTA_GRUPOS)?.catalogo).map((o) => [o.codigo, o.etiqueta]));
+        for (const b of def.bloques ?? []) {
+          for (const p of b.preguntas ?? []) {
+            if (!p.codigo.startsWith(PREFIJO_OTRAS) || !p.catalogo) continue;
+            const clave = p.codigo.slice(PREFIJO_OTRAS.length).toUpperCase();
+            const grupo = grupos.get(clave) ?? clave.charAt(0) + clave.slice(1).toLowerCase();
+            for (const o of opciones(p.catalogo)) if (o.codigo !== 'OTRO') especies.push({ codigo: o.codigo, etiqueta: o.etiqueta, grupo });
+          }
         }
       }
     } catch {
@@ -320,6 +351,8 @@ export async function leerConfig(): Promise<ConfigAlertas> {
       })),
     activa: Boolean(r['activa']),
   }));
+  const excl = await consultar<{ email: string; id_regla: number }>(`SELECT email, id_regla FROM dbo.alertas_destinatarios_excluidas`);
+  const noQuiere = new Set(excl.map((x) => `${x.email.toLowerCase()}|${x.id_regla}`));
   // Solo los gestores (y el superusuario) pueden recibir alertas
   const destinatarios = (
     await consultar<Record<string, unknown>>(
@@ -334,6 +367,7 @@ export async function leerConfig(): Promise<ConfigAlertas> {
     activo: d['activo'] === null ? false : Boolean(d['activo']),
     por_correo: d['por_correo'] === null ? true : Boolean(d['por_correo']),
     por_push: d['por_push'] === null ? true : Boolean(d['por_push']),
+    reglas_suscritas: reglas.map((r) => r.id_regla).filter((id) => !noQuiere.has(`${String(d['email']).toLowerCase()}|${id}`)),
   }));
   return { reglas, destinatarios, formularios: await formulariosConCampos() };
 }
@@ -427,6 +461,8 @@ export interface EntradaDestinatario {
   activo: boolean;
   por_correo: boolean;
   por_push: boolean;
+  /** Si viene, sustituye las reglas a las que está suscrito; si no, no se tocan. */
+  reglas_suscritas: number[] | null;
 }
 export function leerEntradaDestinatario(c: unknown): EntradaDestinatario | null {
   if (typeof c !== 'object' || c === null) return null;
@@ -434,7 +470,13 @@ export function leerEntradaDestinatario(c: unknown): EntradaDestinatario | null 
   const e = o['email'];
   if (typeof e !== 'string' || e.length < 3 || e.length > 320 || !e.includes('@')) return null;
   for (const k of ['activo', 'por_correo', 'por_push']) if (typeof o[k] !== 'boolean') return null;
-  return { email: e.toLowerCase(), activo: o['activo'] as boolean, por_correo: o['por_correo'] as boolean, por_push: o['por_push'] as boolean };
+  let suscritas: number[] | null = null;
+  if (o['reglas_suscritas'] !== undefined) {
+    const r = o['reglas_suscritas'];
+    if (!Array.isArray(r) || r.length > 500 || !r.every((x) => Number.isInteger(x) && x > 0)) return null;
+    suscritas = r as number[];
+  }
+  return { email: e.toLowerCase(), activo: o['activo'] as boolean, por_correo: o['por_correo'] as boolean, por_push: o['por_push'] as boolean, reglas_suscritas: suscritas };
 }
 export async function guardarDestinatario(e: EntradaDestinatario): Promise<{ tipo: 'ok' | 'no_encontrada' }> {
   const u = await consultar<{ x: number }>(`SELECT 1 AS x FROM dbo.usuarios WHERE email = @e AND activo = 1 AND eliminado_en IS NULL`, { e: e.email });
@@ -445,5 +487,19 @@ export async function guardarDestinatario(e: EntradaDestinatario): Promise<{ tip
        WHEN NOT MATCHED THEN INSERT (email, activo, por_correo, por_push) VALUES (@e, @a, @c, @p);`,
     { e: e.email, a: e.activo, c: e.por_correo, p: e.por_push },
   );
+  if (e.reglas_suscritas !== null) {
+    // Se guardan las exclusiones: todas las reglas vivas menos las marcadas
+    const params: Record<string, string | number> = { e: e.email };
+    const ids = e.reglas_suscritas.map((id, i) => {
+      params[`r${i}`] = id;
+      return `@r${i}`;
+    });
+    await consultar(
+      `DELETE FROM dbo.alertas_destinatarios_excluidas WHERE email = @e;
+       INSERT INTO dbo.alertas_destinatarios_excluidas (email, id_regla)
+         SELECT @e, id_regla FROM dbo.alertas_reglas WHERE eliminada_en IS NULL${ids.length ? ` AND id_regla NOT IN (${ids.join(',')})` : ''};`,
+      params,
+    );
+  }
   return { tipo: 'ok' };
 }

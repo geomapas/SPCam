@@ -230,3 +230,6 @@ Para que el mapa no se resienta cuando haya miles de puntos de todos los técnic
 ## Filtro «Mostrar» (Total / Puntos / Áreas)
 - Primer botón de la barra de filtros; desplegable de tres opciones excluyentes (radio). «Total» es el valor por defecto y no cuenta como filtro puesto.
 - En Datos, las áreas van en su propia tabla debajo de los puntos, con sus botones de exportación.
+
+## Desplegable de casillas (suscripción a alertas)
+- Botón `btn-suave` de 44 px con resumen («Todas las alertas (3)», «2 de 3 alertas»); el panel es `position: fixed` (no lo recorta la tabla), 44 px por opción, se cierra al tocar fuera, al desplazar o con Escape. Guarda en cada cambio.

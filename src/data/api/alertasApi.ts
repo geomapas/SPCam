@@ -50,6 +50,8 @@ export interface Destinatario {
   activo: boolean;
   por_correo: boolean;
   por_push: boolean;
+  /** Ids de las reglas a las que está suscrito. */
+  reglas_suscritas: number[];
 }
 export interface FormularioConCampos {
   id_formulario: string;
@@ -166,5 +168,5 @@ export const cargarConfigAlertas = (): Promise<ConfigAlertas> => apiLlamar<Confi
 export const guardarReglaAlerta = (r: Omit<Regla, 'id_regla'> & { id_regla: number | null }): Promise<{ id_regla: number }> =>
   apiLlamar<{ id_regla: number }>('PUT', '/alertas-reglas', r, 30_000);
 export const borrarReglaAlerta = (id: number): Promise<unknown> => apiLlamar<unknown>('DELETE', `/alertas-reglas?id=${id}`, undefined, 30_000);
-export const guardarDestinatarioAlerta = (d: { email: string; activo: boolean; por_correo: boolean; por_push: boolean }): Promise<unknown> =>
+export const guardarDestinatarioAlerta = (d: { email: string; activo: boolean; por_correo: boolean; por_push: boolean; reglas_suscritas?: number[] }): Promise<unknown> =>
   apiLlamar<unknown>('PUT', '/alertas-destinatarios', d, 30_000);

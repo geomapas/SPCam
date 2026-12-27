@@ -49,7 +49,9 @@ export function montarAlertasGestion(contenedor: HTMLElement): void {
     }
   }
 
+  let reglasVivas: Regla[] = [];
   function pintar(c: ConfigAlertas): void {
+    reglasVivas = c.reglas.filter((r) => r.id_regla !== null);
     reglasCaja.replaceChildren();
     if (c.reglas.length > 0) {
       const tabla = el('table', 'datos-tabla');
@@ -96,7 +98,7 @@ export function montarAlertasGestion(contenedor: HTMLElement): void {
     destCaja.replaceChildren();
     const tabla = el('table', 'datos-tabla');
     const cab = el('tr');
-    for (const t of ['Usuario', 'Recibe alertas', 'Correo', 'Push (próximamente)']) cab.append(el('th', undefined, t));
+    for (const t of ['Usuario', 'Alertas suscritas', 'Recibe alertas', 'Correo', 'Push']) cab.append(el('th', undefined, t));
     const cabeza = el('thead');
     cabeza.append(cab);
     const cuerpo = el('tbody');
@@ -335,12 +337,92 @@ export function montarAlertasGestion(contenedor: HTMLElement): void {
     return caja;
   }
 
+  /** Desplegable de casillas: reglas a las que está suscrito el gestor (se guarda al marcar o desmarcar). */
+  function selectorReglas(estado: { email: string; activo: boolean; por_correo: boolean; por_push: boolean; reglas_suscritas: number[] }): HTMLElement {
+    const caja = el('div', 'sel-reglas');
+    const boton = el('button', 'btn btn-suave sel-reglas-boton');
+    boton.type = 'button';
+    boton.setAttribute('aria-haspopup', 'true');
+    boton.setAttribute('aria-expanded', 'false');
+    const resumen = (): string => {
+      const n = reglasVivas.filter((r) => estado.reglas_suscritas.includes(r.id_regla as number)).length;
+      if (reglasVivas.length === 0) return 'Sin reglas';
+      if (n === reglasVivas.length) return `Todas las alertas (${n})`;
+      if (n === 0) return 'Ninguna alerta';
+      return `${n} de ${reglasVivas.length} alertas`;
+    };
+    boton.textContent = resumen();
+    boton.disabled = reglasVivas.length === 0;
+    let panel: HTMLElement | null = null;
+    const cerrar = (): void => {
+      panel?.remove();
+      panel = null;
+      boton.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('pointerdown', fuera, true);
+      document.removeEventListener('keydown', tecla, true);
+      window.removeEventListener('scroll', cerrar, true);
+      window.removeEventListener('resize', cerrar);
+    };
+    const fuera = (ev: Event): void => {
+      if (panel && !panel.contains(ev.target as Node) && !boton.contains(ev.target as Node)) cerrar();
+    };
+    const tecla = (ev: KeyboardEvent): void => {
+      if (ev.key === 'Escape') {
+        ev.stopPropagation();
+        cerrar();
+        boton.focus();
+      }
+    };
+    let cola: Promise<unknown> = Promise.resolve();
+    const guardar = (): void => {
+      const ids = [...estado.reglas_suscritas];
+      cola = cola
+        .then(() => guardarDestinatarioAlerta({ ...estado, reglas_suscritas: ids }))
+        .catch((e: unknown) => aviso(e));
+    };
+    boton.addEventListener('click', () => {
+      if (panel) return cerrar();
+      panel = el('div', 'sel-reglas-panel');
+      for (const r of reglasVivas) {
+        const et = el('label', 'sel-reglas-op');
+        const c = el('input', 'casilla');
+        c.type = 'checkbox';
+        c.checked = estado.reglas_suscritas.includes(r.id_regla as number);
+        c.addEventListener('change', () => {
+          const id = r.id_regla as number;
+          const sin = estado.reglas_suscritas.filter((x) => x !== id);
+          estado.reglas_suscritas = c.checked ? [...sin, id] : sin;
+          boton.textContent = resumen();
+          guardar();
+        });
+        et.append(c, el('span', undefined, r.nombre));
+        panel.append(et);
+      }
+      const b = boton.getBoundingClientRect();
+      panel.style.left = `${Math.max(8, Math.min(b.left, window.innerWidth - 288))}px`;
+      panel.style.top = `${b.bottom + 4}px`;
+      document.body.append(panel);
+      const pb = panel.getBoundingClientRect();
+      if (pb.bottom > window.innerHeight - 8) panel.style.top = `${Math.max(8, b.top - pb.height - 4)}px`;
+      boton.setAttribute('aria-expanded', 'true');
+      document.addEventListener('pointerdown', fuera, true);
+      document.addEventListener('keydown', tecla, true);
+      window.addEventListener('scroll', cerrar, true);
+      window.addEventListener('resize', cerrar);
+    });
+    caja.append(boton);
+    return caja;
+  }
+
   function filaDestinatario(d: Destinatario): HTMLElement {
     const fila = el('tr');
-    const estado = { email: d.email, activo: d.activo, por_correo: d.por_correo, por_push: d.por_push };
+    const estado = { email: d.email, activo: d.activo, por_correo: d.por_correo, por_push: d.por_push, reglas_suscritas: [...d.reglas_suscritas] };
     const nombre = el('td');
     nombre.append(el('div', undefined, d.nombre || d.email), el('div', 'nota', d.email));
     fila.append(nombre);
+    const suscritas = el('td');
+    suscritas.append(selectorReglas(estado));
+    fila.append(suscritas);
     const cajas: Partial<Record<'activo' | 'por_correo' | 'por_push', HTMLInputElement>> = {};
     // «Correo» y «Push» solo cuentan si «Recibe alertas» está marcado: si no, se ven inactivas.
     const sincronizar = (): void => {
