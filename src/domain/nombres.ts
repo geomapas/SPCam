@@ -45,3 +45,15 @@ export const nombreFoto = (punto: string, numero: number): string => `${punto}_$
 export function nombreTrackDia(inicio: number, tecnico: string | null | undefined, codigoCampana: string): string {
   return `${fechaMinuto(inicio).slice(0, 8)}${numeroTecnico(tecnico)}${codigoCampana}`;
 }
+
+/** Nombres de archivo seguros (sin caracteres que el sistema de archivos rechace). */
+export const nombreArchivoSeguro = (n: string): string => n.replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^_+|_+$/g, '') || 'foto';
+
+/**
+ * Nombres de las fotos de una ficha, en el orden dado: `<punto>_<nº>`. Las que no tienen número (antiguas) siguen la
+ * numeración a partir de la mayor, sin repetir ninguna.
+ */
+export function nombresFotos(punto: string, numeros: Array<number | null | undefined>): string[] {
+  let siguiente = numeros.reduce<number>((m, n) => Math.max(m, n ?? 0), 0);
+  return numeros.map((n) => nombreFoto(punto, n ?? ++siguiente));
+}

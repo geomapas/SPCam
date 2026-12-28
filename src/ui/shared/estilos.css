@@ -709,6 +709,7 @@ body:not(.vista-mapa) .g-modulo { display: none; }
 .btn-pendientes { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--ambar); background: color-mix(in srgb, var(--ambar) 15%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ambar) 30%, transparent); }
 .btn-pendientes[hidden] { display: none; }
 .btn-pendientes:disabled { opacity: .7; }
+.det-fotos-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .nube-ficha { display: inline-block; vertical-align: -2px; margin-right: 5px; line-height: 0; }
 .nube-ficha.subida { color: var(--acento-tinta); }
 .nube-ficha.sin-subir { color: var(--coral); }

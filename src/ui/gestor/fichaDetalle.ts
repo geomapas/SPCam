@@ -1,7 +1,9 @@
 import { archivoFoto, type DetalleNube, type FotoNube } from '@/data/api/lecturaApi';
-import { nombreFoto } from '@/domain/nombres';
+import { nombreArchivoSeguro, nombresFotos } from '@/domain/nombres';
+import { zipSync } from 'fflate';
 import { describirRespuestas, etiquetaRegistro, type CampoDetalle } from '@/domain/formularios/detalle';
-import { iconoCerrar, iconoLapiz, iconoMira, iconoReloj } from '@/ui/shared/iconos';
+import { iconoCerrar, iconoDescargar, iconoLapiz, iconoMira, iconoReloj } from '@/ui/shared/iconos';
+import { mostrarAviso } from '@/ui/shared/aviso';
 import { abrirVisorFotos, type FotoVisor } from './visorFotos';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, clase?: string, texto?: string): HTMLElementTagNameMap[K] {
@@ -152,10 +154,24 @@ export function crearFichaDetalle(d: DetalleNube, opts: { alVolver(): void; alVe
   }
 
   // Fotos (el visor lee esta lista: las que llegan después de abrirlo también cuentan)
-  const fotosVisor: FotoVisor[] = d.fotos.map((f) => ({ url: null, pie: `${f.numero && r.nombre_punto ? `${nombreFoto(r.nombre_punto, f.numero)} · ` : ''}${fechaHora(f.fecha_hora)}${rumbo(f.orientacion_grados)}` }));
+  const nombreBase = nombreArchivoSeguro(r.nombre_punto || etiquetaRegistro(r));
+  const nombresDeFotos = nombresFotos(nombreBase, d.fotos.map((f) => f.numero));
+  const fotosVisor: FotoVisor[] = d.fotos.map((f, i) => ({ url: null, pie: `${nombresDeFotos[i]} · ${fechaHora(f.fecha_hora)}${rumbo(f.orientacion_grados)}` }));
   if (d.fotos.length) {
     const sec = el('section', 'det-bloque');
-    sec.append(el('h3', 'etiqueta-sec', `Fotos (${d.fotos.length})`));
+    const cabFotos = el('div', 'det-fotos-cab');
+    cabFotos.append(el('h3', 'etiqueta-sec', `Fotos (${d.fotos.length})`));
+    const bDescarga = el('button', 'btn btn-suave btn-mini');
+    bDescarga.type = 'button';
+    bDescarga.insertAdjacentHTML('beforeend', iconoDescargar(14));
+    bDescarga.append(el('span', undefined, d.fotos.length === 1 ? 'Descargar' : 'Descargar todas'));
+    bDescarga.title = d.fotos.length === 1 ? `Descargar ${nombresDeFotos[0]}.jpg` : `Descargar ${nombreBase}.zip con las fotos`;
+    bDescarga.addEventListener('click', () => {
+      bDescarga.disabled = true;
+      void descargarFotos().finally(() => (bDescarga.disabled = false));
+    });
+    cabFotos.append(bDescarga);
+    sec.append(cabFotos);
     const rejilla = el('div', 'det-fotos');
     sec.append(rejilla);
     raiz.append(sec);
@@ -173,6 +189,38 @@ export function crearFichaDetalle(d: DetalleNube, opts: { alVolver(): void; alVe
         await Promise.all(cargas.slice(i, i + 3).map(({ f, celda, i: n }) => cargarFoto(r.id, f, celda, n)));
       }
     })();
+  }
+
+  /** Una foto se baja como `<punto>_<n>.jpg`; varias, en un `<punto>.zip` con cada foto llamada así. */
+  async function descargarFotos(): Promise<void> {
+    try {
+      const blobs: Uint8Array[] = [];
+      for (const f of d.fotos) blobs.push(new Uint8Array(await (await archivoFoto(r.id, f.id)).arrayBuffer()));
+      let bytes: Uint8Array;
+      let nombre: string;
+      let mime: string;
+      if (blobs.length === 1) {
+        bytes = blobs[0]!;
+        nombre = `${nombresDeFotos[0]}.jpg`;
+        mime = 'image/jpeg';
+      } else {
+        const archivos: Record<string, Uint8Array> = {};
+        blobs.forEach((b, i) => (archivos[`${nombresDeFotos[i]}.jpg`] = b));
+        bytes = zipSync(archivos, { level: 0 });
+        nombre = `${nombreBase}.zip`;
+        mime = 'application/zip';
+      }
+      const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }));
+      const a = el('a');
+      a.href = url;
+      a.download = nombre;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch {
+      mostrarAviso('No se pudieron descargar las fotos.', 'error');
+    }
   }
 
   async function cargarFoto(idRegistro: string, f: FotoNube, celda: HTMLButtonElement, n: number): Promise<void> {
