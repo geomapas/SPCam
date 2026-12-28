@@ -29,6 +29,8 @@ export interface TrackRecord {
   lengthM: number;
   /** Ruta relativa (Directory.Data) del archivo incremental: un punto JSON por línea */
   jsonlPath: string;
+  /** Nombre del recorrido (AAAAMMDD + nº técnico + código de campaña); falta en los antiguos. */
+  nombre?: string;
   /** Ruta relativa del GPX final (solo cuando status = finalizado) */
   gpxPath?: string;
   /** true si la app se cerró durante la grabación y se finalizó al reabrir */

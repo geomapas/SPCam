@@ -114,6 +114,7 @@ export function montarEdicionFicha(app: MapaApp): { editar(id: string): Promise<
                 lat: f.lat,
                 lon: f.lon,
                 azimut: f.orientacion_grados,
+                numero: f.numero,
                 blob,
               });
             }),

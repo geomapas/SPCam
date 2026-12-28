@@ -80,6 +80,7 @@ interface FotoSql {
   lat: number | null;
   lon: number | null;
   orientacion_grados: number | null;
+  numero: number | null;
 }
 interface FotoEntrada {
   fila: FotoSql;
@@ -295,6 +296,8 @@ function validarFotos(
     const lon = numeroOpc(f['lon'], -180, 180);
     const rumbo = numeroOpc(f['orientacion_grados'], 0, 360);
     if (lat === undefined || lon === undefined || rumbo === undefined) return no('foto: coordenadas u orientación');
+    const numeroFoto = numeroOpc(f['numero'], 1, 999);
+    if (numeroFoto === undefined) return no('foto: número');
     const fecha = f['fecha_hora'] === undefined || f['fecha_hora'] === null ? null : aFechaSql(f['fecha_hora']);
     if (f['fecha_hora'] !== undefined && f['fecha_hora'] !== null && !fecha) return no('foto: fecha');
 
@@ -312,7 +315,7 @@ function validarFotos(
       }
     }
     salida.push({
-      fila: { id, pregunta, fila, ruta: `fotos/${id_registro}/${id}.jpg`, fecha_hora: fecha, lat, lon, orientacion_grados: rumbo },
+      fila: { id, pregunta, fila, ruta: `fotos/${id_registro}/${id}.jpg`, fecha_hora: fecha, lat, lon, orientacion_grados: rumbo, numero: numeroFoto === null ? null : Math.round(numeroFoto) },
       datos,
     });
   }
@@ -382,7 +385,7 @@ SET ${v} = (SELECT r.id_formulario, r.version, r.nombre_punto, r.tecnico_email, 
     JSON_QUERY((SELECT id_respuesta AS id, pregunta, fila, valor_opcion, valor_numero, valor_texto, valor_fecha
                   FROM dbo.SPCMTRESPU WHERE id_registro = r.id_registro AND eliminado_en IS NULL
                  ORDER BY pregunta, fila, valor_opcion, id_respuesta FOR JSON PATH)) AS respuestas,
-    JSON_QUERY((SELECT id_foto AS id, pregunta, fila, fecha_hora, lat, lon, orientacion_grados
+    JSON_QUERY((SELECT id_foto AS id, pregunta, fila, fecha_hora, lat, lon, orientacion_grados, numero
                   FROM dbo.SPCMTFOTOS WHERE id_registro = r.id_registro AND eliminado_en IS NULL
                  ORDER BY id_foto FOR JSON PATH)) AS fotos
   FROM dbo.SPCMTREGIS r WHERE r.id_registro = @idr FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);`;
@@ -453,15 +456,15 @@ UPDATE dbo.SPCMTFOTOS SET eliminado_en = SYSUTCDATETIME()
  WHERE id_registro = @idr AND eliminado_en IS NULL
    AND id_foto NOT IN (SELECT id FROM OPENJSON(@fotos) WITH (id uniqueidentifier '$.id'));
 MERGE dbo.SPCMTFOTOS AS t
-USING (SELECT id, pregunta, fila, ruta, fecha_hora, lat, lon, rumbo
+USING (SELECT id, pregunta, fila, ruta, fecha_hora, lat, lon, rumbo, numero
          FROM OPENJSON(@fotos) WITH (id uniqueidentifier '$.id', pregunta nvarchar(50) '$.pregunta', fila int '$.fila',
               ruta nvarchar(500) '$.ruta', fecha_hora datetime2(3) '$.fecha_hora', lat float '$.lat', lon float '$.lon',
-              rumbo float '$.orientacion_grados')) AS s
+              rumbo float '$.orientacion_grados', numero int '$.numero')) AS s
    ON t.id_foto = s.id
 WHEN MATCHED THEN UPDATE SET pregunta = s.pregunta, fila = s.fila, ruta_almacenamiento = s.ruta, fecha_hora = s.fecha_hora,
-                             lat = s.lat, lon = s.lon, orientacion_grados = s.rumbo, eliminado_en = NULL
-WHEN NOT MATCHED THEN INSERT (id_foto, id_registro, pregunta, fila, ruta_almacenamiento, fecha_hora, lat, lon, orientacion_grados)
-     VALUES (s.id, @idr, s.pregunta, s.fila, s.ruta, s.fecha_hora, s.lat, s.lon, s.rumbo);
+                             lat = s.lat, lon = s.lon, orientacion_grados = s.rumbo, numero = COALESCE(s.numero, t.numero), eliminado_en = NULL
+WHEN NOT MATCHED THEN INSERT (id_foto, id_registro, pregunta, fila, ruta_almacenamiento, fecha_hora, lat, lon, orientacion_grados, numero)
+     VALUES (s.id, @idr, s.pregunta, s.fila, s.ruta, s.fecha_hora, s.lat, s.lon, s.rumbo, s.numero);
 
 -- Histórico: solo ediciones hechas desde la web (@registrar) sobre un registro existente que cambian algo
 IF @antes IS NOT NULL
@@ -728,6 +731,7 @@ export interface Instantanea {
     lat?: number | null;
     lon?: number | null;
     orientacion_grados?: number | null;
+    numero?: number | null;
   }>;
 }
 
@@ -811,6 +815,7 @@ export function cuerpoDesdeInstantanea(i: Instantanea): Record<string, unknown> 
       lat: f.lat ?? null,
       lon: f.lon ?? null,
       orientacion_grados: f.orientacion_grados ?? null,
+      numero: f.numero ?? null,
     })),
   };
 }

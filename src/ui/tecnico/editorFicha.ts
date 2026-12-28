@@ -23,6 +23,7 @@ import { cargarUmbrales, reglaQueSupera } from '@/data/api/alertasApi';
 import { puede } from '@/domain/permisos';
 import { usuarioActual } from '@/domain/sesion';
 import { miUbicacion } from '@/domain/ubicacion';
+import { nombreFoto } from '@/domain/nombres';
 import { mostrarAviso } from '@/ui/shared/aviso';
 import { iconoMas, iconoMira, iconoPapelera } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
@@ -360,6 +361,7 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
       return;
     }
     const fecha = new Date();
+    const numero = await gestor.reservarNumeroFoto(r);
     const clave = claveFoto(codigo, filaUid);
     cambiarProceso(clave, 1);
     pintar(); // la celda «Procesando…» sale ya, sin esperar al sello
@@ -370,11 +372,11 @@ export function montarEditorFicha(opts: { gestor: GestorFormularios; dibujo?: Di
       const { lat, lon } = sello;
       const cuadricula = r.valores['cuadricula'];
       const datosSello = {
-        datos: { idControl: idControl(r), cuadricula: typeof cuadricula === 'string' && cuadricula ? cuadricula : null, fecha, lat, lon, azimut: tomada.azimut },
+        datos: { idControl: nombreFoto(idControl(r), numero), cuadricula: typeof cuadricula === 'string' && cuadricula ? cuadricula : null, fecha, lat, lon, azimut: tomada.azimut },
         minimapa,
       };
       const blob = tomada.lienzo ? await procesarLienzo(tomada.lienzo, datosSello) : await procesarImagen(tomada.imagen!, datosSello);
-      const f = await gestor.anadirFoto(r, codigo, filaUid, blob, { lat, lon, azimut: tomada.azimut, fecha: fecha.getTime() });
+      const f = await gestor.anadirFoto(r, codigo, filaUid, blob, { lat, lon, azimut: tomada.azimut, fecha: fecha.getTime(), numero });
       if (reg === r) fotosReg.push(f);
     } catch (e) {
       mostrarAviso(e instanceof Error ? e.message : 'No se pudo guardar la foto.', 'error');

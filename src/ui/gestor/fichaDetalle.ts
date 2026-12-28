@@ -1,4 +1,5 @@
 import { archivoFoto, type DetalleNube, type FotoNube } from '@/data/api/lecturaApi';
+import { nombreFoto } from '@/domain/nombres';
 import { describirRespuestas, etiquetaRegistro, type CampoDetalle } from '@/domain/formularios/detalle';
 import { iconoCerrar, iconoLapiz, iconoMira, iconoReloj } from '@/ui/shared/iconos';
 import { abrirVisorFotos, type FotoVisor } from './visorFotos';
@@ -151,7 +152,7 @@ export function crearFichaDetalle(d: DetalleNube, opts: { alVolver(): void; alVe
   }
 
   // Fotos (el visor lee esta lista: las que llegan después de abrirlo también cuentan)
-  const fotosVisor: FotoVisor[] = d.fotos.map((f) => ({ url: null, pie: `${fechaHora(f.fecha_hora)}${rumbo(f.orientacion_grados)}` }));
+  const fotosVisor: FotoVisor[] = d.fotos.map((f) => ({ url: null, pie: `${f.numero && r.nombre_punto ? `${nombreFoto(r.nombre_punto, f.numero)} · ` : ''}${fechaHora(f.fecha_hora)}${rumbo(f.orientacion_grados)}` }));
   if (d.fotos.length) {
     const sec = el('section', 'det-bloque');
     sec.append(el('h3', 'etiqueta-sec', `Fotos (${d.fotos.length})`));

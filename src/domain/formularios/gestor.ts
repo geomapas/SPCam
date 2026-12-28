@@ -1,4 +1,6 @@
 import { FOTOS } from '@/config';
+import { usuarioActual } from '@/domain/sesion';
+import { codigoFormulario, nombrePuntoNuevo } from '@/domain/nombres';
 import { construirEnvio, type CuerpoRegistro, type FotoParaEnviar } from './envio';
 import { crearRegistroVacio, indexar, nuevoUid, recalcular, type Indice } from './motor';
 import type { DefinicionFormulario, EstadoRegistro, FormularioLocal, FormularioNube, FotoLocal, RegistroLocal } from './tipos';
@@ -139,7 +141,10 @@ export class GestorFormularios {
   }
 
   async nuevoRegistro(formulario: FormularioLocal): Promise<RegistroLocal> {
-    const r = crearRegistroVacio(formulario.definicion as DefinicionFormulario, nuevoUid(), Date.now());
+    const def = formulario.definicion as DefinicionFormulario;
+    const r = crearRegistroVacio(def, nuevoUid(), Date.now());
+    const usados = new Set((await this.almacen.listarRegistros()).map((x) => x.nombre_punto).filter((n): n is string => !!n));
+    r.nombre_punto = nombrePuntoNuevo(r.creado, usuarioActual().codigo, codigoFormulario(def), usados);
     await this.almacen.guardarRegistro(r);
     this.avisar();
     return r;
@@ -183,13 +188,13 @@ export class GestorFormularios {
     pregunta: string,
     filaUid: string | null,
     blob: Blob,
-    toma: { lat: number | null; lon: number | null; azimut: number | null; fecha: number } | null = null,
+    toma: { lat: number | null; lon: number | null; azimut: number | null; fecha: number; numero?: number } | null = null,
   ): Promise<FotoLocal> {
     // Leer todas las fotos de la ficha (con sus imágenes) en cada disparo se hacía cada vez más lento: se cuenta una vez y se va sumando.
     let res = this.resumenFotos.get(r.id);
     if (!res) {
       const previas = await this.almacen.listarFotos(r.id);
-      res = { n: previas.length, bytes: previas.reduce((n, f) => n + f.blob.size, 0) };
+      res = { n: previas.length, bytes: previas.reduce((n, f) => n + f.blob.size, 0), max: maxNumero(previas) };
     }
     if (res.n >= FOTOS.maxPorRegistro) throw new Error(`Máximo ${FOTOS.maxPorRegistro} fotos por ficha.`);
     if (res.bytes + blob.size > FOTOS.maxBytesFicha) {
@@ -204,15 +209,28 @@ export class GestorFormularios {
       lat: toma ? toma.lat : r.lat,
       lon: toma ? toma.lon : r.lon,
       azimut: toma?.azimut ?? null,
+      numero: toma?.numero ?? res.max + 1,
       blob,
     };
     await this.almacen.guardarFoto(f);
-    this.resumenFotos.set(r.id, { n: res.n + 1, bytes: res.bytes + blob.size });
+    this.resumenFotos.set(r.id, { n: res.n + 1, bytes: res.bytes + blob.size, max: Math.max(res.max, f.numero ?? 0) });
     return f;
   }
 
   /** Nº de fotos y bytes por ficha, para no releerlas todas al hacer una nueva. Se vacía al quitar fotos. */
-  private readonly resumenFotos = new Map<string, { n: number; bytes: number }>();
+  private readonly resumenFotos = new Map<string, { n: number; bytes: number; max: number }>();
+
+  /** Reserva el nº de la próxima foto de la ficha (para imprimirlo en el sello antes de guardarla; dos disparos seguidos no repiten). */
+  async reservarNumeroFoto(r: RegistroLocal): Promise<number> {
+    let res = this.resumenFotos.get(r.id);
+    if (!res) {
+      const previas = await this.almacen.listarFotos(r.id);
+      res = this.resumenFotos.get(r.id) ?? { n: previas.length, bytes: previas.reduce((n, f) => n + f.blob.size, 0), max: maxNumero(previas) };
+      this.resumenFotos.set(r.id, res);
+    }
+    res.max += 1;
+    return res.max;
+  }
 
   quitarFotos(ids: string[]): Promise<void> {
     this.resumenFotos.clear();
@@ -349,4 +367,10 @@ export class GestorFormularios {
     this.avisar();
     if (enLaNube && this.destino.disponible) void this.enviarPendientes().catch(() => undefined);
   }
+}
+
+/** Mayor nº de foto de una lista; las antiguas sin número cuentan por su orden de toma. */
+function maxNumero(fotos: FotoLocal[]): number {
+  const orden = [...fotos].sort((a, b) => a.fecha_hora - b.fecha_hora);
+  return orden.reduce((m, f, i) => Math.max(m, f.numero ?? i + 1), 0);
 }

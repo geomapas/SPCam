@@ -5,6 +5,8 @@ import { db } from '@/data/local/db';
 import { esMio } from '@/data/local/propietario';
 import type { TrackPoint, TrackRecord } from '@/domain/types';
 import { distanciaM, longitudM } from './geo';
+import { codigoFormulario, nombreTrackDia } from '@/domain/nombres';
+import { usuarioActual } from '@/domain/sesion';
 import { aGpx, leerJsonl, nombreRecorrido } from './gpx';
 
 export type EstadoGrabacion = 'inactivo' | 'grabando';
@@ -40,6 +42,22 @@ export interface DepsRecorder {
   /** Recorridos ya cerrados (del técnico actual), para unir los del mismo día. */
   finalizados(): Promise<TrackRecord[]>;
   borrarArchivo(path: string): Promise<void>;
+  /** Nombre del recorrido que empezó en `inicio`; si falta, se usa «Recorrido dd/mm/aaaa». */
+  nombreTrack?(inicio: number): Promise<string>;
+}
+
+/** Código de campaña: el del formulario de la última ficha que creó este técnico (o, sin fichas, el de su primer formulario). */
+async function nombreTrackReal(inicio: number): Promise<string> {
+  let codigo = 'GEN';
+  try {
+    const formularios = await db.formularios.toArray();
+    const mias = (await db.registros.toArray()).filter(esMio).sort((a, b) => b.creado - a.creado);
+    const def = (mias[0] && formularios.find((f) => f.id_formulario === mias[0]!.id_formulario)) || [...formularios].sort((a, b) => a.id_formulario.localeCompare(b.id_formulario))[0];
+    if (def) codigo = codigoFormulario(def.definicion);
+  } catch {
+    /* sin formularios en el dispositivo: se queda el código genérico */
+  }
+  return nombreTrackDia(inicio, usuarioActual().codigo, codigo);
 }
 
 const depsReales: DepsRecorder = {
@@ -54,6 +72,7 @@ const depsReales: DepsRecorder = {
   abiertos: () => db.tracks.where('status').equals('grabando').toArray(),
   finalizados: async () => (await db.tracks.where('status').equals('finalizado').toArray()).filter(esMio),
   borrarArchivo,
+  nombreTrack: nombreTrackReal,
 };
 
 /**
@@ -220,11 +239,13 @@ export class TrackRecorder {
 async function finalizarArchivo(reg: TrackRecord, recuperado: boolean, deps: DepsRecorder): Promise<TrackRecord> {
   const puntos = (await deps.existe(reg.jsonlPath)) ? leerJsonl(await deps.leerTexto(reg.jsonlPath)) : [];
   const gpxPath = `${CARPETA_TRACKS}/${reg.id}.gpx`;
+  const nombre = (await deps.nombreTrack?.(reg.startedAt)) ?? nombreRecorrido(reg.startedAt);
   if (puntos.length > 0) {
-    await deps.escribirTexto(gpxPath, aGpx(puntos, nombreRecorrido(reg.startedAt)));
+    await deps.escribirTexto(gpxPath, aGpx(puntos, nombre));
   }
   const final: TrackRecord = {
     ...reg,
+    nombre,
     status: 'finalizado',
     endedAt: puntos.at(-1)?.t ?? Date.now(),
     pointCount: puntos.length,
@@ -254,7 +275,7 @@ async function unirConDelDia(nuevo: TrackRecord, deps: DepsRecorder): Promise<Tr
   const nuevos = leerJsonl(await deps.leerTexto(nuevo.jsonlPath)).map((p) => ({ ...p, seg: siguiente + (p.seg ?? 0) }));
   await deps.anexar(destino.jsonlPath, nuevos.map((p) => JSON.stringify(p)).join('\n') + '\n');
   const todos = [...previos, ...nuevos];
-  await deps.escribirTexto(destino.gpxPath, aGpx(todos, nombreRecorrido(destino.startedAt)));
+  await deps.escribirTexto(destino.gpxPath, aGpx(todos, destino.nombre ?? nombreRecorrido(destino.startedAt)));
   const { subidoEn: _subido, ...resto } = destino;
   const unido: TrackRecord = { ...resto, endedAt: todos.at(-1)?.t ?? destino.endedAt ?? Date.now(), pointCount: todos.length, lengthM: longitudM(todos) };
   await deps.guardar(unido);

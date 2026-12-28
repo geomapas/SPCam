@@ -247,7 +247,7 @@ export function montarPanelFichas(opts: {
             const blob = await archivoFoto(v.id, f.id);
             const bloque = ind.preguntas.get(f.pregunta as string)?.bloque;
             const filaUid = f.fila !== null && bloque ? (registro.filas[bloque.codigo]?.[f.fila - 1]?.uid ?? null) : null;
-            fotos.push({ id: f.id, registro: v.id, pregunta: f.pregunta as string, filaUid, fecha_hora: f.fecha_hora ? Date.parse(f.fecha_hora) : Date.now(), lat: f.lat, lon: f.lon, azimut: f.orientacion_grados, blob });
+            fotos.push({ id: f.id, registro: v.id, pregunta: f.pregunta as string, filaUid, fecha_hora: f.fecha_hora ? Date.parse(f.fecha_hora) : Date.now(), lat: f.lat, lon: f.lon, azimut: f.orientacion_grados, numero: f.numero, blob });
           }),
         );
       }

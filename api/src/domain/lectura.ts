@@ -233,6 +233,7 @@ export interface FotoLeida {
   lat: number | null;
   lon: number | null;
   orientacion_grados: number | null;
+  numero: number | null;
 }
 export interface DetalleRegistro {
   registro: Omit<ResumenRegistro, 'fotos' | 'animales_total' | 'densidad_ind_m2' | 'grupos' | 'filas'> & { altitud_m: number | null; precision_m: number | null; modificado_en: string };
@@ -283,8 +284,8 @@ export async function detalleRegistro(u: UsuarioActual, id: string): Promise<Det
          FROM dbo.SPCMTRESPU WHERE id_registro = @id AND eliminado_en IS NULL ORDER BY fila, pregunta`,
       { id },
     ),
-    consultar<{ id_foto: string; pregunta: string | null; fila: number | null; fecha_hora: Date | null; lat: number | null; lon: number | null; orientacion_grados: number | null }>(
-      `SELECT id_foto, pregunta, fila, fecha_hora, lat, lon, orientacion_grados
+    consultar<{ id_foto: string; pregunta: string | null; fila: number | null; fecha_hora: Date | null; lat: number | null; lon: number | null; orientacion_grados: number | null; numero: number | null }>(
+      `SELECT id_foto, pregunta, fila, fecha_hora, lat, lon, orientacion_grados, numero
          FROM dbo.SPCMTFOTOS WHERE id_registro = @id AND eliminado_en IS NULL ORDER BY fecha_hora, id_foto`,
       { id },
     ),
@@ -315,6 +316,7 @@ export async function detalleRegistro(u: UsuarioActual, id: string): Promise<Det
       lat: f.lat,
       lon: f.lon,
       orientacion_grados: f.orientacion_grados,
+      numero: f.numero,
     })),
     definicion: c.definicion_json ? (JSON.parse(c.definicion_json) as unknown) : null,
   };

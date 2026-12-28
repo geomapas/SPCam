@@ -31,6 +31,7 @@ export interface CuerpoRegistro {
     lat: number | null;
     lon: number | null;
     orientacion_grados: number | null;
+    numero: number | null;
     /** Ausente en las fotos que ya están en la nube. */
     datos_base64?: string;
   }>;
@@ -88,6 +89,7 @@ export async function construirEnvio(ind: Indice, reg: RegistroLocal, fotos: Fot
               lat: f.foto.lat,
               lon: f.foto.lon,
               orientacion_grados: f.foto.azimut === null || f.foto.azimut === undefined ? null : Math.round(f.foto.azimut) % 360,
+              numero: f.foto.numero ?? null,
               datos_base64: f.datos_base64,
             });
           }

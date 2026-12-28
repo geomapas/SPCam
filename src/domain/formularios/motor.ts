@@ -190,8 +190,9 @@ export function validar(ind: Indice, reg: RegistroLocal): Problema[] {
   return salida;
 }
 
-/** Identificador legible del control, automático: fecha de creación + 4 caracteres del id (p. ej. 20261210-3F9A). Provisional hasta decidir el esquema definitivo. */
-export function idControl(reg: Pick<RegistroLocal, 'id' | 'creado'>): string {
+/** Identificador legible del control: su nombre de punto (ver nombres.ts); en fichas antiguas sin nombre, fecha + 4 caracteres del id (20261210-3F9A). */
+export function idControl(reg: Pick<RegistroLocal, 'id' | 'creado'> & { nombre_punto?: string | null }): string {
+  if (reg.nombre_punto) return reg.nombre_punto;
   const d = new Date(reg.creado);
   const dos = (n: number) => String(n).padStart(2, '0');
   const fecha = `${d.getFullYear()}${dos(d.getMonth() + 1)}${dos(d.getDate())}`;

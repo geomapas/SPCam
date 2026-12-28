@@ -48,6 +48,8 @@ export interface FotoNube {
   lat: number | null;
   lon: number | null;
   orientacion_grados: number | null;
+  /** Nº de foto dentro de la ficha (null en las antiguas). */
+  numero: number | null;
 }
 
 export interface DetalleNube {

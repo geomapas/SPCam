@@ -237,3 +237,6 @@ Para que el mapa no se resienta cuando haya miles de puntos de todos los técnic
 ## Aviso de fichas sin enviar y nubes (app, Fichas)
 - El aviso vive en la cabecera de la hoja, a la izquierda del filtro: píldora ámbar `btn-pendientes` («3 sin enviar»), 36 px como el resto de acciones; sin línea extra. Se oculta sin cobertura.
 - Nube junto al nombre: verde (`--acento-tinta`) = subida, roja tachada (`--coral`) = sin subir; los borradores no llevan.
+
+## Nombres de puntos, fotos y recorridos
+- Punto `AAAAMMDDHHMM`+técnico(3)+código(3); foto = punto + `_n`; recorrido `AAAAMMDD`+técnico+código. El nombre del punto sustituye al antiguo código provisional en listas, pines y sello de las fotos. El código de 3 letras de cada formulario se puede fijar con `codigo_corto` en su definición.

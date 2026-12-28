@@ -77,6 +77,7 @@ export function detalleDesdeInstantanea(id: string, i: Instantanea, en: string, 
       lat: f.lat ?? null,
       lon: f.lon ?? null,
       orientacion_grados: f.orientacion_grados ?? null,
+      numero: f.numero ?? null,
     })),
     definicion: def,
   };

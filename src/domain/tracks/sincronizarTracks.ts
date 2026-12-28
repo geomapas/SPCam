@@ -39,7 +39,7 @@ export class SincronizadorTracks {
       try {
         const gpx = await this.deps.leerGpx(reg.gpxPath);
         await this.deps.subir(reg.id, {
-          nombre: nombreRecorrido(reg.startedAt),
+          nombre: reg.nombre ?? nombreRecorrido(reg.startedAt),
           inicio: new Date(reg.startedAt).toISOString(),
           fin: reg.endedAt ? new Date(reg.endedAt).toISOString() : null,
           distancia_m: reg.lengthM,

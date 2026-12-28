@@ -56,6 +56,8 @@ export interface OpcionDef {
 
 export interface DefinicionFormulario {
   id_formulario: string;
+  /** Código de 3 caracteres para los nombres de punto y de recorrido (si falta, las 3 primeras letras del id). */
+  codigo_corto?: string | null;
   version: number;
   nombre: string;
   bloques: BloqueDef[];
@@ -114,6 +116,8 @@ export interface FotoLocal {
   lon: number | null;
   /** Rumbo (0–360°, 0 = norte) hacia el que apuntaba la cámara; null si no se pudo medir. */
   azimut?: number | null;
+  /** Nº de foto dentro de la ficha (1, 2, 3…): forma parte de su nombre. Las fotos antiguas no lo tienen. */
+  numero?: number | null;
   blob: Blob;
   /** true = la foto ya está en la nube (la ficha se abrió desde allí): al reenviar viaja sin el archivo. */
   en_nube?: boolean;
