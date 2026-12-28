@@ -11,7 +11,7 @@ import { puede, puedeAlguno } from '@/domain/permisos';
 import { usuarioActual } from '@/domain/sesion';
 import { EVENTO_VENTANA, fichaVisibleEnMapa, fijarControlesVisibles } from '@/domain/ventanaControles';
 import { mostrarAviso } from '@/ui/shared/aviso';
-import { iconoCerrar, iconoFicha, iconoFiltros, iconoMas, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
+import { iconoCerrar, iconoFicha, iconoFiltros, iconoMas, iconoNube, iconoNubeOff, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
 import { COLOR_ESTADO_FICHA, iconoPin } from '@/ui/shared/mapa';
 import { crearHoja, crearPanelDeslizable, crearPopover } from '@/ui/shared/superficies';
@@ -84,6 +84,12 @@ export function montarPanelFichas(opts: {
   btnFiltro.setAttribute('aria-label', 'Filtrar por fechas');
   btnFiltro.innerHTML = iconoFiltros(18);
   panel.acciones.prepend(btnFiltro);
+  // Aviso de fichas sin enviar: a la izquierda del filtro, en la propia cabecera (sin líneas extra). Solo se ve con cobertura.
+  const btnPend = el('button', 'btn-pendientes');
+  btnPend.type = 'button';
+  btnPend.hidden = true;
+  btnPend.addEventListener('click', () => void enviar('manual'));
+  panel.acciones.prepend(btnPend);
   const filtroActivo = (): boolean => filtro.desde !== '' || filtro.hasta !== '';
   const marcarFiltro = (): void => void btnFiltro.classList.toggle('activo', !cajaFiltro.hidden || filtroActivo());
   const defF = defFecha(filtro);
@@ -393,8 +399,20 @@ export function montarPanelFichas(opts: {
 
   /** Aviso de envío (solo cuando hay algo que contar): una ficha Completa que aún no está en la nube o que el servidor rechazó. */
   function chipEnvioDe(r: RegistroLocal): [string, string] | null {
-    if (r.estado !== 'COMPLETO' || !r.pendienteNube) return null;
-    return r.error_envio ? ['rechazada', 'No aceptada'] : ['pendiente', 'Sin enviar'];
+    if (r.estado !== 'COMPLETO' || !r.pendienteNube || !r.error_envio) return null;
+    return ['rechazada', 'No aceptada'];
+  }
+
+  /** Nube junto al nombre: verde = ya está en la nube; roja tachada = aún no se ha subido. Los borradores no llevan (aún no se envían). */
+  function iconoNubeDe(r: RegistroLocal): HTMLElement | null {
+    if (r.estado === 'BORRADOR') return null;
+    const subida = !r.pendienteNube;
+    const i = el('span', `nube-ficha ${subida ? 'subida' : 'sin-subir'}`);
+    i.innerHTML = subida ? iconoNube(16) : iconoNubeOff(16);
+    i.title = subida ? 'Subida a la nube' : 'Aún no subida a la nube';
+    i.setAttribute('role', 'img');
+    i.setAttribute('aria-label', i.title);
+    return i;
   }
 
   /** Contenido del desplegable de «+ Control». */
@@ -501,17 +519,15 @@ export function montarPanelFichas(opts: {
     pintarAlertas();
 
     const pendientes = registros.filter((r) => r.estado === 'COMPLETO' && r.pendienteNube).length;
-    if (gestor.nubeDisponible && (pendientes > 0 || enviando)) {
-      const barra = el('div', 'fichas-envio');
-      barra.append(el('span', 'nota', enviando ? 'Enviando fichas…' : `${pendientes} ficha${pendientes === 1 ? '' : 's'} sin enviar`));
-      const bEnviar = el('button', 'btn btn-suave btn-mini');
-      bEnviar.type = 'button';
-      bEnviar.disabled = enviando;
-      bEnviar.insertAdjacentHTML('beforeend', iconoSync(14));
-      bEnviar.append(el('span', undefined, 'Enviar ahora'));
-      bEnviar.addEventListener('click', () => void enviar('manual'));
-      barra.append(bEnviar);
-      raiz.append(barra);
+    const visible = gestor.nubeDisponible && navigator.onLine && (pendientes > 0 || enviando);
+    btnPend.hidden = !visible;
+    if (visible) {
+      btnPend.disabled = enviando;
+      btnPend.classList.toggle('enviando', enviando);
+      btnPend.innerHTML = iconoSync(14);
+      btnPend.append(el('span', undefined, enviando ? 'Enviando…' : `${pendientes} sin enviar`));
+      btnPend.title = 'Enviar las fichas pendientes ahora';
+      btnPend.setAttribute('aria-label', enviando ? 'Enviando fichas' : `${pendientes} ficha${pendientes === 1 ? '' : 's'} sin enviar. Pulsa para enviarlas ahora`);
     }
     if (fichas.length === 0) {
       raiz.append(el('p', 'vacio', 'Aún no hay fichas. Crea una con «+ Control».'));
@@ -529,7 +545,10 @@ export function montarPanelFichas(opts: {
       const abrir = el('button', 'ficha-item');
       abrir.type = 'button';
       const cuadricula = typeof r.valores['cuadricula'] === 'string' && r.valores['cuadricula'] ? ` · cuadrícula ${r.valores['cuadricula']}` : '';
-      const linea1 = el('div', 'fila-nombre', `${r.nombre_punto || idControl(r)}${cuadricula}`);
+      const linea1 = el('div', 'fila-nombre');
+      const nube = iconoNubeDe(r);
+      if (nube) linea1.append(nube);
+      linea1.append(`${r.nombre_punto || idControl(r)}${cuadricula}`);
       const sinPos = r.lat === null || r.lon === null;
       const linea2 = el('div', 'fila-sub', `${nombreDe(r)} · ${fechaCorta(r.modificado)}`);
       abrir.append(linea1, linea2);
@@ -577,6 +596,7 @@ export function montarPanelFichas(opts: {
     void descargar(false).then(() => enviar('auto'));
   };
   window.addEventListener('online', auto);
+  window.addEventListener('offline', () => pintar());
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') auto();
   });

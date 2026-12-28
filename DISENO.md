@@ -233,3 +233,7 @@ Para que el mapa no se resienta cuando haya miles de puntos de todos los técnic
 
 ## Desplegable de casillas (suscripción a alertas)
 - Botón `btn-suave` de 44 px con resumen («Todas las alertas (3)», «2 de 3 alertas»); el panel es `position: fixed` (no lo recorta la tabla), 44 px por opción, se cierra al tocar fuera, al desplazar o con Escape. Guarda en cada cambio.
+
+## Aviso de fichas sin enviar y nubes (app, Fichas)
+- El aviso vive en la cabecera de la hoja, a la izquierda del filtro: píldora ámbar `btn-pendientes` («3 sin enviar»), 36 px como el resto de acciones; sin línea extra. Se oculta sin cobertura.
+- Nube junto al nombre: verde (`--acento-tinta`) = subida, roja tachada (`--coral`) = sin subir; los borradores no llevan.
