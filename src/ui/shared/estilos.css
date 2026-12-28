@@ -709,6 +709,11 @@ body:not(.vista-mapa) .g-modulo { display: none; }
 .btn-pendientes { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--ambar); background: color-mix(in srgb, var(--ambar) 15%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ambar) 30%, transparent); }
 .btn-pendientes[hidden] { display: none; }
 .btn-pendientes:disabled { opacity: .7; }
+.menu-desc { position: relative; }
+.menu-desc-lista { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 140px; padding: 4px; background: var(--hoja); border: 1px solid var(--linea); border-radius: var(--r-xl); box-shadow: var(--sombra-2xl); }
+.menu-desc-lista[hidden] { display: none; }
+.menu-desc-op { display: block; width: 100%; min-height: 36px; padding: 0 12px; text-align: left; font-size: 13px; color: var(--texto); border-radius: var(--r-xl); }
+@media (hover: hover) { .menu-desc-op:hover { background: var(--hover); } }
 .det-fotos-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .nube-ficha { display: inline-block; vertical-align: -2px; margin-right: 5px; line-height: 0; }
 .nube-ficha.subida { color: var(--acento-tinta); }

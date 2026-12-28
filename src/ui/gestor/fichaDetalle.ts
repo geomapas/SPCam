@@ -1,6 +1,7 @@
 import { archivoFoto, type DetalleNube, type FotoNube } from '@/data/api/lecturaApi';
 import { nombreArchivoSeguro, nombresFotos } from '@/domain/nombres';
 import { zipSync } from 'fflate';
+import { puede } from '@/domain/permisos';
 import { describirRespuestas, etiquetaRegistro, type CampoDetalle } from '@/domain/formularios/detalle';
 import { iconoCerrar, iconoDescargar, iconoLapiz, iconoMira, iconoReloj } from '@/ui/shared/iconos';
 import { mostrarAviso } from '@/ui/shared/aviso';
@@ -170,7 +171,7 @@ export function crearFichaDetalle(d: DetalleNube, opts: { alVolver(): void; alVe
       bDescarga.disabled = true;
       void descargarFotos().finally(() => (bDescarga.disabled = false));
     });
-    cabFotos.append(bDescarga);
+    if (puede('descargar_fotos')) cabFotos.append(bDescarga);
     sec.append(cabFotos);
     const rejilla = el('div', 'det-fotos');
     sec.append(rejilla);

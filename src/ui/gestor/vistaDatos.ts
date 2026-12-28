@@ -2,8 +2,10 @@ import { puede } from '@/domain/permisos';
 import { borrarRegistroNube, cambiarEstadoRegistros, detalleRegistro, lecturaDisponible, listarRegistros, type ResumenRegistro } from '@/data/api/lecturaApi';
 import { describirRespuestas, especiesObservadas, etiquetaRegistro, type FilaEspecie } from '@/domain/formularios/detalle';
 import { mostrarAviso } from '@/ui/shared/aviso';
-import { iconoBaseDatos, iconoCheck, iconoFlechaDer, iconoLapiz, iconoDescargar, iconoMira, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
+import { iconoBaseDatos, iconoCheck, iconoFlechaDer, iconoLapiz, iconoMira, iconoPapelera, iconoSync } from '@/ui/shared/iconos';
 import { abrirModal } from '@/ui/shared/modal';
+import { crearMenuDescargas } from './menuDescargas';
+import { zipDeFotos } from './descargaFotos';
 import { exportarCapa } from '@/data/files/exportarCapa';
 import type { FeatureCollection } from 'geojson';
 import { controlesDisponibles, deshacerControlNube, listarControles } from '@/data/api/controlesApi';
@@ -396,39 +398,47 @@ export function montarVistaDatos(): HTMLElement {
     const textoValidar = el('span');
     validar.append(textoValidar);
     validar.addEventListener('click', () => validarLista(visibles()));
-    const exp = el('button', 'btn btn-suave btn-mini');
-    exp.type = 'button';
-    exp.insertAdjacentHTML('beforeend', iconoDescargar(14));
-    exp.append(el('span', undefined, 'Exportar CSV'));
-    exp.addEventListener('click', () => {
+    // Un solo botón «Descargar» con las opciones sobre lo filtrado
+    const vacio = (): ResumenRegistro[] | null => {
       const l = visibles();
-      if (l.length === 0) mostrarAviso('No hay nada que exportar con estos filtros.');
-      else exportar(l);
-    });
-    const expShp = el('button', 'btn btn-suave btn-mini');
-    expShp.type = 'button';
-    expShp.insertAdjacentHTML('beforeend', iconoDescargar(14));
-    expShp.append(el('span', undefined, 'Exportar SHP'));
-    expShp.addEventListener('click', () => {
-      const l = visibles();
-      if (l.length === 0) mostrarAviso('No hay nada que exportar con estos filtros.');
-      else exportarShp(l);
-    });
-    // Informe en PDF de lo filtrado
-    const botonPdf = el('button', 'btn btn-suave btn-mini');
-    botonPdf.type = 'button';
-    botonPdf.insertAdjacentHTML('beforeend', iconoDescargar(14));
-    botonPdf.append(el('span', undefined, 'Informe PDF'));
-    botonPdf.addEventListener('click', () => {
-      const l = visibles();
-      if (l.length === 0) return mostrarAviso('No hay nada que incluir en el informe con estos filtros.');
-      abrirInformePdf(calcularInforme(l), textoFiltros(filtros, texto, registros, opciones));
-    });
+      if (l.length === 0) {
+        mostrarAviso('No hay nada que descargar con estos filtros.');
+        return null;
+      }
+      return l;
+    };
+    const menu = crearMenuDescargas([
+      { texto: 'CSV', permitida: puede('exportar_datos_csv'), accion: () => { const l = vacio(); if (l) exportar(l); } },
+      { texto: 'SHP', permitida: puede('exportar_datos_shp'), accion: () => { const l = vacio(); if (l) exportarShp(l); } },
+      {
+        texto: 'Fotos',
+        permitida: puede('descargar_fotos'),
+        accion: async () => {
+          const l = vacio();
+          if (!l) return;
+          try {
+            const zip = await zipDeFotos(l, (h, t) => menu?.progreso(`Fotos ${h}/${t}…`));
+            if (zip) descargar(zip as BlobPart, `fotos ${hoy()}.zip`, 'application/zip');
+            else mostrarAviso('Ninguna de estas fichas tiene fotos.');
+          } catch (e) {
+            mostrarAviso(e instanceof Error ? e.message : 'No se pudieron descargar las fotos.', 'error');
+          } finally {
+            menu?.progreso(null);
+          }
+        },
+      },
+      {
+        texto: 'Informe',
+        permitida: puede('descargar_informes'),
+        accion: () => {
+          const l = vacio();
+          if (l) abrirInformePdf(calcularInforme(l), textoFiltros(filtros, texto, registros, opciones));
+        },
+      },
+    ]);
     acciones.append(contador, act);
     if (puede('validar_fichas')) acciones.append(validar);
-    if (puede('exportar_datos_csv')) acciones.append(exp);
-    if (puede('exportar_datos_shp')) acciones.append(expShp);
-    if (puede('descargar_informes')) acciones.append(botonPdf);
+    if (menu) acciones.append(menu.elemento);
     tarjeta.append(acciones);
 
     const envoltorio = el('div', 'datos-tabla-marco');
@@ -440,7 +450,8 @@ export function montarVistaDatos(): HTMLElement {
       const l = visibles();
       const verPuntos = filtros.tipo !== 'AREAS';
       const verAreas = filtros.tipo !== 'PUNTOS';
-      for (const b of [validar, exp, expShp, botonPdf]) b.hidden = !verPuntos;
+      validar.hidden = !verPuntos;
+      if (menu) menu.elemento.hidden = !verPuntos;
       envoltorio.hidden = !verPuntos;
       const areas = areasVisibles(l);
       contAreas.replaceChildren();
@@ -616,29 +627,30 @@ export function montarVistaDatos(): HTMLElement {
     const caja = el('section', 'datos-controles');
     const cab = el('div', 'datos-acciones');
     cab.append(el('h2', 'g-subtitulo', `Áreas (${lista.length})`));
-    const exp = el('button', 'btn btn-suave btn-mini');
-    exp.type = 'button';
-    exp.insertAdjacentHTML('beforeend', iconoDescargar(14));
-    exp.append(el('span', undefined, 'Exportar áreas CSV'));
-    exp.addEventListener('click', () => {
-      if (lista.length === 0) return mostrarAviso('No hay áreas con estos filtros.');
-      descargar(controlesACsv(lista), `areas ${hoy()}.csv`, 'text/csv;charset=utf-8');
-    });
-    const expShp = el('button', 'btn btn-suave btn-mini');
-    expShp.type = 'button';
-    expShp.insertAdjacentHTML('beforeend', iconoDescargar(14));
-    expShp.append(el('span', undefined, 'Exportar áreas SHP'));
-    expShp.addEventListener('click', () => {
-      if (lista.length === 0) return mostrarAviso('No hay áreas con estos filtros.');
-      try {
-        const a = exportarCapa('shp', `areas ${hoy()}`, areasAShp(lista));
-        descargar(a.bytes as BlobPart, a.nombre, a.mime);
-      } catch (e) {
-        mostrarAviso(e instanceof Error ? e.message : 'No se pudo exportar.', 'error');
-      }
-    });
-    if (puede('exportar_datos_csv')) cab.append(exp);
-    if (puede('exportar_datos_shp')) cab.append(expShp);
+    const menuAreas = crearMenuDescargas([
+      {
+        texto: 'CSV',
+        permitida: puede('exportar_datos_csv'),
+        accion: () => {
+          if (lista.length === 0) return mostrarAviso('No hay áreas con estos filtros.');
+          descargar(controlesACsv(lista), `areas ${hoy()}.csv`, 'text/csv;charset=utf-8');
+        },
+      },
+      {
+        texto: 'SHP',
+        permitida: puede('exportar_datos_shp'),
+        accion: () => {
+          if (lista.length === 0) return mostrarAviso('No hay áreas con estos filtros.');
+          try {
+            const a = exportarCapa('shp', `areas ${hoy()}`, areasAShp(lista));
+            descargar(a.bytes as BlobPart, a.nombre, a.mime);
+          } catch (e) {
+            mostrarAviso(e instanceof Error ? e.message : 'No se pudo exportar.', 'error');
+          }
+        },
+      },
+    ]);
+    if (menuAreas) cab.append(menuAreas.elemento);
     caja.append(cab, el('p', 'nota', 'Un área es un conjunto de puntos unidos. Densidad de una especie = individuos de la especie / superficie de los puntos donde aparece; la suma de las densidades por especie puede superar la total.'));
 
     const marco = el('div', 'datos-tabla-marco');

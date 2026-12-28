@@ -240,3 +240,6 @@ Para que el mapa no se resienta cuando haya miles de puntos de todos los técnic
 
 ## Nombres de puntos, fotos y recorridos
 - Punto `AAAAMMDDHHMM`+técnico(3)+código(3); foto = punto + `_n`; recorrido `AAAAMMDD`+técnico+código. El nombre del punto sustituye al antiguo código provisional en listas, pines y sello de las fotos. El código de 3 letras de cada formulario se puede fijar con `codigo_corto` en su definición.
+
+## Botón «Descargar» (Datos)
+- Un solo botón suave `btn-mini` con menú desplegable (`menu-desc`) a la derecha; opciones de 36 px de alto; se cierra al pulsar fuera o con Escape. Las opciones sin permiso no se muestran, y si no hay ninguna el botón no aparece. Mientras se arma el zip de fotos, el botón se bloquea y muestra el avance.
